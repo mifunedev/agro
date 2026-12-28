@@ -19,8 +19,8 @@
         "`rubric.md` of `builder-rubric` has no change."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at b706b643. Council rounds 1 to 3. C17 left the rubric after round 3 with 3 of 5 objections, by supervisor direction. C18 covers broken own rules and C19 covers test isolation. No criterion scores contradictions.",
       "dependsOn": [],
       "files": [
         ".agro/tasks/skill-builder-eval/rubric-v2.md",
@@ -42,8 +42,8 @@
         "At least one grader of each round is from another model family."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted from a8d66c45. Gate: 0.921 against 0.787, gap 0.134, spread 0.020. Without the side-effect criterion: gap 0.068, spread 0.016. Probe 8fd6665f: 0.879, gap 0.042, fragile.",
       "dependsOn": [
         "US-001"
       ],

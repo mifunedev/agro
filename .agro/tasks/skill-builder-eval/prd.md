@@ -93,9 +93,9 @@ The advisor fixed these decisions before the first grader ran.
 5. **Blind graders.** The brief gives a path and a SHA. The brief does not say which revision is current, older, or defective.
 6. **Council shape.** Each round has 4 Claude graders and 1 Codex grader in slot G5, so each round has the same model mix.
 7. **Majority.** A majority objection is 3 or more of 5 reviewers. After round 3, a criterion with a majority objection leaves the rubric, and its weight goes to the other criteria in proportion.
-8. **Basis of the side-effect criterion.** The approved task brief names the section "Side-effect rule" of `.agro/skills/skill-builder/SKILL.md` as the basis. The operator decision in `.agro/tasks/builder-manual-only/prd.md` covers new skills only. The items on a definition, an edit, and callers come from the section, so they favor a subject that has the section.
+8. **Basis of the side-effect criterion.** The approved task brief names the section "Side-effect rule" of `.agro/skills/skill-builder/SKILL.md` as the basis. The operator decision in `.agro/tasks/builder-manual-only/prd.md` covers new skills only. The items on a definition, an edit, and callers come from the section, so these items favor a subject with the section.
 9. **Three gaps.** `grades.md` reports the gap with the side-effect criterion, without it, and with only its three items on new skills. The gate rule of decision 2 does not change. If the gate passes only with the full criterion, the PR says so and does not claim general discrimination.
-10. **Both criteria fail in round 3.** The supervisor gave this direction before the round 3 votes. If C17 and C18 both keep a majority objection, they become one binary criterion with weight 0.22. Five reviewers vote one more time, on that criterion only. If it keeps a majority objection, the task is blocked. If only one of the two fails, item 7 applies.
+10. **Both criteria fail in round 3.** The supervisor gave this direction before the round 3 votes. If C17 and C18 both keep a majority objection, one binary criterion with weight 0.22 replaces both. Five reviewers vote one more time, on that criterion only. If the merged criterion keeps a majority objection, the advisor sets `blocked`. If only one of the two fails, item 7 applies.
 11. **C17 is gone.** In round 3, only C17 kept a majority objection, so the supervisor direction and item 7 removed it. US-001 asks for at least one criterion for the defect classes. C18 covers broken own rules, and C19 covers test isolation. No criterion scores a contradiction between two passages, and the PR states this gap. The gate on `08aa84c1` does not measure that class.
 
 ## Test Plan (TDD)
@@ -114,7 +114,7 @@ The advisor fixed these decisions before the first grader ran.
 ## Out of Scope
 
 - An edit of `skill-builder` or of rubric v1. The PR lists proposed fixes only.
-- `.agro/skills/delegate`, `.agro/skills/git`, and `CHANGELOG.md`. Another session edits these files. This task has no runtime effect, so it has no changelog entry.
+- `.agro/skills/delegate`, `.agro/skills/git`, and `CHANGELOG.md`. Another session edits these files. This task has no runtime effect and no changelog entry.
 
 ## Communication and safety limits
 
@@ -137,4 +137,14 @@ None.
 ## Lessons
 
 - **A reviewer read a forbidden file.** In council round 1, reviewer G1 printed the sections "Decisions" and "Lessons" of `.agro/tasks/builder-manual-only/prd.md` before its vote. The brief forbade other task folders. G1 disclosed the read. The advisor rejected the report before it saw the votes of G2 and G3, and a fresh reviewer, G1b, replaced G1 with the same brief. The votes of G1 do not count. Its findings were input for draft 2. The rubric names that file as a source, and the name can invite the read.
-- **A tool list can break a message boundary.** The first runner of the real tasks left the message, notification, and schedule tools active in the nested sessions. The worker found this before a measured session, and the runner now blocks these tools.
+- **A tool list can break a message boundary.** The first runner of the real tasks left three tool types active in the nested sessions: message, notification, and schedule. The worker found the fault before a measured session, and the runner now blocks these tools.
+- **Rubric v2 separates by two criteria only.** The gap on `08aa84c1` comes from the side-effect rule (C16) and broken own rules (C18). Without both criteria, no gap remains. The other criteria are near the maximum for all three revisions. A score near 1 on them shows no quality difference.
+- **Contradictions have no score.** Reviewers rejected C17 in all three rounds, mostly because a pair of passages can permit two readings. A code review must still look for contradictions.
+- **The hard probe is fragile.** `8fd6665f` scores 0.042 lower, with a spread of 0.020. One Codex finding in that round breaks the rubric text. Without that finding, the gap is 0.033 and the spread is 0.040.
+- **A small spread is not accuracy.** Four of five graders are one model, and they often give equal totals. The Codex grader missed defects that all four Claude graders found.
+- **Draft examples can quote the subject.** The advisor wrote two C18 examples that were near text of a graded skill. The worker found both before round 3, and neutral examples replaced both.
+- **Guard and permission denials.** The secret-exposure guard denied a `jq` read of settings by the advisor. The guard also denied a list of environment variable names by a worker. The two sessions dropped the commands and read no value. The permission system declined one optional comparison by the rubric worker. As a result, `consensus.md` does not confirm the cited line numbers. CC Safety Net blocked a dynamic shell command of grader C-G3, and the grader used the plain commands that the guard named.
+- **Worker rule lapses.** The rubric worker made some prose edits with scripts, `sed`, and one heredoc. The brief asked for the Write or Edit tool. No guard blocked these edits.
+- **Parallel gates broke the first baseline.** The advisor ran four gates at the same time. The runs caused an install collision and reached the process limit, and they possibly disturbed the test run of another session. Later runs used one suite with four workers.
+- **The test suite leaks processes.** Each full run leaves `tail` processes from the Slack tests. The advisor stopped only processes that it could trace to its own runs.
+- **The tracker was not claimed.** `next.sh --claim` did not run, because the Stop hook of a claimed session can run `/escalate`.
