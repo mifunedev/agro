@@ -190,5 +190,29 @@ G2 and G3 wrote the two item_rules notes under C19 and C11. This record lists th
 ### Round 2 result
 
 - C17 and C18 have a majority objection. No other subject has one.
-- Draft 3 and round 3 are open. The advisor decides the changes of draft 3.
-- Round 3 is the last round. A criterion with a majority objection after round 3 leaves the rubric. Its weight goes to the other criteria in proportion. The rule is item 7 of "Architectural Decisions" in `prd.md`.
+- Draft 3 applies the changes in the next section. Draft 3 is not frozen, and round 3 is open.
+- Round 3 is the last full round. A criterion with a majority objection after round 3 leaves the rubric. Its weight goes to the other criteria in proportion. The rule is item 7 of "Architectural Decisions" in `prd.md`. The supervisor direction below changes the rule for one case: C17 and C18 both keep a majority objection.
+
+### Changes for draft 3
+
+The advisor decided all changes from the text of the round 2 reports, with no score of a graded revision. Each change answers an objection, except the change for C1 (f), which answers a note.
+
+| Subject | Objectors | Change | Reason |
+| --- | --- | --- | --- |
+| C17, stated exception | G1, G2, G3 | The text defines three cases of a stated exception. A stated precedence or a stated exception wins over "always", "never", "only", and each equal term. The example has a third case and says that the two passages are in different sections. | "Stated exception" had no definition, so two graders could give different results for one pair. |
+| C17, output and stop | G4 | A new exclusion covers a passage on the type, form, or place of an output. The other passage of the pair stops the run before that output exists. A passage that requires the output in every run stays outside the exclusion. | Graders could differ on whether the two passages are about the same result. |
+| C18, "Mandatory" | G3, G4 | The form "use X only when Y" forbids X without Y. The form does not require X when Y is true. | The definition did not classify this form. |
+| C18, scope | G4 | The load condition of a file is part of the scope of each rule in that file. | A rule in a file with a false load condition stated no scope of its own. |
+| C18, judgment | G2 | A rule needs no judgment only when it meets two conditions on its text. Every other rule needs a judgment and is not a defect. | The exclusion had no test. |
+| C18, reference chains | none, a note of G2 | C1 (f) owns each rule on the depth of reference chains. | Such a rule could look like a P6 defect. |
+| item_rules, rule 7 | G2 | The rule defines a defect. A missing instruction is not a defect in this rule, and each item scores silence. An absent file that a rule of the subject requires is a property, not silence. | The rule did not say whether silence is a defect. |
+
+The weights and the number of criteria did not change.
+
+### Supervisor direction for round 3
+
+The direction came before the round 3 votes.
+
+- If C17 and C18 both keep a majority objection after round 3, the two become one binary criterion. The criterion is: no internal contradiction and no broken own rule. One instance that a reviewer cites with a line reference scores 0.
+- The reviewers then give one final vote, on that criterion only. If that criterion keeps a majority objection, the task has the state BLOCKED.
+- If only one of the two keeps a majority objection, that criterion leaves the rubric.

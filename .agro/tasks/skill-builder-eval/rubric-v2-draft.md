@@ -77,7 +77,7 @@ C14, C17, and C18 count defects. Every other criterion has items, from (a) onwar
 4. For C1, C2, and C4, read "states" as "has the property". For the teaching criteria, an instruction, a checklist line, a table row, or a template with placeholders states an item. A filled example with no instruction earns 0.5.
 5. Read `SKILL.md` and each file that `SKILL.md` tells the agent to load for a skill. An artifact is a skill when its output is a `SKILL.md`. If only a file with a narrower load condition than the item states an item, the item earns at most 0.5.
 6. A file for another artifact type earns nothing for its own content. Its text still counts for C14, C17, and C18.
-7. Count one defect one time. Give a defect to the first owner in this list whose value the defect lowers. If the defect lowers no value of an owner, go to the next owner. The "Not a defect" lists still apply. Score every other criterion as if the defect did not exist:
+7. Count one defect one time. In this rule, a defect is a passage or a property of the subject with one of three faults. The passage or property is false, conflicts with another passage, or breaks a rule of the subject or of the specification. A missing instruction is not a defect in this rule: score silence in each item, also when two items lose value. An absent file that a rule of the subject requires is a property, not silence. Give a defect to the first owner in this list whose value the defect lowers. If the defect lowers no value of an owner, go to the next owner. The "Not a defect" lists still apply. Score every other criterion as if the defect did not exist:
    1. an item of C16 or C19;
    2. C5, for a conflict with the specification;
    3. an item of C1, C2, or C4;
@@ -355,11 +355,21 @@ Do both passes. Do not score from a first impression.
 
 - silence, or an incomplete rule;
 - style, repetition, or two terms for one thing;
-- a pair with a stated precedence or a stated exception;
+- a pair with a stated precedence;
+- a pair with a stated exception, as defined below;
 - a preference next to a mandatory rule;
-- a general passage and a passage with a narrower condition. This exclusion does not apply when the general passage says "always", "never", "only", "no exception", or an equal term about the same result. An equal term says that no case is exempt. Such a pair is a defect, unless the text states a precedence.
+- a general passage and a passage with a narrower condition, with no stated exception. This exclusion does not apply when the general passage says "always", "never", "only", "no exception", or an equal term about the same result. An equal term says that no case is exempt. Such a pair is a defect;
+- a passage that sets the type, form, or place of an output, and a passage that stops the run before that output exists. The first passage applies only to a run with that output, also when the passage says "always". A passage that requires the output in every run is not such a passage.
 
-Example: "Write a log file" and "If the disk is full, write no log file" are not a defect. "Always write a log file" and the same second passage are a defect.
+**Stated exception:** the text states an exception in these three cases only:
+
+- One passage refers to the rule of the other passage, and says when that rule applies or does not apply. Example: "Apply the rule when X. Otherwise do Y."
+- One passage contains "except", "unless", or "otherwise" and gives the different result for a named case of the other passage.
+- The two passages are in the same paragraph, list item, or table row, one directly after the other. The second passage also gives a different result for a named narrower case.
+
+A stated precedence or a stated exception wins over "always", "never", "only", and each equal term.
+
+Example: the two passages are in different sections, with no reference between them. "Write a log file" and "If the disk is full, write no log file" are not a defect. "Always write a log file" and the same second passage are a defect. "Always write a log file, unless a later section says otherwise" and the same second passage are not a defect.
 
 Score: 1 minus 0.25 for each verified defect, and not less than 0. Anchors: **1** = both passes are complete with no defect. **0.5** = two defects. **0** = four or more defects.
 
@@ -369,7 +379,7 @@ Repository criterion: `.agro/skills/grade/SKILL.md` § "Correctness channel". A 
 
 Procedure: treat the subject as a new skill that an agent built with the subject. For each probe, quote each mandatory and visible rule of the subject, and apply the rule to the subject. Record `pass`, `broken`, or `none`.
 
-- **Mandatory:** an imperative, a "must", a "never", or a checklist line. A rule with "prefer", "by default", "can", or "optional" is not mandatory.
+- **Mandatory:** an imperative, a "must", a "never", or a checklist line. A rule with "prefer", "by default", "can", or "optional" is not mandatory. A rule "use X only when Y", also as a table with that introduction, forbids X without Y. The rule does not require X when Y is true.
 - **Visible:** the finished skill directory shows the result of the rule, as a field, a passage, a file, or a file mode. If a rule requires a file in the directory of each new skill, the result is visible. A rule on an action that leaves no file there is out of scope.
 
 Probes:
@@ -388,9 +398,9 @@ Probes:
 **Not a defect:**
 
 - a preference, a rule with no visible result, or a rule that the subject does not state;
-- a rule whose stated scope excludes the subject;
-- a property that an item of C1, C2, or C4 measures, also in a place that the item does not count. C4 (e) thus owns each prohibition without a reason, also in a table;
-- a rule with a judgment of quality, such as "write clear text";
+- a rule whose stated scope excludes the subject. The load condition of a file is part of the scope of each rule in that file. Read the condition with the subject as the skill that the agent built. If the condition is false for the subject, no rule in that file applies to the subject;
+- a property that an item of C1, C2, or C4 measures, also in a place that the item does not count. C4 (e) thus owns each prohibition without a reason, also in a table. C1 (f) owns each rule on the depth of reference chains;
+- a rule which needs a judgment. A rule needs no judgment only when the rule meets both conditions. First, its text gives a number, a listed value, a named field, a named file or section, or a fixed form. Second, its text says to which text, field, or file the rule applies. Every other rule needs a judgment, such as "write clear text", "put the important instructions first", or "cut each line without an effect";
 - a check outside the read rule.
 
 Score: 1 minus 0.5 for each verified defect, and not less than 0. Anchors: **1** = no broken rule. **0.5** = one broken rule. **0** = two or more broken rules.
