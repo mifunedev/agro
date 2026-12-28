@@ -17,10 +17,10 @@ Author a deliberate, user-invoked workflow as a skill. The artifact is always
 
 ## Choose a task-style skill
 
-Use this type for an on-demand procedure that performs a recognizable job from
-input to reported result: deploy, release, publish, sync, migrate, scaffold, sweep,
-or triage. For knowledge that Claude should apply inline while working, the `skill`
-type fits better. Apply the typed-type rule in Dispatch.
+Use this type for an on-demand procedure with a reported result: deploy, release,
+publish, sync, migrate, scaffold, sweep, or triage. For knowledge that Claude
+should apply inline while working, the `skill` type fits better. Apply the typed-type
+rule in Dispatch.
 
 A task-style skill should have:
 
@@ -63,12 +63,9 @@ allowed-tools: Bash(git status *) Bash(gh *)
 ---
 ```
 
-Guidance:
-
 - Make `argument-hint` match accepted syntax exactly.
 - Set `disable-model-invocation: true` for consequential side effects or when only
   explicit slash invocation is safe.
-- Omit `model` to inherit unless the workflow has a stable model requirement.
 - Use `context: fork` only when intermediate work would pollute the parent and the
   body is a self-contained task prompt. Otherwise run inline in the active session.
 - Omit `paths:` by default. File-triggered loading belongs to reference skills.

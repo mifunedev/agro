@@ -51,7 +51,7 @@ context in every session.
 
 ## Author a portable path skill
 
-Use frontmatter like this example:
+Example frontmatter:
 
 ```yaml
 ---
@@ -85,8 +85,6 @@ paths:
 - Preserve keyboard operation and visible focus for interactive controls.
 - Test behavior through roles and user-visible outcomes.
 ```
-
-Rules:
 
 - Use `paths:` as the only rule-specific frontmatter unless current Claude docs and
   local examples demonstrate otherwise.

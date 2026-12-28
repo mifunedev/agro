@@ -49,8 +49,11 @@ Arguments received: `$ARGUMENTS`
    execution choice made by `/delegate`, not a repository artifact.
 
 4. The typed type wins when another type fits the request better, because an explicit
-   operator instruction overrides a default. State the advice to use the other type one
-   time, then proceed with the typed type without waiting for an answer.
+   operator instruction overrides a default. Advise the other type one time, then proceed
+   with the typed type without waiting for an answer. If the typed type is `skill` or
+   `rule` and the request is a procedure with side effects, also read
+   `references/command.md` and apply its "Model side effects" section, including
+   `disable-model-invocation: true` in a `SKILL.md` for a consequential side effect.
 
 5. Read the selected reference completely, then execute its protocol against the
    remainder of `$ARGUMENTS`. The selected reference is authoritative for artifact

@@ -23,8 +23,7 @@ fits better. Apply the typed-type rule in Dispatch.
 
 Keep reference skills model-invocable by default. Add `paths:` when
 specific files provide a reliable loading signal. Do not use `context: fork` for
-pure reference content: in a fork, the body becomes a task prompt and passive
-guidance has no useful task to complete.
+pure reference content, because a fork needs a task and passive guidance has none.
 
 ## Design for progressive disclosure
 
@@ -68,9 +67,9 @@ These client extension fields are optional:
 |-------|-----|
 | `when_to_use` | Extra matching phrases for Claude Code. Omit by default and put the triggers in `description`, which every client reads. |
 | `paths` | Globs for file-triggered loading. |
-| `argument-hint` / `arguments` | Use only when the skill consumes invocation arguments; wire every declared argument in the body. |
+| `argument-hint` / `arguments` | Use only when the skill consumes invocation arguments. |
 | `user-invocable` | Set `false` only when hiding the slash-menu entry is intentional. |
-| `disable-model-invocation` | Omit for reference skills. `true` makes it manual-only and prevents subagent preload. |
+| `disable-model-invocation` | Omit for passive reference content. Set `true` for a procedure with a consequential side effect. `true` makes the skill manual-only and prevents subagent preload. |
 | `model` / `effort` | Omit to inherit unless a stable task requirement justifies an override. |
 | `context: fork` | Use only when the body is an actionable isolated task. |
 | `shell` / `hooks` | Add only after verifying local runtime support and a concrete need. |
