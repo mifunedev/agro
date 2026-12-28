@@ -8,7 +8,7 @@ The stub `pi` copies two properties of pi 1.11.0. It sets `process.title` to `pi
 
 ## A. The development script fails
 
-Commit `386ce8c0` is the base of this branch.
+Commit `386ce8c0` is the script before this fix.
 
 1. Save the script from commit `386ce8c0` to a temporary file:
 
@@ -28,21 +28,21 @@ Commit `386ce8c0` is the base of this branch.
    Trimmed output:
 
    ```text
-   × keeps one watcher across bridge restarts and none after SIGTERM 10724ms
-     → expected [ Array(12) ] to deeply equal [ 'grep', 'sed', 'tail' ]
-   × leaves no watcher after a clean bridge exit 10189ms
+   × keeps one watcher across bridge restarts and none after SIGTERM 10770ms
+     → expected [ Array(12) ] to have a length of 3 but got 12
+   × leaves no watcher after a clean bridge exit 10214ms
      → expected [ 'grep', 'sed', 'tail' ] to deeply equal []
-   × restarts the bridge after one stale-ctx line and still stops on a later clean exit 10158ms
-     → bridge launches: expected [ 3284071 ] to have a length of 2 but got 1
-   × restarts the bridge when it exits 0 right after the stale-ctx line 10156ms
-     → bridge launches: expected [ 3284869 ] to have a length of 2 but got 1
-   × ignores chat text that mentions a stale ctx and still acts on the real error 10358ms
-     → bridge launches: expected [ 3286190, 3286269 ] to have a length of 3 but got 2
-   ✓ ignores an old stale-ctx line that the log cap replays 3140ms
+   × restarts the bridge after one stale-ctx error and still stops on a later clean exit 10160ms
+     → bridge launches: expected [ 3717344 ] to have a length of 2 but got 1
+   × restarts the bridge when it exits 0 right after the stale-ctx error 10163ms
+     → bridge launches: expected [ 3717986 ] to have a length of 2 but got 1
+   ✓ ignores chat text in the log that quotes the full stale-ctx error 219ms
+   × empties the stderr log above the limit and still acts on a later stale-ctx error 10202ms
+     → stderr log size: expected undefined to be +0 // Object.is equality
    Tests  5 failed | 1 passed (6)
    ```
 
-   Exit status: 1. The 12 processes are four `tail`, four `sed`, and four `grep` processes after three restarts. The log cap case passes because this script does not restart the bridge on one stale line. The process IDs change on each run.
+   Exit status: 1. The 12 processes are four `tail`, four `sed`, and four `grep` processes after three restarts. The chat case passes because this script does not restart the bridge on the quoted error. The stderr log case fails because this script has no separate stderr log. The process IDs change on each run.
 
 3. Delete the temporary file:
 
@@ -72,20 +72,19 @@ Commit `3bc52d1e` stops the watcher leak, but its `pkill -f` pattern does not ma
    Trimmed output:
 
    ```text
-   ✓ keeps one watcher across bridge restarts and none after SIGTERM 1725ms
-   ✓ leaves no watcher after a clean bridge exit 1115ms
-   × restarts the bridge after one stale-ctx line and still stops on a later clean exit 10156ms
-     → bridge launches: expected [ 3277267 ] to have a length of 2 but got 1
-   × restarts the bridge when it exits 0 right after the stale-ctx line 10097ms
-     → bridge launches: expected [ 3277783 ] to have a length of 2 but got 1
-   × ignores chat text that mentions a stale ctx and still acts on the real error 10360ms
-     → bridge launches: expected [ 3278430, 3278461 ] to have a length of 3 but got 2
-   × ignores an old stale-ctx line that the log cap replays 10146ms
-     → the watcher read the capped log: expected false to be true // Object.is equality
-   Tests  4 failed | 2 passed (6)
+   ✓ keeps one watcher across bridge restarts and none after SIGTERM 1648ms
+   ✓ leaves no watcher after a clean bridge exit 1079ms
+   × restarts the bridge after one stale-ctx error and still stops on a later clean exit 10161ms
+     → bridge launches: expected [ 3719508 ] to have a length of 2 but got 1
+   × restarts the bridge when it exits 0 right after the stale-ctx error 10114ms
+     → bridge launches: expected [ 3719967 ] to have a length of 2 but got 1
+   ✓ ignores chat text in the log that quotes the full stale-ctx error 175ms
+   × empties the stderr log above the limit and still acts on a later stale-ctx error 10192ms
+     → stderr log size: expected undefined to be +0 // Object.is equality
+   Tests  3 failed | 3 passed (6)
    ```
 
-   Exit status: 1. The process IDs change on each run.
+   Exit status: 1. The chat case passes, but this script also does not restart the bridge on the real error. The stderr log case fails because this script has no separate stderr log. The process IDs change on each run.
 
 3. Delete the temporary file:
 
@@ -93,9 +92,9 @@ Commit `3bc52d1e` stops the watcher leak, but its `pkill -f` pattern does not ma
    rm "$OLD_SCRIPT"
    ```
 
-## C. The second fix restarts the bridge on false matches
+## C. The second fix stops after an immediate exit
 
-Commit `699f09f3` restarts the bridge on a real error. It also restarts the bridge on chat text and on an old line that the log cap replays. It stops when the bridge exits 0 right after the error.
+Commit `699f09f3` restarts the bridge on a real error. It stops when the bridge exits 0 right after the error. It also detects a stale error in chat text.
 
 1. Save the script from commit `699f09f3` to a temporary file:
 
@@ -115,19 +114,19 @@ Commit `699f09f3` restarts the bridge on a real error. It also restarts the brid
    Trimmed output:
 
    ```text
-   ✓ keeps one watcher across bridge restarts and none after SIGTERM 4440ms
-   ✓ leaves no watcher after a clean bridge exit 1098ms
-   ✓ restarts the bridge after one stale-ctx line and still stops on a later clean exit 2218ms
-   × restarts the bridge when it exits 0 right after the stale-ctx line 10113ms
-     → bridge launches: expected [ 3273529 ] to have a length of 2 but got 1
-   × ignores chat text that mentions a stale ctx and still acts on the real error 1238ms
-     → restarts caused by chat text: expected 1 to be +0 // Object.is equality
-   × ignores an old stale-ctx line that the log cap replays 13280ms
-     → expected { launches: 2, status: null } to deeply equal { launches: 1, status: +0 }
+   ✓ keeps one watcher across bridge restarts and none after SIGTERM 4463ms
+   ✓ leaves no watcher after a clean bridge exit 1097ms
+   ✓ restarts the bridge after one stale-ctx error and still stops on a later clean exit 2214ms
+   × restarts the bridge when it exits 0 right after the stale-ctx error 10069ms
+     → bridge launches: expected [ 3721661 ] to have a length of 2 but got 1
+   × ignores chat text in the log that quotes the full stale-ctx error 10110ms
+     → expected { detections: 1, launches: 1, …(1) } to deeply equal { detections: +0, launches: 1, …(1) }
+   × empties the stderr log above the limit and still acts on a later stale-ctx error 10187ms
+     → stderr log size: expected undefined to be +0 // Object.is equality
    Tests  3 failed | 3 passed (6)
    ```
 
-   Exit status: 1. The process ID changes on each run.
+   Exit status: 1. The stderr log case fails because this script has no separate stderr log. The process ID changes on each run.
 
 3. Delete the temporary file:
 
@@ -135,7 +134,50 @@ Commit `699f09f3` restarts the bridge on a real error. It also restarts the brid
    rm "$OLD_SCRIPT"
    ```
 
-## D. The fixed script passes
+## D. The third fix restarts the bridge on quoted chat text
+
+Commit `250ddfc6` reads the same log that receives the chat text. A chat message that quotes the full error restarts the bridge.
+
+1. Save the script from commit `250ddfc6` to a temporary file:
+
+   ```bash
+   OLD_SCRIPT=$(mktemp)
+   git show 250ddfc6:.devcontainer/client-slack-supervise.sh > "$OLD_SCRIPT"
+   ```
+
+   Exit status: 0. The command prints no output.
+
+2. Run the test against that file:
+
+   ```bash
+   SLACK_SUPERVISOR_SCRIPT="$OLD_SCRIPT" pnpm exec vitest run .agro/scripts/__tests__/slack-supervise-watcher.test.ts --reporter=verbose
+   ```
+
+   Trimmed output:
+
+   ```text
+   ✓ keeps one watcher across bridge restarts and none after SIGTERM 4467ms
+   ✓ leaves no watcher after a clean bridge exit 1098ms
+   ✓ restarts the bridge after one stale-ctx error and still stops on a later clean exit 2214ms
+   ✓ restarts the bridge when it exits 0 right after the stale-ctx error 1231ms
+   × ignores chat text in the log that quotes the full stale-ctx error 10166ms
+     → expected { detections: 1, launches: 2, …(1) } to deeply equal { detections: +0, launches: 1, …(1) }
+   × empties the stderr log above the limit and still acts on a later stale-ctx error 10189ms
+     → stderr log size: expected undefined to be +0 // Object.is equality
+   Tests  2 failed | 4 passed (6)
+   ```
+
+   Exit status: 1. The stderr log case fails because this script has no separate stderr log.
+
+3. Delete the temporary file:
+
+   ```bash
+   rm "$OLD_SCRIPT"
+   ```
+
+## E. The fixed script passes
+
+The watcher reads only the stderr of `pi`, from `$LOG.stderr`. The watcher copies that stderr to `$LOG` until it finds the error. `$LOG` can miss the stderr that the bridge writes after the error.
 
 1. Run the test against the script of this branch:
 
@@ -146,18 +188,18 @@ Commit `699f09f3` restarts the bridge on a real error. It also restarts the brid
    Trimmed output:
 
    ```text
-   ✓ keeps one watcher across bridge restarts and none after SIGTERM 4475ms
-   ✓ leaves no watcher after a clean bridge exit 1110ms
-   ✓ restarts the bridge after one stale-ctx line and still stops on a later clean exit 2237ms
-   ✓ restarts the bridge when it exits 0 right after the stale-ctx line 1227ms
-   ✓ ignores chat text that mentions a stale ctx and still acts on the real error 2341ms
-   ✓ ignores an old stale-ctx line that the log cap replays 4048ms
+   ✓ keeps one watcher across bridge restarts and none after SIGTERM 4446ms
+   ✓ leaves no watcher after a clean bridge exit 1095ms
+   ✓ restarts the bridge after one stale-ctx error and still stops on a later clean exit 2214ms
+   ✓ restarts the bridge when it exits 0 right after the stale-ctx error 1225ms
+   ✓ ignores chat text in the log that quotes the full stale-ctx error 1123ms
+   ✓ empties the stderr log above the limit and still acts on a later stale-ctx error 3240ms
    Tests  6 passed (6)
    ```
 
-   Exit status: 0. Three consecutive runs gave the same result.
+   Exit status: 0.
 
-## E. Failure path: a live owner holds the Slack lock
+## F. Failure path: a live owner holds the Slack lock
 
 1. Start the supervisor while the current shell owns the lock:
 
@@ -177,9 +219,9 @@ Commit `699f09f3` restarts the bridge on a real error. It also restarts the brid
    Output:
 
    ```text
-   [gateway] Slack is already running (mode=foreground pid=3302961 owner=review started_at=2026-01-01T00:00:00Z)
+   [gateway] Slack is already running (mode=foreground pid=3729731 owner=review started_at=2026-01-01T00:00:00Z)
    exit 1
-   ls: cannot access '/tmp/tmp.IceRr0GwiN/supervisor.log': No such file or directory
+   ls: cannot access '/tmp/tmp.WTpYaVKGqZ/supervisor.log': No such file or directory
    ```
 
    Exit status of the supervisor: 1. The absent log shows that the supervisor started no bridge and no watcher. The process ID and the temporary path change on each run. The last command deletes the temporary directory.

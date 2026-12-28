@@ -360,7 +360,7 @@ describe("client-slack bridge supervisor", () => {
     expect(piLine).not.toBe("");
     expect(piLine).not.toContain("--mode rpc");
     expect(piLine).not.toContain("tee");
-    expect(piLine).toContain('2>>"$LOG"');
+    expect(piLine).toContain('2>>"$STDERR_LOG"');
     expect(piLine).toContain("<&0 &");
     expect(text).toContain("bridge-recovery");
     expect(text).toContain("rc=$?");

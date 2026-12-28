@@ -402,6 +402,9 @@ describe("US-009: client-slack-supervise.sh supervisor PID lock and signal traps
       const acquired = await waitForCondition(() => existsSync(metaPath), 5000);
       expect(acquired).toBe(true);
 
+      const bridgeLock = join(home, ".pi", "msg-bridge.lock");
+      expect(await waitForCondition(() => !existsSync(bridgeLock), 5000)).toBe(true);
+
       const meta = parseMeta(metaPath);
       expect(meta.mode).toBe("headless");
       expect(meta.pid).toBe(String(child.pid));

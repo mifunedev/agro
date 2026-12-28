@@ -9,6 +9,7 @@ BRIDGE_ENTRY="${BRIDGE_ENTRY:-$HARNESS/.pi/bridge/node_modules/pi-messenger-brid
 RECOVERY_ENTRY="${RECOVERY_ENTRY:-$HARNESS/.pi/bridge-recovery/index.ts}"
 SLACK_PROMPT_FILE="${SLACK_PROMPT_FILE:-$HARNESS/.pi/slack-prompt.md}"
 LOG="${LOG:-/tmp/client-slack-$BACKEND.log}"
+STDERR_LOG="$LOG.stderr"
 LOCK="$HOME/.pi/msg-bridge.lock"
 
 STATE_DIR="${GATEWAY_STATE_DIR:-$HOME/.pi/gateway}"
@@ -17,7 +18,6 @@ HEARTBEAT_FILE="$STATE_DIR/$BACKEND.heartbeat"
 STALE_FILE="$STATE_DIR/$BACKEND.stale"
 HEARTBEAT_INTERVAL="${GATEWAY_HEARTBEAT_INTERVAL:-20}"
 LOG_MAX_BYTES="${GATEWAY_LOG_MAX_BYTES:-5242880}"
-STRIP_TERMINAL_CODES='s/\x1b\[[0-9;?]*[A-Za-z]//g; s/\r//g'
 mkdir -p "$STATE_DIR" 2>/dev/null || true
 rm -f "$STALE_FILE" 2>/dev/null || true
 
@@ -84,9 +84,12 @@ cap_log() {
   [ "$sz" -gt "$LOG_MAX_BYTES" ] || return 0
   local keep=$((LOG_MAX_BYTES / 2)) tmp
   tmp=$(mktemp "$STATE_DIR/.log.XXXXXX" 2>/dev/null) || return 0
-  tail -c "$keep" "$LOG" 2>/dev/null \
-    | sed "$STRIP_TERMINAL_CODES; s/ctx is stale/ctx was stale/g" >"$tmp" 2>/dev/null && cat "$tmp" >"$LOG" 2>/dev/null
+  tail -c "$keep" "$LOG" >"$tmp" 2>/dev/null && cat "$tmp" >"$LOG" 2>/dev/null
   rm -f "$tmp" 2>/dev/null || true
+}
+
+cap_stderr_log() {
+  [ "$(stat -c %s "$STDERR_LOG" 2>/dev/null || echo 0)" -le "$LOG_MAX_BYTES" ] || : >"$STDERR_LOG"
 }
 
 while true; do
@@ -95,7 +98,7 @@ while true; do
   echo "[bridge-supervisor] launching $BACKEND bridge ($(date -u +%FT%TZ))" >>"$LOG"
   write_state
 
-  ( while true; do write_heartbeat; cap_log; sleep "$HEARTBEAT_INTERVAL"; done ) </dev/null >/dev/null 2>&1 &
+  ( while true; do write_heartbeat; cap_log; cap_stderr_log; sleep "$HEARTBEAT_INTERVAL"; done ) </dev/null >/dev/null 2>&1 &
   HB=$!
 
   stale_exit=0
@@ -107,11 +110,12 @@ while true; do
       pi_args+=(--continue)
     fi
 
-    pi "${pi_args[@]}" 2>>"$LOG" <&0 &
+    : >"$STDERR_LOG"
+    pi "${pi_args[@]}" 2>>"$STDERR_LOG" <&0 &
     PI_PID=$!
 
-    ( grep -m1 'This extension ctx is stale after session' < <(tail --pid="$PI_PID" -Fn0 "$LOG" 2>/dev/null \
-        | sed -u "$STRIP_TERMINAL_CODES") >/dev/null 2>&1 \
+    ( grep -m1 'This extension ctx is stale after session' < <(tail --pid="$PI_PID" -n +1 -F "$STDERR_LOG" 2>/dev/null \
+        | tee -a "$LOG") >/dev/null 2>&1 \
         && { echo "[bridge-supervisor] stale-ctx detected — restarting pi ($(date -u +%FT%TZ))" >>"$LOG"; \
              date -u +%s >"$STALE_FILE" 2>/dev/null; \
              kill "$PI_PID"; exit 0; } ) </dev/null >/dev/null 2>&1 &
