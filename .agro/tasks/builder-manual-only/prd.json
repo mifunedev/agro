@@ -38,14 +38,15 @@
       ],
       "priority": 2,
       "passes": false,
-      "notes": "",
+      "notes": "In progress. Executed at 18bf7efc: 3997 words, link-providers.sh --check exit 0, ste-check exit 0, git diff --check exit 0. /simplify (4 reviewers) and /code-review (7 findings) ran on ffdc5ec4. 18bf7efc repairs all accepted findings. Two code-review findings are rejected, because each adds an exception to the one rule of the operator. Open: the rename to skill-builder, which the operator approved, then a review of the final diff.",
       "dependsOn": [
         "US-001"
       ],
       "files": [
         ".agro/skills/builder/",
         "CHANGELOG.md"
-      ]
+      ],
+      "rounds": 1
     },
     {
       "id": "US-003",
