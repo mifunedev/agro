@@ -33,39 +33,38 @@ request names no target.
 Usage: /builder <name-or-request>
 ```
 
-The result is always a `SKILL.md`, also when the operator asks for a slash command, a
-workflow, or a coding standard. A reusable role or specialist is also a skill if it
-earns its place.
+The result is always a `SKILL.md`, also for a slash command, a workflow, a coding
+standard, or a specialist role. Do not create a `.claude/commands/` file, because
+`.agro/scripts/link-providers.sh` exposes only skills and hooks.
+
+If guidance must apply to every task, report the local `AGENTS.md` as its owner and stop,
+because a skill loads only when its description matches.
 
 | File | Read when |
 |------|-----------|
 | `references/skill.md` | Always, before you write, edit, or review a skill. |
-| `references/side-effects.md` | Only if the skill has a side effect, as the next section defines it. |
+| `references/side-effects.md` | Only if the side-effect list of protocol step 2 is not empty. |
 
 ## Side-effect rule
 
 A side effect is a step that changes state beyond the files that the operator asks the
 agent to write or edit. Examples are a delete from a shared registry, a write to a data
-store, a new branch, a push, a deploy, and a post to a service. A read-only command, a
-local test run, and a convention for code that the operator asked for are not side effects.
+store, a new branch, a push, a deploy, and a post to a service. The following are
+not side effects: a read-only command, a local test run, a scratch file, a local cache, a
+local change that the same run undoes, and a convention for code that the operator asked
+for.
 
-Before you write frontmatter, list each side effect that the skill tells the agent to
-cause, directly or through a script. Include a single step inside guidance.
+**A skill with one side effect or more sets `disable-model-invocation: true`. A skill
+without a side effect does not set the field.** Nothing else changes this result: not a
+confirmation step, a narrow `allowed-tools`, or the value of automatic loading. Without
+the field, the model can load the skill and start the side effect with no operator
+request. If the guidance also needs automatic loading, report a split into two skills as
+an open decision.
 
-- **One side effect or more:** set `disable-model-invocation: true`. The field is a
-  requirement, not a preference.
-- **No side effect:** do not set the field.
-
-A confirmation step in the body does not replace the field. The value of automatic
-loading does not replace the field either. Without the field, the model can load the skill
-and start the side effect with no operator request. If the guidance also needs automatic
-loading, set the field and report a split into two skills as an open decision.
-
-For an existing skill, keep the invocation mode unless the operator asks to change it or
-the edit adds a side effect. If the edit adds a side effect, apply the rule above. Report
-each change of mode. If the kept or requested mode lets the model start a side effect,
-name the side effect in the report and list the mode as an open decision. That mode of an
-existing skill is not a failed check.
+For an existing skill, apply the rule when the edit adds the first side effect of the
+skill. Otherwise keep the current mode, or set the mode that the operator requests. Report
+each change of mode. If the final mode lets the model start a side effect, name the side
+effect as an open decision, not as a failed check.
 
 ## Protocol
 
@@ -78,8 +77,7 @@ steps 4 to 7 in order.
   target directory. More local instructions win.
 - Identify the source-of-truth skill directory. In AGRO and equipped projects, edit
   `.agro/skills/`. The provider paths `.claude/skills` and `.agents/skills` are
-  symlinks to that directory. Do not create a `.claude/commands/` file, because
-  `.agro/scripts/link-providers.sh` exposes only skills and hooks.
+  symlinks to that directory.
 - Outside an AGRO layout, follow the target project's documented canonical
   path. Do not create `.agro/` there, because no provider link exposes that directory.
 - Inspect two or three nearby skills. Reuse their naming,
@@ -101,8 +99,10 @@ Before editing, state internally:
 - who invokes or consumes the skill;
 - what is in scope, out of scope, and considered done;
 - the minimum tools, context, and supporting resources required;
-- each side effect, and the invocation mode that the side-effect rule gives;
-- the repository-specific behavior, and the inspected file that proves each part.
+- the repository-specific behavior, and the inspected file that proves each part;
+- each side effect that the skill causes directly, through a script, or through another
+  skill that it runs. Read the called skill to find its effects. Include a single step
+  inside guidance. If the list is not empty, read `references/side-effects.md` now.
 
 Ask a question only when unresolved ambiguity would materially change the skill or
 create unsafe side effects. Otherwise use the request and repository evidence, and
@@ -177,6 +177,7 @@ Use a pattern only when its condition holds:
 
 Run an existing tool at a pinned version when one short command does the job. Bundle a
 script in `scripts/` when runs repeat the same logic or the command is hard to get right.
+Keep judgment and branching instructions in `SKILL.md`.
 Each bundled script must:
 
 - take input from flags by default, secrets from environment variables, and bulk data
@@ -188,7 +189,8 @@ Each bundled script must:
   and pin its version;
 - be idempotent, so that a retry is safe;
 - offer `--dry-run` when the script is destructive or stateful;
-- use a distinct exit code for each type of failure;
+- use a distinct exit code for each outcome: success, usage error, blocked, no-op, and
+  each type of failure;
 - reject ambiguous input, use safe defaults, and require a flag such as `--confirm` for
   a destructive action;
 - limit its output size by default, and offer a flag for more;
@@ -214,7 +216,8 @@ Each bundled script must:
 2. Check what the validator does not check: the `allowed-tools` separator, the size
    limits, and every referenced path, invocation, tool, and supporting file.
 3. Check the invocation mode against the side-effect rule. Then complete the checklist of
-   each loaded reference. Run each bundled script against non-destructive state.
+   each loaded reference. Run each bundled script one time against
+   non-destructive state. If the script has `--dry-run`, use that flag by default.
 4. When `.agro/scripts/link-providers.sh` exists and canonical `.agro/` primitives were
    changed, run `bash .agro/scripts/link-providers.sh --check`.
 5. Inside a Git worktree, run `git add -N <new-file>` for each untracked file, then
@@ -279,9 +282,9 @@ the test cases, and report step 5 or 6 as not run.
 
 ### 7. Report
 
-When the validation evidence covers browser interaction or motion, ask for a recording
-with `.agro/skills/agent-browser/scripts/record.sh`. A recording is supporting evidence
-and does not replace assertions or tests.
+If the validation evidence covers browser interaction or motion, ask for a recording
+through `/agent-browser`. A recording is supporting evidence and does not replace
+assertions or tests.
 
 Fill this template. Report only the checks that you ran.
 

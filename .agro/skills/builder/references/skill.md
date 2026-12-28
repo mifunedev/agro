@@ -55,7 +55,7 @@ These client extension fields are optional:
 | `when_to_use` | Extra matching phrases for Claude Code. Omit by default and put the triggers in `description`, which every client reads. |
 | `paths` | Globs for file-triggered loading. Add when specific files are a reliable loading signal. Use the narrowest globs that cover the intended files. |
 | `argument-hint` / `arguments` | Use only when the skill consumes invocation arguments. |
-| `user-invocable` | Set `false` only when hiding the slash-menu entry is intentional. Never set `false` on a manual-only skill, because no one can then start the skill. |
+| `user-invocable` | Set `false` only when hiding the slash-menu entry is intentional. |
 | `model` / `effort` | Omit to inherit unless a stable task requirement justifies an override. |
 | `context: fork` | Use only when the body is a self-contained task and its intermediate work would pollute the parent session. |
 | `shell` / `hooks` | Add only after verifying local runtime support and a concrete need. |
@@ -96,30 +96,22 @@ Keep each reference usable without a second reference.
 Complete this checklist in step 4 of the protocol:
 
 - [ ] Canonical file exists at `.agro/skills/<name>/SKILL.md` in AGRO.
-- [ ] The validator passes, and the description puts purpose before triggers.
+- [ ] The description puts purpose before triggers.
 - [ ] `paths:` globs are narrow and match real files when present.
 - [ ] `/<name>` syntax, `argument-hint`, and each example agree.
 - [ ] The skill uses every declared argument, tool, script, reference, and asset.
-- [ ] SKILL.md is within the size limits; references over 100 lines have a contents list.
+- [ ] References over 100 lines have a contents list.
 - [ ] No deep reference chains or copied provider mirrors.
 - [ ] Each model, effort, or fork field has a stated justification.
-- [ ] Bundled scripts have executable permissions and pass a real invocation.
+- [ ] Bundled scripts have executable permissions.
 
 ## Registry check
 
-`builder` publishes nothing. When the operator plans to publish a portable copy to
-`mifunedev/skills`, run the required read-only check before the registry pull request:
+`builder` publishes nothing. Before a registry pull request to `mifunedev/skills`, run the
+read-only check:
 
 ```bash
 bash .agro/scripts/registry-portability.sh --registry <path-to-registry-checkout>
 ```
 
-The check exits 0 against the registry today, so a nonzero exit means your change
-added drift. Also read the `neither` count, which covers findings that
-the exception list neither accepts nor triages. The count stays correct even when a
-`KNOWN` backlog holds the exit code at 1. `neither: 0` means your change added no
-new unportable reference.
-
-See `.agro/scripts/registry-portability.md` for the rule set and the procedure
-for adding an exception. The registry has no CI, so no other automated check
-exists.
+Read the result per `.agro/scripts/registry-portability.md`.
