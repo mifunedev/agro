@@ -8,7 +8,7 @@ The operator approved this fix before the plan existed.
 
 ### US-001: Bound the stale-ctx watcher to the bridge process
 
-**Description:** As an operator, I want the stale-ctx watcher to end with its bridge process so that bridge restarts do not consume the PID limit.
+**Description:** As an operator, I want the stale-ctx watcher to end with its bridge process so that restarts do not consume the PID limit.
 
 **Acceptance Criteria:**
 
@@ -54,7 +54,7 @@ The bridge process ID owns the watcher lifetime. The supervisor needs no process
 
 ## Design Principles
 
-Make the smallest change. Delete cleanup code that has no effect.
+The worker makes the smallest change. The worker deletes cleanup code that has no effect.
 
 ## Out of Scope
 

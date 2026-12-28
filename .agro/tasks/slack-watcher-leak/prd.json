@@ -18,8 +18,9 @@
         "Typecheck passes."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "commit": "3bc52d1ec7c7a69766b9aeb30f5f7da602b19fab",
+      "notes": "D1 executed: the new test file exits 1 (3 failed) with the origin/development script and exits 0 (3 passed) with the fixed script. D2 executed against a stub that does not copy pi 1.11.0; US-002 owns the real behavior. Foreign processes: reasoned from the pkill stub and the per-test marker. shellcheck -S warning executed: exit 0. CHANGELOG executed: one entry in the diff. Typecheck executed: exit 0. Full suite executed: 5811 passed, 8 skipped.",
       "dependsOn": [],
       "files": [
         ".devcontainer/client-slack-supervise.sh",
@@ -29,5 +30,6 @@
         ".agro/tasks/slack-watcher-leak/evidence/manual-review.md"
       ]
     }
-  ]
+  ],
+  "pr": 1884
 }
