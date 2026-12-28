@@ -73,6 +73,5 @@
       ],
       "commit": "6a45ca31"
     }
-  ],
-  "blocked": "Supervisor context directive: idle after D3. Do not push or open the PR until the supervisor re-grounds the advisor."
+  ]
 }
