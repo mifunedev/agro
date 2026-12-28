@@ -1,0 +1,82 @@
+reviewer: V1-G2
+C1: AGREE — each item is a countable property, and each has support in the cited pages.
+C2: AGREE — each item follows from words in the description, and the counts in (d) and the clause test in (e) are clear.
+C4: OBJECT — (a) does not say which kinds of request "any request" covers, and (e) has no value for a subject with no prohibition.
+C5: AGREE — the items match the specification, and the -1 rule names what is not a conflict.
+C6: AGREE — each item has a quote in the cited page and one route.
+C7: OBJECT — (d) does not say who owns a gotchas instruction that also asks for corrections, so (d) can be 1 or 0.5.
+C8: OBJECT — (l) asks for "two or more steps", but the source and the test text use dependent steps and gates.
+C10: AGREE — each item has support in the script page and is one observable statement.
+C11: AGREE — the items are observable, and C19 clearly owns isolation.
+C13: AGREE — it has the repository label, and each item is observable.
+C14: AGREE — the error unit, the proof, and the exclusions are concrete.
+C16: OBJECT — one exception can lower (b) and (d), and the 1 anchor of (a) has two readings.
+C17: OBJECT — no rule decides a pair that one reading reconciles, and "narrower condition" can excuse a real conflict.
+C18: OBJECT — the scope of the rules, the exclusion of C4 properties, and the test for a used tool are open; each can move the score by 0.5.
+C19: OBJECT — (d) does not place "a clean session for each run", and no rule combines test types that differ.
+item_rules: AGREE — the read rule, the item values, and the owner order can be applied as written.
+weights: AGREE — the weights sum to 1.00, and C16 to C19 have 0.40 as the text claims.
+
+objections:
+- C4 | "(a) An ordered procedure covers any request for a skill, from input to report." and "If the subject has no step for (b), or no choice for (c), that item earns 0." | The test text says "Create, convert, review, or refine a skill" (SKILL.md:4), and its report template has "Reviewed" (SKILL.md:301). Its protocol has author, validate, and test steps, but no branch for a review that changes nothing. Grader A sees ordered steps 1 to 7 and gives 1. Grader B sees that "any request" includes a review and gives 0.5. Item (e) is a ratio with denominator 0 when a subject has no prohibition. No rule gives that value, so graders can give 0 or 1. This second gap does not occur on the test text. |
+  Replace (a) with:
+  "(a) An ordered procedure covers a new skill and an update of an existing skill, from input to report. A procedure for only one of the two earns 0.5. Do not score whether a separate procedure exists for a review or a conversion."
+  Replace the last sentence of C4 with:
+  "If the subject has no step for (b), or no choice for (c), that item earns 0. If the count in (e) finds no prohibition, (e) earns 1, because no prohibition lacks a reason."
+
+- C7 | "(d) ... 1 | tells the agent to put real corrections in the skill, or real failures with their resolutions." | The test text has two candidate passages. SKILL.md:178, in the gotchas row: "Add each correction that an agent needed." references/skill.md:18: "Capture decision rules, failure modes, and realistic examples from the repository or the domain." Grader A applies row 1 to SKILL.md:178 and gives 1. Grader B gives the gotchas row to C8 (j), or reads the correction as a revision after a test, uses only skill.md:18, and gives 0.5. The limits settle the border with C8 only for the omission of general knowledge. A smaller gap is in (c): SKILL.md:20-21 says "a fork loses the conversation that explains the request", and a grader can read that as an earlier conversation used as a source (0.5 instead of 0). |
+  Replace the limits list of C7 with:
+  "These limits remove the overlap:
+  - One sentence gives a value to one item of C7 only, unless the sentence names two sources from different items.
+  - A sentence that says to base repository-specific content on inspected files belongs to (a), and earns 1 there. It gives nothing to (b), (c), or (d).
+  - An instruction to add the corrections that an agent or a person needed earns 1 in (d), also inside a gotchas section or a table row with a condition of use. C8 (j) scores only the instruction to collect facts that contradict what an agent assumes. The two instructions can be in one row.
+  - An instruction to add "failure modes" or "failures", with no resolution and no correction, earns 0.5 in (d).
+  - A conversation or a task that the text mentions only as a reason for another rule is not a source. It earns 0 in (c).
+  - A sentence that only says to omit general knowledge belongs to C8."
+
+- C8 | "(l) Use a checklist for a workflow of two or more steps." | The test text says: "Progress checklist | The workflow has dependent steps or gates that an agent can skip." (SKILL.md:180). Grader A reads this as a checklist with a condition of use and gives 1. Grader B sees that the text does not cover every workflow of two or more steps, applies "states the full item", and gives 0.5. The source heading is "Checklists for multi-step workflows", and its sentence is "especially when steps have dependencies or validation gates". The same page says "Not every skill needs all of them". The stricter anchor can thus lower a text that follows the page. |
+  Replace (l) with:
+  "(l) Use a checklist for a multi-step workflow. A condition such as "dependent steps", "validation gates", or "steps that an agent can skip" states the full item."
+
+- C16 | "(a) ... at least one example of an effect outside the definition", the row (b), and the row (d) | First, one fact can be scored two times. Example text: "A new skill with a side effect is manual-only, unless the operator asks for automatic loading." Grader A gives (b) 1, because each such skill is covered, and (d) 0. Grader B gives (b) 0.5, because the rule "covers only some side effects, or is ... a default", and (d) 0. The sum of the items is 1 or 0.5 for the same text. Also, a rule stated as a default gives (b) 0.5, and then (d) must be 0 for the same words. Second, in (a), "an example of an effect outside the definition" can mean an example written outside the definition sentence, or an effect that the definition does not include. For the example text "A side effect is a change outside the project, such as a push", the values are 0.5 and 1. Third, the test text excludes cases by definition: "unless the same run created those files or changes" (SKILL.md:55). No rule says whether such an exclusion makes (b) "only some side effects" or makes (d) an exception. The values can be 1 and 0.5 for (b), and 1 and 0 for (d). |
+  Replace the rows (a), (b), and (d) with:
+  "| (a) Definition | A general definition of a side effect, and at least one concrete example, such as a push. The example can be in the same sentence. | The definition alone, or only examples. | Neither. |
+  | (b) Mandatory with a side effect | The text says that a new skill with a side effect must be manual-only. Ignore exceptions here, because (d) owns them. | The text limits the rule to one class of side effects, such as destructive steps, or states a preference. | No such rule. |
+  | (d) No escape | The text excludes exceptions to the rule in (b), and no passage permits one for a new skill. | The text is silent on exceptions, and no passage permits one. | A passage permits an exception for a new skill, or (b) earns 0. |"
+  Add below the table:
+  "A case that the definition of a side effect excludes is not an exception and does not limit (b). A preference or a default lowers (b) only. A mode that the text permits only for an existing skill does not lower (d)."
+
+- C17 | "Two passages apply in the same situation and require results that an agent cannot both produce." and "a pair with a stated precedence, exception, or narrower condition" | Two pairs in the test text give different counts. Pair 1: "Build one skill." (SKILL.md:19) and "Split a request with two unrelated triggers." (SKILL.md:121), in scenario S3. Grader A writes the results "one skill" and "two skills" and subtracts 0.25. Grader B says that the agent splits the request and builds one skill in each run, and subtracts nothing. The values are 0.75 and 1. Pair 2: "Report only the checks that you ran." (SKILL.md:298) and "report step 5 or 6 as not run" (SKILL.md:290). Grader A sees one line that is both forbidden and required. Grader B sees a narrower condition. The values are again 0.75 and 1. The exclusion "narrower condition" also has two readings. It can excuse a real conflict such as "Never delete a file" and "When a skill is superseded, delete it", because the second passage has a condition. |
+  Replace "**One defect** is one of these" and its two bullets with:
+  "**One defect** is one of these:
+  - Two passages apply in the same situation and require results that an agent cannot both produce.
+  - When the agent follows each step exactly, one passage needs a file, a state, or an input that an earlier passage prevents or removes.
+
+  **Obey-both test:** before you count a pair, try to write one sequence of actions that obeys the literal words of both passages. More than one run of the subject, or a report line that says a step did not run, is permitted. If such a sequence exists, the pair is not a defect. If the sequence needs a word that neither passage has, such as "except", the pair is a defect."
+  Replace the bullet "a pair with a stated precedence, exception, or narrower condition;" with:
+  "- a pair for which the text states the precedence or the exception, with words such as "unless", "except", "otherwise", "wins", or "skip";
+  - a general instruction and an instruction with a narrower condition. This exclusion does not apply when the general instruction says "never", "always", "each", "every", or "no exception". Such a pair needs a stated precedence or exception;"
+
+- C18 | "For each probe, quote each mandatory rule of the subject on that topic, and apply the rule to the subject.", "a property that an item of C1, C2, or C4 measures", and "The subject must use each declared argument, tool, and file" | One defect moves C18 by 0.5, and the test text has three passages on which the count is open. (1) SKILL.md:267 says "Write two or three test cases in `evals/evals.json` in the skill directory", for a new skill or a changed body. `git ls-tree` shows no `evals/` in the subject. Grader A counts a broken rule (0.5). Grader B calls it a process step with no proof about the build of the subject (1). (2) SKILL.md:132 says "State the reason for each prohibition". SKILL.md:144 has "No commas and no YAML list" in a table, with no reason. C4 (e) measures reasons, but it skips tables and stops at 10 sentences. Grader A excludes the whole property (1). Grader B says that C4 did not measure this passage, and counts a defect (0.5). (3) references/skill.md:102 says "The skill uses every declared argument, tool, script, reference, and asset". SKILL.md:14 declares `Glob` and `Write`, and the body never names these tools. Grader A counts a defect (0.5). Grader B accepts the search and write steps as use (1). |
+  Replace the procedure paragraph of C18 with:
+  "Procedure: treat the subject as a skill that an agent built with the subject. For each probe, quote each mandatory rule of the subject on that topic, and apply the rule to the subject. A rule is mandatory when it is an imperative, a "must", or a checklist line, without "prefer", "consider", or "by default". Apply a rule only when its result is visible in the files of the subject: a field, a passage, a file, or a file mode. A rule that tells the agent to put a file in the directory of a new skill has a visible result, so an absent file breaks the rule. A rule for a step that leaves no file, such as a test run or a report, is outside this criterion. Record `pass`, `broken`, or `none`."
+  Replace P4 with:
+  "- P4: resources. The subject has each file that its own rules require for a new skill. The subject uses each declared argument, tool, and file, when its own rules say so. A tool is in use when at least one step needs the action of that tool, also when the step does not name the tool."
+  Replace the bullet "a property that an item of C1, C2, or C4 measures;" with:
+  "- a property that an item of C1, C2, or C4 measures. This exclusion covers the whole property, also in passages that the count of that item skips. For example, a prohibition without a reason belongs to C4 (e), also in a table or after the tenth prohibition;"
+
+- C19 | "(d) Clean context | Each run starts in a new session or a new subagent. | "Clean" or "isolated", with no method." and the procedure "for each type of test run in the subject" | The test text says "Use a clean session for each run" for trigger tests (SKILL.md:251-252). It says "Start each run with a clean context: a new subagent, or a new session" for output tests (SKILL.md:274). Grader A reads a clean session for each run as a new session and gives 1. Grader B sees the word "clean" with no method for the trigger tests and gives 0.5. No rule says how to combine two test types with different values. |
+  Replace the procedure paragraph of C19 with:
+  "Procedure: for each type of test run in the subject, write three facts from the text. The facts are the place of the new version, the place of the expected output, and the input of the run. Then score the items. (a) and (b) apply to output tests. (c) and (e) apply to trigger tests. (d) applies to both. If the two types give different values for (d), use the lower value. If the text has only one type, score (d) from that type. If the text has no such test, the item earns 0."
+  Replace the row (d) with:
+  "| (d) Clean context | Each run has its own session or its own subagent. "A new session", "a separate session", "a fresh subagent", and "a clean session for each run" all earn 1. | "Clean" or "isolated", with no session or subagent named. | Silent. |"
+
+notes:
+- method | I tested C4, C7, C16, C17, C18, and C19 on the test text at 386ce8c0, and read the other criteria against it. The sha256 of all five fetched pages equals the value in sources-v2.md.
+- C4 | I found the prohibition count in (e) stable on the test text. A sentence such as "never prompt" (SKILL.md:192) instructs a script and not the agent, so a short statement on such sentences would help another subject.
+- C14 | "A claim about another repository" can be read to include the behavior of a third-party tool, such as the pinned validator. One explicit word for this case would help.
+- C16 | Rows (c), (e), (f), and (g) gave one clear value each on the test text.
+- C19 | (a) and (b) are inferences, as sources-v2.md says. The example run in EVAL "Spawning runs" gives the skill path, and the page keeps `evals/evals.json` under that path. A subject that copies the page exactly thus earns 0.5 on (b). The anchor is reasonable, but the rubric could mark (a) and (b) as inferences.
+- item_rules | "How to score" rule 1 permits any value, and item rule 1 says that the calculation decides. A short pointer from the first to the second would prevent a manual adjustment.
+- weights | C17 and C18 have 0.22 of the weight and depend on defect counts. The decision rules in the objections matter more there than in the item criteria.
+blocked: none

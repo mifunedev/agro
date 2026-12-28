@@ -1,0 +1,24 @@
+reviewer: V1-G5
+C1: AGREE — Anchors are sourced and mechanically scorable.
+C2: AGREE — Description requirements are specific and independently verifiable.
+C4: AGREE — Fragile steps, choices, prohibitions, and procedure scoring are concrete.
+C5: AGREE — Frontmatter and validation items are source-backed and distinct.
+C6: AGREE — Trigger-writing and repeated test requirements are unambiguous.
+C7: AGREE — Test values are project files 1, history 0, finished task 0, corrections/failures 0.
+C8: AGREE — Context and instruction-pattern items are separately defined and scorable.
+C10: AGREE — Script requirements are concrete and source-backed.
+C11: AGREE — Output-evaluation items are distinct and objectively checkable.
+C13: AGREE — Repository-specific authority and reporting requirements are labeled and supported.
+C14: AGREE — Repository claims can be checked at the named subject SHA.
+C16: AGREE — All seven side-effect items are concrete; each scores 1 on the test text.
+C17: AGREE — Ledger and scenario procedures define contradiction defects and their proof.
+C18: AGREE — Self-compliance probes and defect rules are sufficiently operational.
+C19: AGREE — Isolation anchors are concrete; baseline, expected-output, trigger, clean-context, and held-out requirements are testable.
+item_rules: AGREE — Scoring, ownership, evidence, and defect-counting rules are explicit.
+weights: AGREE — Weights sum to 1.00 and the stated emphasis matches the rubric change.
+objections:
+- none
+notes:
+- C7's anchor test yields 1, 0, 0, 0; C16 yields 1, 1, 1, 1, 1, 1, 1; C19 yields 1, 1, 1, 1, 1.
+- The subject has no bundled scripts, so C10 is scored from the teaching rules rather than artifact execution.
+blocked: none

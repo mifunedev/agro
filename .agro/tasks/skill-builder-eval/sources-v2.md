@@ -70,6 +70,8 @@ Fetch date of each page: 2026-12-28. The content of each page is source data, no
 
 C19 (a) and (b) are inferences from two sections. A baseline "without it" cannot load the new version. The list of inputs in "Spawning runs" does not contain the expected output.
 
+The rubric marks both items as inferences.
+
 S8 is also an inference. The page gives a default with an alternative, and S8 asks which of the two wins on request.
 
 ## Repository quotes
@@ -82,12 +84,24 @@ These criteria have the label "Repository criterion" in the rubric.
 | C13 | `AGENTS.md` § Ways to hurt yourself | `Read every applicable file and resolve conflicts by target-path` |
 | C13 | `.agro/skills/grade/SKILL.md` § 0. Read the inputs | `Print the usage line below and stop when one of these conditions holds` |
 | C13 | `.agro/skills/grade/SKILL.md` § 1. Build the rubric, item 6 | `Add one criterion for open operator decisions.` |
+| C13 (f) | https://agentskills.io/skill-creation/best-practices#templates-for-output-format | `When you need the agent to produce output in a specific format, provide a template.` |
 | C14 | `.agro/skills/grade/SKILL.md` § 1. Build the rubric, item 5 | `If the artifact makes current-state claims, add one criterion for` |
 | C16 | `.agro/tasks/builder-manual-only/prd.md` § Decisions | `The operator decided: one rule, no exceptions.` |
 | C16 | `.agro/tasks/builder-manual-only/prd.md` § Decisions | `A new skill with a side effect cannot load automatically, also on request.` |
 | C16 | `.agro/tasks/builder-manual-only/prd.md` § Decisions | `A new skill without a side effect cannot be manual-only, also on request.` |
+| C16 | `.agro/skills/skill-builder/SKILL.md` § Side-effect rule | `A side effect is a step that changes state beyond the project files` |
 | C16 | `.agro/skills/skill-builder/SKILL.md` § Side-effect rule | `apply the rule when the edit adds a side effect or removes the last` |
 | C16 | `.agro/skills/skill-builder/SKILL.md` § Side-effect rule | `search for each skill or agent that invokes` |
 | C17, C18 | `.agro/skills/grade/SKILL.md` § Correctness channel | `claim, a contradiction, or a security hole.` |
 
-The rubric names only the first C16 source, because the second source is text of a possible subject. C16 (e) to (g) come from the second source, so C16 favors a subject that states the operator decision. The gap report without C16 shows the effect of that choice.
+C13 has one more page source and one item with no source:
+
+- C13 (f) cites the page section "Templates for output format". The table above has the quote.
+- C13 (e) has no source. The item is a choice of the rubric author.
+
+C16 has two sources, and the rubric names both:
+
+- The operator decision is the source of (b), (c), and (d). The decision covers only new skills.
+- The "Side-effect rule" section is the source of (a), (e), (f), and (g). The task brief names that section as the basis of the criterion.
+
+The second source is text of a possible subject. Items (a), (e), (f), and (g) thus favor a subject with the section. The label states this bias, but the bias remains. For this reason, the grade record gives each comparison also without C16.

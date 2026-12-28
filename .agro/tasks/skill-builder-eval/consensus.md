@@ -1,0 +1,114 @@
+# Consensus record: rubric version 2
+
+This record is not for graders, because it quotes the test text.
+
+## Method
+
+- Five independent reviewers review each draft, each in a fresh context. Four are Claude reviewers, and one is a Codex reviewer (`gpt-5.6-luna`) in slot G5.
+- Every reviewer gets the same brief and the same draft. Only the reviewer name differs.
+- The reviewers read `.agro/skills/skill-builder` at `386ce8c0` only to test the anchors. The brief asks for no score of that text.
+- Each reviewer votes AGREE or OBJECT on each criterion, on the item rules, and on the weights. An objection needs a reason and a replacement text.
+- A majority objection is 3 or more objections of 5.
+- `reviews/v1/` holds the reports of round 1.
+
+## Round 1
+
+The draft is draft 1 at `e24d667945cfc2e550c02a8fa3aa90193864b56e`.
+
+### Replacement of G1
+
+Reviewer G1 disclosed that it read two sections of a task file outside its read rule before it voted. One section describes the history of the side-effect rule. The advisor rejected the report of G1 before the advisor saw the votes of G2 and G3. A fresh reviewer, G1b, replaced G1 under the same brief.
+
+The votes of G1 do not count. Its findings are still input for draft 2. The report is in `reviews/v1/rejected/V1-G1.txt`.
+
+### Votes
+
+| Subject | Agree | Object | Objectors |
+| --- | ---: | ---: | --- |
+| C1 | 5 | 0 | none |
+| C2 | 5 | 0 | none |
+| C4 | 3 | 2 | G2, G3 |
+| C5 | 5 | 0 | none |
+| C6 | 5 | 0 | none |
+| C7 | 3 | 2 | G1b, G2 |
+| C8 | 3 | 2 | G2, G3 |
+| C10 | 5 | 0 | none |
+| C11 | 5 | 0 | none |
+| C13 | 4 | 1 | G3 |
+| C14 | 5 | 0 | none |
+| C16 | 1 | 4 | G1b, G2, G3, G4 |
+| C17 | 2 | 3 | G1b, G2, G3 |
+| C18 | 1 | 4 | G1b, G2, G3, G4 |
+| C19 | 2 | 3 | G1b, G2, G3 |
+| item_rules | 4 | 1 | G3 |
+| weights | 5 | 0 | none |
+
+C16, C17, C18, and C19 have a majority objection. G5 has no objection.
+
+### Objections and changes
+
+| Subject | Objection | Reviewers | Change in draft 2 |
+| --- | --- | --- | --- |
+| C4 (a) | "Any request" can include a review with no edit. | G2 | (a) covers a new skill and an update. A review-only path and a conversion path have no score. |
+| C4 (b), (c) | Four entries score facts that C5, C10, and C13 also score. | G3 | The four entries are gone. The text names each owner. |
+| C4 (e) | A subject with no prohibition has no value. | G2 | (e) earns 1. |
+| C7 (d) | A correction instruction in a gotchas row can earn 1 or 0.5. | G1b, G2 | The instruction earns 1 also in a gotchas pattern or a table row. A value in C8 (j) does not remove the value. |
+| C7 (c) | A conversation that the text names as a reason can look like a source. | G2 | Such a mention earns 0. |
+| C8 (l) | "Two or more steps" is wider than the source. | G2, G3 | The item asks for a multi-step workflow. A narrower condition also earns 1. |
+| C13 (e), (f) | The cited sections do not support the two items. | G3 | Each item has its own source. (f) cites a page. (e) has the label of an author choice. |
+| C16 (a) | "An effect outside the definition" has two readings. | G1b, G2, G4 | (a) asks for an example of an action that the text excludes as a side effect. |
+| C16 (b), (d) | One exception or one default can lower both items. | G2, G3, G4 | (b) ignores exceptions. A preference lowers (b) only. (d) has its own values. |
+| C16 (b) to (f) | The rubric does not say whose definition applies. | G2, G3 | The definition of the subject applies. An excluded case is not an exception. |
+| C16 (d) | A sentence on existing skills can look like an exception for a new skill. | G1b | A sentence takes the scope of its paragraph. |
+| C16 (e) to (g) | The cited operator decision does not support the items. | G3, G4 | The rubric names the second source, and states that the items favor a subject with the section. |
+| C17 | No rule decides a pair that one reading reconciles. | G1b, G2 | The obey-both test is new. |
+| C17 | "Narrower condition" can excuse a real conflict. | G1b, G2 | The exclusion does not apply to a general passage with "always", "never", "only", or an equal term. An example shows both cases. |
+| C17 | "One edit" has no size limit. | G3 | The two conflicts must share one passage, and one changed sentence, item, or row must remove both. |
+| C18 | "Mandatory" has no definition. | G2, G4 | The criterion defines the term. |
+| C18 | A rule that requires an absent file can be a defect or a process step. | G1b, G2, G3, G4 | Only a visible result counts. A required file in the directory of each new skill is visible. `git ls-tree -r` is the proof. |
+| C18 | A prohibition that C4 (e) does not count can be a defect. | G1b, G2, G3, G4 | C4 (e) owns reasons for prohibitions in every place. |
+| C18, P4 | A declared tool that no step names can be in use or not. | G2, G3 | A tool is in use when a step needs its action. |
+| C18 | A rule can need a judgment of quality. | G4 | Such a rule is not a defect. |
+| C19 (d) | "A clean session for each run" can earn 1 or 0.5. | G1b, G2, G3 | The phrase earns 1. |
+| C19 (d) | No rule combines two types of test. | G1b, G2, G3 | One type only earns 0.5. |
+| C19 | The items do not name their type of test. | G2, G3 | (a) and (b) cover output tests. (c) and (e) cover trigger tests. (d) covers each type. |
+| item_rules, rule 7 | A defect can go to an owner with no loss of value, and disappear. | G3 | The first owner whose value the defect lowers gets the defect. |
+
+### Notes with a change
+
+| Subject | Note | Source | Change in draft 2 |
+| --- | --- | --- | --- |
+| How to score, rule 1 | "Any value" conflicts with the calculation. | G1b, G2, G4 | The rule gives only the number format. |
+| C1 (f) | An example path is not a bundled file. | G1 | The item states this. |
+| C14 | The behavior of an external package is not a repository claim. | G1, G2 | The exclusion names an external package. |
+| C17 | `conflict` and `silent` have no stated effect. | G3 | A record subtracts nothing without a proof. |
+| C17, S8 | Graders can trace different options. | G4 | The first excluded option in file order applies. |
+| C19 (a), (b) | The rubric does not mark its inferences. | G2, G3 | The rubric marks both items. |
+| C19 (a) | The value of the words "no skill" alone is open. | G4 | The words alone earn 0.5. |
+
+### Rejected proposals
+
+| Subject | Proposal | Reason for the rejection |
+| --- | --- | --- |
+| C4 (a) | G1: count five stages. | The text of G2 settles the dispute with fewer rules. |
+| C4 (b), (c) | G1: require a minimum count of steps or choices. | An empty list earns 0. No voter asked for a minimum. |
+| C7 (d) | G1b: 0.5 for facts that contradict an assumption. | C8 (j) owns these facts. The proposal scores one fact two times. |
+| C16 (a) | G2: 1 for a definition and a positive example. | G1, G1b, and G4 ask for an example of an action that the text excludes as a side effect. Such an example shows the limit of the definition. |
+| C16 (a) | G4: require a positive and a negative example. | A general definition already covers the positive case. |
+| C16 (e) to (g) | G3: call the items author choices. | The task brief names the section as the basis of the criterion. |
+| C16 (e) to (g) | G4: remove the items. | The brief names the section. The rubric states the bias, and the grade record gives each comparison without C16. |
+| C17 | G2: add "each" and "every" to the words that exclude exceptions. | The two words often introduce a normal general rule. The definition of "equal term" decides. |
+| C17 | G1b, G2: use the "build one" and "split" pair as the example. | The rubric does not quote the test text. |
+| C17 | G2: words that neither passage has decide a defect. | The obey-both test and the exclusions decide the same cases. |
+| C17, S8 | G4: fix one option by name. | The option is part of C16, and a subject can lack a rule on it. |
+| C18 | G3: a prohibition after the tenth can be a defect. | G1, G1b, G2, and G4 give all reasons to C4 (e). |
+| C18 | G4: add probe P7 for required files. | P4 has the rule. |
+| C19 (a) | G4: 0.5 only for a partial isolation measure. | The proposal is a note, and no reviewer shows two values. |
+| C19 (d) | G2: use the lower value of two types. | One type that meets the item then has no effect. The rule of G1b and G3 gives 0.5. |
+| item_rules | G4: shorten rules 5 and 6. | A subject can have files for other artifact types. |
+
+### Round 1 result
+
+- Draft 2 applies the changes above. The weights did not change.
+- Draft 2 is not frozen. Round 2 reviews it.
+- The change for C16 (e) to (g) states a bias, but the bias remains. The gap without C16 is thus a necessary part of the result.

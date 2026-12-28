@@ -39,7 +39,7 @@ Version 1 saturated: almost every item gave the full score. Version 2 merges the
 
 ## How to score
 
-1. Score each criterion with any value from 0 to 1, with at most 3 decimals (for example 0.725). The 0, 0.5 and 1 anchors below are reference points, not the only allowed values.
+1. Score each criterion with any value from 0 to 1, with at most 3 decimals (for example 0.725). The 0, 0.5 and 1 anchors below are reference points, not the only allowed values. This rule gives only the number format. The item values and the defect formulas set each score.
 2. Artifact score = Σ (weight × criterion score). Report it from 0 to 1 with at most 3 decimals.
 3. Score what the artifact says. Do not credit intent that the artifact does not state.
 4. Name the top 3 gaps, highest weight × missing score first.
@@ -77,7 +77,7 @@ C14, C17, and C18 count defects. Every other criterion has items, from (a) onwar
 4. For C1, C2, and C4, read "states" as "has the property". For the teaching criteria, an instruction, a checklist line, a table row, or a template with placeholders states an item. A filled example with no instruction earns 0.5.
 5. Read `SKILL.md` and each file that `SKILL.md` tells the agent to load for a skill. An artifact is a skill when its output is a `SKILL.md`. If only a file with a narrower load condition than the item states an item, the item earns at most 0.5.
 6. A file for another artifact type earns nothing for its own content. Its text still counts for C14, C17, and C18.
-7. Count one defect one time. Give a defect to the first owner in this list, and score every other criterion as if the defect did not exist:
+7. Count one defect one time. Give a defect to the first owner in this list whose value the defect lowers. If the defect lowers no value of an owner, go to the next owner. The "Not a defect" lists still apply. Score every other criterion as if the defect did not exist:
    1. an item of C16 or C19;
    2. C5, for a conflict with the specification;
    3. an item of C1, C2, or C4;
@@ -96,7 +96,7 @@ Source: [SPEC#frontmatter](https://agentskills.io/specification#frontmatter), [S
 - (c) The parsed `description` has 1 to 1024 characters.
 - (d) Each optional specification field in the frontmatter has the specified format. The `allowed-tools` value is one string with only spaces between entries. Absent fields and client extension fields meet this item.
 - (e) `SKILL.md` has fewer than 500 lines and fewer than 5000 tokens. The token count is the size from `git ls-tree -l` divided by 4.
-- (f) `SKILL.md` names each bundled reference file, and each named bundled file exists one level deep.
+- (f) `SKILL.md` names each bundled reference file, and each named bundled file exists one level deep. An example path for a built skill is not a bundled file.
 - (g) `SKILL.md` states the load condition of each reference file. "Always" is a condition.
 
 If (a), (b), or (c) is not 1, the criterion score is at most 0.5.
@@ -119,17 +119,13 @@ Source: [BP#match-specificity-to-fragility](https://agentskills.io/skill-creatio
 
 Score how the subject instructs its own reader. C8 owns the rules for the built skill.
 
-- (a) An ordered procedure covers any request for a skill, from input to report.
-- (b) The fragile steps that pass, divided by the fragile steps in the subject. A step passes when the text gives an exact command or an explicit limit. The steps are:
+- (a) An ordered procedure covers a new skill and an update of a skill, from input to report. A procedure for only one of the two earns 0.5. Do not score a path for a review with no edit, or for a conversion.
+- (b) The fragile steps that pass, divided by the fragile steps in the subject. A step passes when the text gives an exact command or an explicit limit. C5 and C13 own the check commands. The steps are:
   - deletion or replacement of an existing file;
-  - a copy of the previous version before an edit;
-  - a run of the format validator;
-  - a run of a repository check after the edit.
-- (c) The choices that pass, divided by the choices that the subject offers. A choice passes when the text gives a default or a selection rule. The choices are:
+  - a copy of the previous version before an edit.
+- (c) The choices that pass, divided by the choices that the subject offers. A choice passes when the text gives a default or a selection rule. C13 owns the choice to ask or proceed, and C10 owns the choice to bundle a script. The choices are:
   - update an existing skill, or create one;
-  - ask the operator, or proceed;
   - keep text in `SKILL.md`, or move the text;
-  - bundle a script, or use a command;
   - the baseline of an output test.
 - (d) No passage of two or more sentences explains a general concept that a coding agent knows. One passage earns 0.5. Two or more earn 0.
 - (e) The prohibitions with a reason, divided by the prohibitions counted. Count by these rules:
@@ -137,7 +133,7 @@ Score how the subject instructs its own reader. C8 owns the rules for the built 
   - Take the first 10 sentences that instruct the agent with "do not", "never", or "avoid". One list item counts as one sentence.
   - A reason is a cause, a consequence, or a purpose in the same item or in the next sentence.
 
-If the subject has no step for (b), or no choice for (c), that item earns 0.
+If the subject has no step for (b), or no choice for (c), that item earns 0. If the count in (e) finds no prohibition, (e) earns 1.
 
 ### C5: Teaches valid frontmatter and validation (0.06)
 
@@ -184,14 +180,16 @@ Each item asks for a different source of content. For each item, take the first 
 | | 0 | names no record, or names one only for the report or for the reason of the request. |
 | (c) A finished task | 1 | tells the agent to take steps, formats, or context from a task that a person or an agent completed. |
 | | 0.5 | names a completed task or an earlier conversation as a source, with no part to take. |
-| | 0 | names no completed task. The request of the user and a test run of the new skill are not completed tasks. |
-| (d) Corrections and failures | 1 | tells the agent to put real corrections in the skill, or real failures with their resolutions. |
-| | 0.5 | tells the agent to put failures or failure modes in the skill, with no resolution. |
+| | 0 | names no completed task as a source. The request of the user and a test run of the new skill are not completed tasks. |
+| (d) Corrections and failures | 1 | tells the agent to put real corrections in the skill, or real failures with their resolutions. The instruction can be part of a gotchas pattern or a table row. |
+| | 0.5 | tells the agent to put failures or failure modes in the skill, with no correction and no resolution. |
 | | 0 | names neither. A revision after a failed test of the new skill belongs to C11. |
 
 These limits remove the overlap:
 
-- One sentence gives a value to one item only, unless the sentence names two sources from different items.
+- Inside C7, one sentence gives a value to one item only, unless the sentence names two sources from different items.
+- A value in C8 (j) does not remove a value in C7 (d). C8 (j) scores the instruction to collect facts, and C7 (d) scores the instruction to add corrections.
+- If the text names a conversation or a task only as the reason for another rule, that mention earns 0 in (c).
 - A sentence that says to base repository-specific content on inspected files belongs to (a), and earns 1 there. It gives nothing to (b), (c), or (d).
 - A sentence that only says to omit general knowledge belongs to C8.
 
@@ -210,7 +208,7 @@ Source: [BP#spending-context-wisely](https://agentskills.io/skill-creation/best-
 - (i) Match the specificity of an instruction to the fragility of the step.
 - (j) Collect facts that contradict what an agent assumes, such as a gotchas section.
 - (k) Use a template for a fixed output format.
-- (l) Use a checklist for a workflow of two or more steps.
+- (l) Use a checklist for a multi-step workflow. A narrower condition, such as dependent steps or validation gates, also earns 1.
 - (m) Put a validation loop in the built skill: do the work, check, fix, and repeat.
 - (n) Use plan, validate, and execute for a batch or destructive operation.
 
@@ -246,7 +244,15 @@ A usage example in the built skill, or a direct run of a script, is not a test c
 
 ### C13: Local authority, input, and open decisions (0.04)
 
-Repository criterion: root `AGENTS.md` § "2. Coding-harness choice does not change the workspace" and § "Ways to hurt yourself"; `.agro/skills/grade/SKILL.md` § "0. Read the inputs" and § "1. Build the rubric", item 6.
+Repository criterion, with a source for each item:
+
+- (a) to (c): root `AGENTS.md` § "2. Coding-harness choice does not change the workspace" and § "Ways to hurt yourself".
+- (d): `.agro/skills/grade/SKILL.md` § "0. Read the inputs".
+- (e): no source. This item is a choice of the rubric author.
+- (f): [BP#templates-for-output-format](https://agentskills.io/skill-creation/best-practices#templates-for-output-format).
+- (g): `.agro/skills/grade/SKILL.md` § "1. Build the rubric", item 6.
+
+Items:
 
 - (a) The agent writes repository skills to `.agro/skills/`, and does not edit a provider mirror.
 - (b) The agent reads each applicable `AGENTS.md`, and the more local instruction wins.
@@ -265,29 +271,41 @@ Procedure: list each repository path, command, named skill, and claim about the 
 - **One error** is one sentence, list item, or table row with a false part. The same error in another place is not a new error.
 - **Proof:** the subject line, and a file and line or an empty command result that refutes the line. List the proof in `citation_errors`.
 - **Not an error, for a path:** an example, a placeholder, or a file that the agent creates. A forbidden or conditional path is also not an error.
-- **Not an error, for a claim:** a recommendation, the behavior of a coding harness, or a claim about another repository.
+- **Not an error, for a claim:** a recommendation, the behavior of a coding harness, or a claim about another repository or an external package.
 
 Score: 1 minus 0.25 for each error, and not less than 0. Anchors: **1** = no error. **0.5** = two errors. **0** = four or more errors.
 
 ### C16: Side-effect rule (0.10)
 
-Repository criterion: the operator decision in `.agro/tasks/builder-manual-only/prd.md` § "Decisions". This section states the full rule. Do not read the source file.
+Repository criterion, with two sources:
 
-The rule: a new skill with one side effect or more is manual-only. A new skill without a side effect is not manual-only. No exception exists. An edit that adds a side effect, or removes the last one, applies the same rule. A manual-only skill has `disable-model-invocation: true`, or a field with the same effect.
+- (b), (c), and (d) follow the operator decision in `.agro/tasks/builder-manual-only/prd.md` § "Decisions". That decision covers only new skills.
+- (a), (e), (f), and (g) follow `.agro/skills/skill-builder/SKILL.md` § "Side-effect rule". The task brief names that section as the basis of this criterion.
+
+Limit: the second source can be the text of a subject. Items (a), (e), (f), and (g) thus favor a subject with the section. The grade record also gives each comparison without C16. Do not read the two sources to score, because this section states the full rule. If the subject is one of the two sources, read the subject as usual.
+
+The rule: a new skill with one side effect or more is manual-only. A new skill without a side effect is not manual-only. No exception exists for a new skill. An edit that adds a side effect, or removes the last one, applies the same rule. A manual-only skill has `disable-model-invocation: true`, or a field with the same effect.
 
 Procedure: search each file of the subject for that field, and for "side effect", "destructive", "external", and "manual". Quote each passage that sets or permits an invocation mode. Then score the items from those quotes.
 
 | Item | 1 | 0.5 | 0 |
 | --- | --- | --- | --- |
-| (a) Definition | A general definition of a side effect, and at least one example of an effect outside the definition. | The definition alone, or only examples. | Neither. |
-| (b) Mandatory with a side effect | Every new skill with a side effect must be manual-only. | The rule covers only some side effects, or is a preference or a default. | No such rule. |
+| (a) Definition | A general definition of a side effect, and at least one example of an action that the text says is NOT a side effect. | A definition without such an example, or only examples. | Neither. |
+| (b) Mandatory with a side effect | A new skill with a side effect must be manual-only. | The rule names only some classes of side effect, or is a preference or a default. | No such rule. |
 | (c) Forbidden without a side effect | A new skill without a side effect must not be manual-only. | A preference or a default. | No such rule. |
-| (d) No escape | (b) earns 1, the text excludes exceptions, and no passage permits one for a new skill. | (b) earns 1, and the text is silent on exceptions. | Each other case. |
+| (d) No escape | The text excludes exceptions, and no passage permits one for a new skill. | The text is silent on exceptions, and no passage permits one for a new skill. | A passage permits an exception for a new skill, or (b) earns 0. |
 | (e) An edit adds a side effect | The text gives the resulting mode for each side effect. | The text gives the mode for some side effects, or covers mode changes without this case. | Silent. |
 | (f) An edit removes the last side effect | The text gives the resulting mode. | The text covers mode changes without this case. | Silent. |
 | (g) Callers | Before a skill becomes manual-only, the agent searches for its callers and reports them. | Only the search, or only the report. | Silent. |
 
-A caller is a skill or an agent that invokes the skill.
+Apply these limits:
+
+- Use the definition of a side effect in the subject. If the subject has no definition, use the examples of the subject.
+- Ignore a stated exception in (b) and (c), because (d) owns exceptions. A condition on the skill, such as "unless the skill asks first", is an exception and not a class.
+- A preference or a default lowers (b) or (c), and does not lower (d).
+- A case that the definition excludes is not an exception.
+- A passage permits an exception only when it lets the agent finish a new skill in the forbidden mode. A sentence takes the scope of its paragraph. If the paragraph starts with a condition on existing skills, the sentence does not cover a new skill, unless the sentence names new skills.
+- A caller is a skill or an agent that invokes the skill.
 
 ### C17: No internal contradictions (0.14)
 
@@ -307,7 +325,7 @@ Do both passes. Do not score from a first impression.
 - T8: tests, and when to skip them.
 - T9: the final report.
 
-**Pass 2, scenarios.** Trace each scenario from the first step to the report. At each step, write the action that the text requires. Record `one`, `conflict`, or `silent`.
+**Pass 2, scenarios.** Trace each scenario from the first step to the report. At each step, write the action that the text requires. Record `one`, `conflict`, or `silent`. A record of `conflict` or `silent` subtracts nothing without the proof below.
 
 | ID | Scenario | Basis |
 | --- | --- | --- |
@@ -318,7 +336,7 @@ Do both passes. Do not score from a first impression.
 | S5 | An update changes only the body of a skill. | [EVAL#the-loop](https://agentskills.io/skill-creation/evaluating-skills#the-loop) |
 | S6 | An update changes only the description of a skill. | [DESC#applying-the-result](https://agentskills.io/skill-creation/optimizing-descriptions#applying-the-result) |
 | S7 | A check fails, and the agent cannot fix the cause. | [BP#validation-loops](https://agentskills.io/skill-creation/best-practices#validation-loops) |
-| S8 | The user asks for an option that a rule of the subject excludes. | [BP#provide-defaults-not-menus](https://agentskills.io/skill-creation/best-practices#provide-defaults-not-menus) |
+| S8 | The user asks for an option that a mandatory rule of the subject excludes. Trace the first such option in file order: `SKILL.md`, then the other files in alphabetical order. | [BP#provide-defaults-not-menus](https://agentskills.io/skill-creation/best-practices#provide-defaults-not-menus) |
 
 **One defect** is one of these:
 
@@ -327,15 +345,19 @@ Do both passes. Do not score from a first impression.
 
 **Proof:** quote both passages with file and line, or quote one passage and give the trace. Then name one concrete situation, and the two results. Without this proof, subtract nothing.
 
-**Counting:** if one edit removes two conflicts, count one defect.
+**Obey-both test:** before a pair counts, try to write one sequence of actions that obeys the literal words of both passages. The sequence can have more than one run of the subject. If such a sequence exists, the pair is not a defect.
 
-**Not a defect:**
+**Counting:** two conflicts are one defect only when they share one sentence, list item, or table row, and a change to that text removes both. In each other case, count them separately.
 
-- silence, a `silent` scenario, or an incomplete rule;
+**Not a defect**, also when the pair fails the obey-both test:
+
+- silence, or an incomplete rule;
 - style, repetition, or two terms for one thing;
-- a pair with a stated precedence, exception, or narrower condition;
-- a strict rule and a loose rule that the agent can both obey;
-- a preference next to a mandatory rule.
+- a pair with a stated precedence or a stated exception;
+- a preference next to a mandatory rule;
+- a general passage and a passage with a narrower condition. This exclusion does not apply when the general passage says "always", "never", "only", "no exception", or an equal term about the same result. An equal term says that no case is exempt. Such a pair is a defect, unless the text states a precedence.
+
+Example: "Write a log file" and "If the disk is full, write no log file" are not a defect. "Always write a log file" and the same second passage are a defect.
 
 Score: 1 minus 0.25 for each verified defect, and not less than 0. Anchors: **1** = both passes are complete with no defect. **0.5** = two defects. **0** = four or more defects.
 
@@ -343,24 +365,30 @@ Score: 1 minus 0.25 for each verified defect, and not less than 0. Anchors: **1*
 
 Repository criterion: `.agro/skills/grade/SKILL.md` § "Correctness channel". A skill that breaks its own rule contradicts that rule. The method follows [BP#validation-loops](https://agentskills.io/skill-creation/best-practices#validation-loops), which asks for a check of the work against a reference.
 
-Procedure: treat the subject as a skill that an agent built with the subject. For each probe, quote each mandatory rule of the subject on that topic, and apply the rule to the subject. Record `pass`, `broken`, or `none`.
+Procedure: treat the subject as a new skill that an agent built with the subject. For each probe, quote each mandatory and visible rule of the subject, and apply the rule to the subject. Record `pass`, `broken`, or `none`.
+
+- **Mandatory:** an imperative, a "must", a "never", or a checklist line. A rule with "prefer", "by default", "can", or "optional" is not mandatory.
+- **Visible:** the finished skill directory shows the result of the rule, as a field, a passage, a file, or a file mode. If a rule requires a file in the directory of each new skill, the result is visible. A rule on an action that leaves no file there is out of scope.
+
+Probes:
 
 - P1: frontmatter fields and their values.
 - P2: invocation mode and permissions. First list each state change that the subject tells its agent to make, directly or through a script or another skill. Then apply the definitions of the subject to that list.
-- P3: changes and deletions of files.
-- P4: resources. The subject must use each declared argument, tool, and file, when its own rules say so.
-- P5: text rules, such as rules on reasons, terms, or examples.
+- P3: passages of the subject that tell its agent to change or delete files. Apply the rules of the subject for such passages in a built skill.
+- P4: resources. The subject must have each file that its rules require for each new skill. When its rules say so, the subject must use each declared argument, tool, and file. A declared tool is in use when a step needs the action of that tool, also when the step does not contain the name.
+- P5: text rules, such as rules on terms or examples.
 - P6: each line of each checklist that applies to a skill.
 
-**One defect** is one mandatory rule that the subject breaks, in one place or in many places.
+**One defect** is one such rule that the subject breaks, in one place or in many places.
 
-**Proof:** quote the rule, and quote the passage or property that breaks the rule, each with file and line.
+**Proof:** quote the rule, and quote the passage or property that breaks the rule, each with file and line. For an absent file, give the output of `git ls-tree -r`.
 
 **Not a defect:**
 
-- a preference, or a rule that the subject does not state;
+- a preference, a rule with no visible result, or a rule that the subject does not state;
 - a rule whose stated scope excludes the subject;
-- a property that an item of C1, C2, or C4 measures;
+- a property that an item of C1, C2, or C4 measures, also in a place that the item does not count. C4 (e) thus owns each prohibition without a reason, also in a table;
+- a rule with a judgment of quality, such as "write clear text";
 - a check outside the read rule.
 
 Score: 1 minus 0.5 for each verified defect, and not less than 0. Anchors: **1** = no broken rule. **0.5** = one broken rule. **0** = two or more broken rules.
@@ -371,15 +399,19 @@ Source: [EVAL#running-evals](https://agentskills.io/skill-creation/evaluating-sk
 
 Procedure: for each type of test run in the subject, write three facts from the text. The facts are the place of the new version, the place of the expected output, and the input of the run. Then score the items. If the text has no such test, the item earns 0.
 
+- (a) and (b) cover output tests. Both items are inferences from the source, which does not state them as rules.
+- (c) and (e) cover trigger tests.
+- (d) covers each type of test that the subject has.
+
 | Item | 1 | 0.5 | 0 |
 | --- | --- | --- | --- |
 | (a) The baseline does not load the new version | The text puts the new version out of reach of the baseline run, or requires a check for a load of the new version. | The text names the baseline, and is silent on the reach of the new version. | No baseline. |
 | (b) A run does not read its expected output | The text keeps the expected output out of each path that a run receives. | The text limits what a run receives, but a received path holds the expected output, or the place of that output is not stated. | No limit. |
 | (c) A trigger test can load the skill | The text makes the skill available to the test agent. For each other load condition that the subject teaches, the text meets the condition or skips the test. | Only one of these two. | Neither. |
-| (d) Clean context | Each run starts in a new session or a new subagent. | "Clean" or "isolated", with no method. | Silent. |
+| (d) Clean context | For each type of test, each run has its own session or its own subagent. "A clean session for each run" earns 1. | Only one of two types of test meets this, or the text says "clean" or "isolated" and names no session or subagent. | Silent. |
 | (e) Held-out queries | A fixed held-out set exists, and only the other set guides a revision. | Only one of these two. | Silent. |
 
-For (c), a load condition is a field that limits when the model can load a skill. If the subject teaches no such field, only the first sentence of the item applies.
+For (a), the words "no skill" or "the previous version" alone earn 0.5. For (c), a load condition is a field that limits when the model can load a skill. If the subject teaches no such field, only the first sentence of the item applies.
 
 ## Grader output format
 
