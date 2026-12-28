@@ -9,7 +9,7 @@ Purpose: `builder` makes an agent author and refine skills, command skills, and 
 
 C13 to C15 are repository criteria. `sources.md` holds the quote behind each criterion.
 
-Rubric version: 1 (draft 3).
+Rubric version: 1 (draft 4).
 
 ## How to score
 
@@ -43,9 +43,9 @@ Weights sum to 1.00.
 
 Each criterion except C14 lists items, from (a) onward. C14 counts errors.
 
-1. Give each item 1, 0.5, or 0. For C5 to C11, give this value in each route of rule 4. The item value is then the mean of the two routes. The criterion score is the sum of the item values divided by the number of items, after any cap or deduction that the criterion states. Round the score to 3 decimals. The calculation decides the score. The 1, 0.5, and 0 anchors describe typical results and never override the calculation. C14 uses its anchors directly.
-2. An item earns 1 when the text states the full item. An item earns 0.5 when the text states at least one specific named part of the item, and the grader can quote the words. An item earns 0 when the text is silent, or uses only a general term that names no part of the item. Examples of a general term are "test it" and "validate". For C1 to C4, read "states" as "has the property".
-3. For C5 to C11, an item counts as taught when the text tells the agent to do the item. The text can be an instruction, a checklist line, a table row, or a template. A template is a block that the text tells the agent to copy, fill, or start from. Any other sample is an example. An example earns 0.5 when no instruction states the item.
+1. Give each item 1, 0.5, or 0. Two exceptions apply: C4 (e) uses a ratio, and C5 can give -1 to a contradicted item. For C5 to C11, give this value in each route of rule 4. The item value is then the mean of the two routes. The criterion score is the sum of the item values divided by the number of items, after any cap or deduction that the criterion states. Round the score to 3 decimals. The calculation decides the score. The 1, 0.5, and 0 anchors describe typical results and never override the calculation. C14 has no items, and its error formula gives the score.
+2. An item earns 1 when the text states the full item. An item earns 0.5 when the text states at least one specific named part of the item, and the grader can quote the words. An item earns 0 when the text is silent, or uses only a general term that names no part of the item. Examples of a general term are "test it" and "validate". Words after "such as" are examples, and one of them is enough for the full item. Parts that "and" joins, or that commas separate with no "such as", are all necessary for the full item. Parts that "or" joins are alternatives, and one is enough. For C1 to C4, read "states" as "has the property".
+3. For C5 to C11, an item counts as taught when the text tells the agent to do the item. The text can be an instruction, a checklist line, a table row, or a template. A template is a block with placeholders, such as `<name>`, that the text tells the agent to copy, fill, or start from. A block with the values of one specific skill is an example, even when the text says to start from it or to use it. Any other sample is also an example. An example earns 0.5 when no instruction states the item.
 4. For C5 to C11, check the reach of the item. The skill route reads `SKILL.md` and `references/skill.md`. The command route reads `SKILL.md` and `references/command.md`. An item that only `references/rule.md` states earns 0.
 5. An instruction for the whole artifact also covers the scripts of the artifact.
 6. Lower only one criterion for one defect. The "Overlap" line names the owner of a shared item.
@@ -121,16 +121,16 @@ Source: [Best practices § Favor procedures over declarations](https://agentskil
 Inspect: the bodies of `SKILL.md` and the three reference files. Score how `builder` instructs its own reader. All items are SHOULD items.
 
 - (a) Each artifact type has an ordered procedure that applies to any request of that type.
-- (b) Fragile steps have exact commands or exact constraints, and judgment steps leave a choice to the agent.
-- (c) Each choice between approaches has a default or a selection rule.
+- (b) Fragile steps have exact commands or exact constraints, and judgment steps leave a choice to the agent. A fragile step is a step that is destructive, changes shared state, or must run in one exact form. This item earns 1 when the grader can quote no exception, 0.5 for one or two quoted exceptions, and 0 for three or more.
+- (c) Each choice between approaches has a default or a selection rule. A choice exists only when the text offers two or more approaches for the same step. This item earns 1 when the grader can quote no choice without a default or a rule, 0.5 for one or two, and 0 for three or more.
 - (d) No passage of two or more sentences explains a general concept that a coding agent knows. This item earns 1 for no such passage, 0.5 for one, and 0 for two or more.
 - (e) A reason accompanies the prohibitions. Count them by these rules:
   - Read the bodies in this order: `SKILL.md`, `references/skill.md`, `references/command.md`, `references/rule.md`.
   - Skip frontmatter, code blocks, tables, and checklist lines.
   - Take the first 10 sentences or list items that instruct the agent with "do not", "never", or "avoid", in any letter case. Do not search for "only".
-  - Count one sentence or one list item as one rule.
-  - A reason states a cause, a consequence, or a purpose in the same sentence or in the next sentence. A condition, an exception, or an alternative action is not a reason.
-  - The item earns 1 for 7 or more rules with a reason, 0.5 for 3 to 6, and 0 for 2 or fewer.
+  - Count one list item as one rule, also when it has more than one sentence. Outside a list, count one sentence as one rule.
+  - A reason states a cause, a consequence, or a purpose in the same list item, in the same sentence, or in the next sentence. A condition, an exception, or an alternative action is not a reason.
+  - The item value is the number of rules with a reason divided by the number of rules counted. This item is an exception to the values of item rule 1.
 
 - **1:** All 5 items hold.
 - **0.5:** Half of the item total holds.
@@ -161,7 +161,7 @@ A contradiction is an explicit rule, limit, or template that, when followed, per
 
 Calculate the deduction in this order:
 
-1. A contradicted item earns -1 in each route that reads the text. Both routes read `SKILL.md`.
+1. A contradicted item earns -1 in each route that reads the text. This value is an exception to the values of item rule 1. Both routes read `SKILL.md`.
 2. The item value is the mean of the two routes.
 3. For each item that only `references/rule.md` contradicts, subtract 0.5 one time from the item sum.
 4. The lowest criterion score is 0.
@@ -205,6 +205,13 @@ Inspect: `SKILL.md`, `references/skill.md`, and `references/command.md`. All ite
 - (c) Extract the steps that worked from a real task.
 - (d) Capture corrections and real failure cases with their resolutions.
 - (e) Do not write the skill from general model knowledge alone.
+
+These limits apply:
+
+- For (a): An instruction to read only instruction files or neighboring skills earns 0.5. An instruction to inspect the project files that the artifact describes or governs earns 1.
+- For (b): The text must tell the agent to read the history before or during the writing. A report line that only names an issue or a lesson earns 0 for (b) and for (d).
+- For (d): An instruction to capture failure modes, with no corrections and no resolutions, earns 0.5.
+- For (e): An instruction to ground repository-specific content in inspected files earns 1. An instruction only to verify paths or commands earns 0.5. An instruction only to remove general text earns 0, because C8 owns it.
 
 - **1:** All 5 items are taught.
 - **0.5:** Half of the item total is taught.
@@ -355,15 +362,20 @@ These rules decide what counts:
 - Exclude example paths and placeholders, such as `<name>`.
 - Exclude recommendations and history.
 - Exclude the run-time behavior and the tool names of a coding harness.
-- Exclude claims about another repository.
+- Exclude claims about another repository, and claims about a command result that depends on the content of another repository.
 - A destination that the agent creates, a downstream-project path, or a path that the text forbids is not an error.
 - A path or a command that the text names is its own citation. Do not lower the score because a line range is absent.
 - An error counts only when the grader names the text line and its refutation. The refutation is a file and line, or an empty command result. List each error in `citation_errors`.
-- Count one wrong path that occurs more than one time as one error.
+- Count errors by sentence, list item, or table row. One such unit with one or more false parts is one error.
+- The same wrong path, command, or claim in another place is not a new error.
+- A statement about where a type of artifact belongs, or which surface is allowed for it, is a recommendation. An absent directory does not make the statement an error.
+- An absent directory is not an error when the text states a condition for creating a file in it.
+
+The criterion score is 1 minus 0.25 for each error. The lowest score is 0.
 
 - **1:** Every checked path, command, and claim is accurate.
-- **0.5:** One checked path, command, or claim is wrong.
-- **0:** Two or more are wrong.
+- **0.5:** Two checked paths, commands, or claims are wrong.
+- **0:** Four or more are wrong.
 
 Overlap: C5 owns a claim that contradicts the specification. C3 owns the paths of bundled reference files.
 

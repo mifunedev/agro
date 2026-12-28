@@ -121,16 +121,40 @@ Ten fresh reviewers in 2 batches of 5 reviewed draft 3 at `c5b79961`. The brief 
 
 - C14 has a majority objection for the second time: 10 of 10 in round 1, and 8 of 10 in round 2.
 - C7 has its first majority objection: 7 of 10.
-- The contract says to stop when a criterion fails twice. The task stops as blocked.
-- The rubric is not frozen, and no baseline ran.
+- The contract says to stop when a criterion fails twice. The task stopped as blocked after round 2, until the supervisor gave a direction.
+- At that stop, the rubric was not frozen, and no baseline had run.
 
-### Proposed draft 4 (not applied)
+### Isolation in round 2
 
-The supervisor decides on this text.
+The advisor scanned each tool call of the ten round 2 reviewers. No reviewer read another report or `consensus.md`. Four reviewers (G2, G4, G7, and G10) wrote helper files of their own in the shared scratch directory, against the read-only brief. Round 3 gives each reviewer its own directory.
 
-- **C14**, replace the counting rule for repeated paths: "Count errors by sentence, list item, or table row. One such unit with one or more false parts is one error. The same wrong path, command, or claim in another place is not a new error. A statement about where a kind of artifact belongs is a recommendation, and an absent directory does not make the statement an error."
-- **C7 (b)**, add: "The text must tell the agent to read the history before or during the writing. A report line that only names an issue or a lesson earns 0."
-- **C7 (d)**, add: "An instruction to capture failure modes, with no corrections and no resolutions, earns 0.5."
-- **C7 (e)**, add: "An instruction to ground repository-specific content in inspected files earns 1. An instruction only to remove general text earns 0, because C8 owns it."
+### Draft 4
 
-The reviewers split on the value 1 in C7 (e). G2, G3, G5, and G8 propose 1 for an instruction to ground the content in inspected files. G1, G9, and G10 propose 0.5.
+The supervisor directed a round 3 and allowed it under D2. Draft 4 applies these changes:
+
+| Subject | Change | Objectors |
+| --- | --- | --- |
+| C14 | One sentence, list item, or table row gives at most one error. | G1, G2, G3, G4, G6, G7, G8, G10 |
+| C14 | The same wrong path, command, or claim in another place is not a new error. | G1, G2, G3, G4, G6, G8, G10 |
+| C14 | A statement about where an artifact type belongs is a recommendation. | G3, G7 |
+| C14 | An absent directory is not an error when the text states a condition for creating a file in it. | G8 |
+| C14 | Each error subtracts 0.25. The anchors match this formula. | G1 |
+| C14 | The criterion excludes a command result that depends on another repository. | G4 |
+| C7 (a) | An instruction to read only instruction files or neighboring skills earns 0.5. | G3 |
+| C7 (b) | A report line that only names an issue or a lesson earns 0. | G1, G2, G3, G5, G8, G9, G10 |
+| C7 (d) | "Failure modes" with no corrections and no resolutions earns 0.5. | G3, G8, G9 |
+| C7 (e) | The item has a fixed value for each type of instruction. | G1, G2, G3, G5, G8, G9, G10 |
+| C4 (e) | A ratio replaces the thresholds. One list item is one rule. | G1 |
+| C4 (b), (c) | The items count quoted exceptions. The text defines a fragile step and a choice. | G8 |
+| item_rules, rule 2 | The rule defines "such as", "and", and "or" lists. | G1 |
+| item_rules, rule 3 | A template has placeholders. A block with the values of one skill is an example. | G10 |
+
+Item rule 1 names the exceptions in C4 (e) and C5. The weights did not change.
+
+Decision on C7 (e): an instruction to ground repository-specific content in inspected files earns 1. The reviewers split 4 to 3. G2, G3, G5, and G8 proposed 1. G1, G9, and G10 proposed 0.5.
+
+Supervisor rule for the result of round 3: the advisor removes a criterion that still has a majority objection. Its weight goes to the other criteria in proportion. No round 4 runs.
+
+## Round 3
+
+Pending.

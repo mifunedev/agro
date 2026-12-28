@@ -37,7 +37,7 @@
       ],
       "priority": 2,
       "passes": false,
-      "notes": "Part 1 accepted by the advisor at 7d39aeb7 (draft 2). Executed: reviews/v1 identical to the source copies; weight sum n=15 sum=1.00; tally matches consensus.md; no .agro/skills change. Open: round 2 vote and freeze. Round 2 vote on draft 3 (c5b79961): 10/10 reports; objections C14 8, C7 7, C4 2, item_rules 2, all others 0. C14 failed twice, so the contract stops the task before the freeze.",
+      "notes": "Part 1 accepted by the advisor at 7d39aeb7 (draft 2). Executed: reviews/v1 identical to the source copies; weight sum n=15 sum=1.00; tally matches consensus.md; no .agro/skills change. Open: round 2 vote and freeze. Round 2 vote on draft 3 (c5b79961): 10/10 reports; objections C14 8, C7 7, C4 2, item_rules 2, all others 0. C14 failed twice, so the contract stops the task before the freeze. Supervisor direction: run round 3 on draft 4; remove a criterion that keeps a majority objection after round 3 and spread its weight in proportion; no round 4.",
       "dependsOn": [
         "US-001"
       ],
@@ -71,6 +71,5 @@
         ".agro/tasks/builder-rubric/prd.md"
       ]
     }
-  ],
-  "blocked": "C14 kept a majority objection in review rounds 1 (10/10) and 2 (8/10): the contract trigger 'a criterion fails twice'. Need: supervisor direction to run a third review round on the proposed draft 4 text in consensus.md, or another decision on C14."
+  ]
 }
