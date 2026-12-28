@@ -45,15 +45,19 @@ Arguments received: `$ARGUMENTS`
    ```
 
    `agent` is not an artifact type. A reusable role, procedure, or specialist
-   judgment belongs in a skill; a bounded isolated worker context is an
-   execution choice made by `/delegate`, not a repository artifact.
+   judgment belongs in a skill; `/delegate` owns the choice of an isolated worker.
 
 4. The typed type wins when another type fits the request better, because an explicit
    operator instruction overrides a default. Advise the other type one time, then proceed
-   with the typed type without waiting for an answer. If the typed type is `skill` or
-   `rule` and the request is a procedure with side effects, also read
-   `references/command.md` and apply its "Model side effects" section, including
-   `disable-model-invocation: true` in a `SKILL.md` for a consequential side effect.
+   with the typed type without waiting for an answer. If the request is a procedure with
+   side effects:
+
+   - `skill`: also read `references/command.md`. Apply its "Model side effects" section,
+     the side-effect, manual-only, and dry-run items of its "Validate" checklist, and the
+     "Side effects" and "Auto-invocable" lines of its report. Keep the invocation mode of
+     an existing skill unless the operator asks to change it.
+   - `rule`: write only the guidance, never the procedure, because a file that loads
+     automatically cannot gate a side effect. Report the procedure as an open decision.
 
 5. Read the selected reference completely, then execute its protocol against the
    remainder of `$ARGUMENTS`. The selected reference is authoritative for artifact
@@ -278,8 +282,8 @@ the test cases, and report step 5 or 6 as not run.
 
 - When the validation evidence of an artifact covers browser interaction or
   motion, ask for a recording with
-  `.agro/skills/agent-browser/scripts/record.sh`. Keep the assertions and tests.
-  A recording is supporting evidence and does not replace assertions or tests.
+  `.agro/skills/agent-browser/scripts/record.sh`. A recording is
+  supporting evidence and does not replace assertions or tests.
 - Fill the report template of the selected reference. Use `Created` for a new artifact
   and `Updated` for a revision.
 - Report the files created, updated, or removed; the resulting invocation or loading

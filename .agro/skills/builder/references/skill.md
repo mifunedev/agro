@@ -27,7 +27,7 @@ pure reference content, because a fork needs a task and passive guidance has non
 
 ## Design for progressive disclosure
 
-In addition to the structure rules in step 3 of the shared protocol:
+Beyond the shared structure rules:
 
 - Capture decision rules, failure modes, and realistic examples from the repository or
   the domain.
@@ -69,19 +69,18 @@ These client extension fields are optional:
 | `paths` | Globs for file-triggered loading. |
 | `argument-hint` / `arguments` | Use only when the skill consumes invocation arguments. |
 | `user-invocable` | Set `false` only when hiding the slash-menu entry is intentional. |
-| `disable-model-invocation` | Omit for passive reference content. Set `true` for a procedure with a consequential side effect. `true` makes the skill manual-only and prevents subagent preload. |
+| `disable-model-invocation` | Omit for passive reference content. Prefer `true` for a procedure with a consequential side effect, unless autonomous invocation has a specific justification. `true` makes the skill manual-only and prevents subagent preload. |
 | `model` / `effort` | Omit to inherit unless a stable task requirement justifies an override. |
 | `context: fork` | Use only when the body is an actionable isolated task. |
 | `shell` / `hooks` | Add only after verifying local runtime support and a concrete need. |
 
 ## Authoring protocol
 
-1. Define the decisions or behavior that the skill improves.
-2. Choose a name aligned with the domain, not an implementation detail.
-3. Write minimal frontmatter. Omit inherited defaults and unsupported fields.
-4. Put non-negotiable instructions first, in imperative form.
-5. Include realistic examples when behavior is stylistic or easy to misread.
-6. Keep behavior self-contained within the skill directory unless a shared harness
+1. Choose a name aligned with the domain, not an implementation detail.
+2. Omit inherited defaults and unsupported frontmatter fields.
+3. Put non-negotiable instructions first, in imperative form.
+4. Include realistic examples when behavior is stylistic or easy to misread.
+5. Keep behavior self-contained within the skill directory unless a shared harness
    primitive is intentionally canonical.
 
 ### Arguments and dynamic context

@@ -64,8 +64,7 @@ allowed-tools: Bash(git status *) Bash(gh *)
 ```
 
 - Make `argument-hint` match accepted syntax exactly.
-- Set `disable-model-invocation: true` for consequential side effects or when only
-  explicit slash invocation is safe.
+- Set `disable-model-invocation: true` when only explicit slash invocation is safe.
 - Use `context: fork` only when intermediate work would pollute the parent and the
   body is a self-contained task prompt. Otherwise run inline in the active session.
 - Omit `paths:` by default. File-triggered loading belongs to reference skills.
@@ -92,8 +91,8 @@ allowed-tools: Bash(git status *) Bash(gh *)
 7. Wait for a long process with the bounded monitor of the host runtime: `Monitor` in
    Claude Code, `MonitorCreate` in Pi. Do not embed unbounded `while`/`sleep` polling,
    because a stalled process then blocks the session forever.
-8. For a batch or destructive operation, use plan-validate-execute from step 3
-   of the shared protocol, and put the final confirmation between validate and execute.
+8. For a batch or destructive operation, use plan-validate-execute, and put
+   the final confirmation between validate and execute.
 9. Add realistic invocation examples for normal, invalid, and recovery paths.
 
 ## Arguments and scripts
@@ -105,8 +104,7 @@ allowed-tools: Bash(git status *) Bash(gh *)
   for mutations, secrets, or slow network calls, because the command runs at load time,
   before any check in the body.
 
-Apply the script rules in step 3 of the shared protocol. The scripts of a command skill
-must also:
+Beyond the shared script rules, command scripts must:
 
 - give usage error, blocked state, no-op, and failure different exit codes;
 - use bounded timeouts for external calls;

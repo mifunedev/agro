@@ -32,8 +32,9 @@ Apply this decision order:
 5. **Project-wide identity or operating principle**: use the locally canonical
    `AGENTS.md`, not an unconditional rule hidden in a provider directory.
 6. **Multi-step workflow**: the `command` type fits better, because rules describe
-   behavior, not a procedure with side effects. Apply the typed-type rule in Dispatch,
-   then choose the form from items 1 to 5.
+   behavior, not a procedure. Apply the typed-type rule in Dispatch, then choose the
+   form from items 1 to 5. If the procedure has side effects, write only the guidance and
+   report the procedure as an open decision.
 
 Do not recreate the removed AGRO always-on rules tier, because always-loaded text costs
 context in every session.
@@ -93,8 +94,7 @@ paths:
 - Keep one concern per file and 5 to 20 bullets, below 30 content lines.
 - Do not duplicate the rule in `.agro/skills/`, because two owners can contradict each
   other.
-- State in the final report that the artifact is Claude-specific and why the operator
-  requested that tradeoff.
+- State in the final report why the operator requested a Claude-specific artifact.
 
 ## Write effective guidance
 
