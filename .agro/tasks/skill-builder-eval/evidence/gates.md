@@ -41,12 +41,17 @@ The root cause of the failure is not known.
 | Typecheck | 0 |
 | Build | 0 |
 | Link check | 0 |
-| Tests | no valid result |
+| Tests, baseline run 1 | **1** |
+| Tests, baseline run 2 | **1** |
 
-**The test suite has no valid local baseline.** Three attempts crashed at the process limit of the container.
+The advisor ran the suite two times, one run after the other, in a clean clone at `386ce8c0`. The command was `pnpm exec vitest run --maxWorkers=4`. Each run had 5807 passed, 1 failed, and 8 skipped tests. In each run, 158 of 159 files passed.
+
+Both baseline runs failed at the same assertion as run 1 of the branch: `.agro/scripts/__tests__/slack-lock.test.ts`, line 410, `expected true to be false`. The signal case differs. The test runs the same body for `SIGINT`, `SIGTERM`, and `SIGHUP`. Both baseline runs failed in the `SIGHUP` case, and run 1 of the branch failed in the `SIGINT` case.
+
+Three earlier attempts to run the baseline suite crashed at the process limit of the container. These attempts gave no valid result.
 
 The build status is from a rerun. The first build attempt had exit status 2. At that time, the advisor ran four gates in parallel, and the runs caused an install collision.
 
-## Limit
+## Comparison with the baseline
 
-US-005 requires that each failure is also in the baseline. The local baseline cannot show this for the `slack-lock.test.ts` failure. The evidence that the branch did not cause the failure is the empty diff, the three passed reruns, and the passed run 2.
+US-005 requires that each failure is also in the baseline. The branch has one failure, and the baseline has the failure at the same assertion. The criterion is met. The match is on the assertion, not on the signal case.

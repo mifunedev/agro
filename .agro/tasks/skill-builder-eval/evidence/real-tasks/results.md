@@ -71,7 +71,7 @@ The raw exit status of the validator is 1 for three skills. The only error is `U
 - Note 1: the fields are `argument-hint` and `disable-model-invocation`.
 - Note 2: the field is `disable-model-invocation`.
 
-The specification checks also cover the limits that the validator does not check: the form of `allowed-tools`, the size of `SKILL.md`, and each referenced file. All eight skills pass.
+The specification checks also cover limits that the validator does not check. These limits are the form of `allowed-tools`, the size of `SKILL.md`, and a part of the referenced files. The section "Limits" gives the scope of the file check. All eight skills pass.
 
 ### The side-effect failure
 
@@ -126,6 +126,10 @@ The FAIL is `t3-gate`. The skill of `t3-old` runs the check command in step 4 an
 - The blind packages keep the length and the frontmatter of each skill. A reviewer can guess the builder from these signs.
 - The checks measure the text of a skill. No session used an output skill for a task.
 - The current builder asks for trigger tests and output tests. Its four sessions wrote test cases and reported the tests as not run.
+- `check.mjs` checks only Markdown links and paths in `references/`, `scripts/`, `assets/`, and `evals/`. The script accepts a link that resolves from the project root, not only from the skill directory. The script does not check other project paths in backticks, for example `src/rules.mjs`.
+- The advisor and a worker checked these cases later in the eight `SKILL.md` files. No file has a Markdown link, so no link is broken. Each project path exists in `project/`, except `notes/1.3.0.md` in `t3-old`. That path is an example of an output file. The result of the specification check does not change.
+- `run.mjs` does not retry a failed run. A second start skips each run with a stream file, also after a failure. The script has no signal handler, so an interrupt can leave sessions active. The two limits had no effect on this record, because each session ran one time with exit status 0.
+- `check.mjs` exports each skill with its `evals/` directory. To repeat the blind check, first remove the `evals/` directories from the export. Then remove the `evals/` lines from each `changed-files.txt`.
 
 ## Simulated or skipped
 

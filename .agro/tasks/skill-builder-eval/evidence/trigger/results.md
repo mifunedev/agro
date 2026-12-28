@@ -117,6 +117,11 @@ does.
 - A session restart split the run into two parts of 36 records. The first part started
   its last session at 21:49:04Z, and the second part started at 21:52:18Z. No query and no
   script changed between the parts.
+- `summarize.mjs` does not reject a session without `skill-builder` in its skill list. The
+  limit had no effect on this record: all 72 records have `skill_listed: true`.
+- `run.mjs` skips a pair with a saved record, unless the record is an error. The script compares only the
+  query ID and the run number. If the query text or the clone changes, use a new output
+  directory.
 
 The run has no simulated session and no skipped session. The 72 records have 72 different
 session IDs and no error record.
