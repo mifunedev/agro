@@ -97,6 +97,7 @@ while true; do
   HB=$!
 
   WD=""
+  stale_exit=0
   if [ "$BACKEND" = pi ]; then
     pi_args=(--extension "$BRIDGE_ENTRY" --extension "$RECOVERY_ENTRY" --append-system-prompt "$SLACK_PROMPT_FILE" --approve)
     if [ -n "${PI_SESSION:-}" ]; then
@@ -112,12 +113,14 @@ while true; do
         | sed -u 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/\r//g') >/dev/null 2>&1 \
         && { echo "[bridge-supervisor] stale-ctx detected — restarting pi ($(date -u +%FT%TZ))" >>"$LOG"; \
              date -u +%s >"$STALE_FILE" 2>/dev/null; \
-             pkill -f 'pi-messenger-bridge/dist/index.js'; } ) </dev/null >/dev/null 2>&1 &
+             kill "$PI_PID"; } ) </dev/null >/dev/null 2>&1 &
     WD=$!
 
     wait "$PI_PID"
     rc=$?
     PI_PID=""
+    wait "$WD" && stale_exit=1
+    WD=""
   else
     if [ -z "$SUPERVISE_CMD" ]; then
       echo "[bridge-supervisor] no SUPERVISE_CMD for backend '$BACKEND' — exiting" >>"$LOG"
@@ -129,9 +132,8 @@ while true; do
 
   kill "$HB" 2>/dev/null || true
   pkill -P "$HB" 2>/dev/null || true
-  if [ -n "$WD" ]; then kill "$WD" 2>/dev/null || true; fi
 
-  if [ "$rc" -eq 0 ]; then
+  if [ "$rc" -eq 0 ] && [ "$stale_exit" -eq 0 ]; then
     echo "[bridge-supervisor] $BACKEND exited cleanly (rc=0) — stopping ($(date -u +%FT%TZ))" >>"$LOG"
     rm -f "$HEARTBEAT_FILE" 2>/dev/null || true
     break

@@ -19,15 +19,24 @@ import { afterEach, describe, expect, it } from "vitest";
 const ROOT = join(import.meta.dirname, "../../..");
 const SUPERVISOR = process.env.SLACK_SUPERVISOR_SCRIPT ?? join(ROOT, ".devcontainer/client-slack-supervise.sh");
 const MARKER_NAME = "SLACK_WATCHER_TEST_MARKER";
-const BRIDGE_PATTERN = "pi-messenger-bridge/dist/index.js";
 const WATCHER_COMMANDS = ["tail", "sed", "grep"];
 const TEST_TIMEOUT_MS = 40_000;
 
-const PI_STUB = `#!/usr/bin/env bash
-echo "$$" >>"$STUB_DIR/pi.pids"
-launch=$(wc -l <"$STUB_DIR/pi.pids")
-while [ ! -s "$STUB_DIR/exit.$launch" ]; do "$REAL_SLEEP" 0.05; done
-exit "$(cat "$STUB_DIR/exit.$launch")"
+const PI_STUB = `#!${process.execPath}
+const { appendFileSync, readFileSync } = require("node:fs");
+const { STUB_DIR } = process.env;
+process.title = "pi";
+process.on("SIGTERM", () => process.exit(0));
+appendFileSync(STUB_DIR + "/pi.pids", process.pid + "\\n");
+const launch = readFileSync(STUB_DIR + "/pi.pids", "utf8").trim().split("\\n").length;
+setInterval(() => {
+  try {
+    const status = readFileSync(STUB_DIR + "/exit." + launch, "utf8");
+    if (status) process.exit(Number(status));
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+}, 50);
 `;
 
 const SLEEP_STUB = `#!/usr/bin/env bash
@@ -40,7 +49,8 @@ case "$1" in
   -P) exec "$REAL_PKILL" "$@" ;;
   -f)
     printf '%s\\n' "$*" >>"$STUB_DIR/pkill.log"
-    kill "$(tail -n 1 "$STUB_DIR/pi.pids")"
+    pid=$(tail -n 1 "$STUB_DIR/pi.pids")
+    tr '\\0' ' ' <"/proc/$pid/cmdline" | grep -qE -- "$2" && kill "$pid"
     ;;
   *) exit 2 ;;
 esac
@@ -222,18 +232,23 @@ describe("client-slack-supervise.sh stale-ctx watcher", () => {
     expect(watcherCommands(supervisor.marker)).toEqual([]);
   }, TEST_TIMEOUT_MS);
 
-  it("restarts the bridge after one stale-ctx line", async () => {
+  it("restarts the bridge after one stale-ctx line and still stops on a later clean exit", async () => {
     const supervisor = startSupervisor();
     const staleFile = join(supervisor.home, ".pi/gateway/pi.stale");
-    await waitForLaunch(supervisor, 1, []);
+    const tails = await waitForLaunch(supervisor, 1, []);
     const [firstBridge] = bridgePids(supervisor);
     appendFileSync(supervisor.log, "Error: \x1b[31mctx is\x1b[0m stale\r\n");
 
     await poll(() => bridgePids(supervisor).length === 2);
+    expect(bridgePids(supervisor), "bridge launches").toHaveLength(2);
+    expect(markedProcesses(supervisor.marker).map(({ pid }) => pid)).not.toContain(firstBridge);
     expect(existsSync(staleFile), "stale file exists").toBe(true);
     expect(readFileSync(supervisor.log, "utf8")).toContain("[bridge-supervisor] stale-ctx detected");
-    expect(readFileSync(join(supervisor.dir, "pkill.log"), "utf8")).toBe(`-f ${BRIDGE_PATTERN}\n`);
+    expect(existsSync(join(supervisor.dir, "pkill.log")), "pkill -f was called").toBe(false);
+
+    await waitForLaunch(supervisor, 2, tails);
+    exitBridge(supervisor, 2, 0);
+    expect(await supervisor.closed).toBe(0);
     expect(bridgePids(supervisor)).toHaveLength(2);
-    expect(markedProcesses(supervisor.marker).map(({ pid }) => pid)).not.toContain(firstBridge);
   }, TEST_TIMEOUT_MS);
 });
