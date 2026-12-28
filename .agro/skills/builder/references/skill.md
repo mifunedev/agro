@@ -1,8 +1,7 @@
 # Reference Skill Builder
 
 Author a domain or guidance skill that Claude loads inline when relevant. In AGRO,
-write `.agro/skills/<name>/SKILL.md`. Codex and Pi use `.agents/skills`;
-Claude uses `.claude/skills`. These exposure surfaces link to the canonical pack.
+write `.agro/skills/<name>/SKILL.md`.
 
 ## Contents
 
@@ -18,10 +17,9 @@ Claude uses `.claude/skills`. These exposure surfaces link to the canonical pack
 ## Choose a reference skill
 
 Use this type for conventions, domain knowledge, decision guidance, or contextual
-instructions Claude should consult while doing another task. If the request is a
-deliberate end-to-end procedure such as deploy, release, publish, sync, or sweep,
-use `/builder command` instead. A durable specialist role is a skill too — the
-active session adopts it; there is no project-agent artifact to author.
+instructions Claude should consult while doing another task. If the request is an
+end-to-end procedure (deploy, release, publish, sync, or sweep), the `command` type
+fits better. Apply the typed-type rule in Dispatch.
 
 Keep reference skills model-invocable by default. Add `paths:` when
 specific files provide a reliable loading signal. Do not use `context: fork` for
@@ -30,7 +28,7 @@ guidance has no useful task to complete.
 
 ## Design for progressive disclosure
 
-Apply the structure rules in step 3 of the shared protocol. For a reference skill, also:
+In addition to the structure rules in step 3 of the shared protocol:
 
 - Capture decision rules, failure modes, and realistic examples from the repository or
   the domain.
@@ -64,7 +62,6 @@ allowed-tools: Read Grep
 ---
 ```
 
-The rules for `name`, `description`, and `allowed-tools` are in step 3 of the shared protocol.
 These client extension fields are optional:
 
 | Field | Use |
@@ -75,7 +72,7 @@ These client extension fields are optional:
 | `user-invocable` | Set `false` only when hiding the slash-menu entry is intentional. |
 | `disable-model-invocation` | Omit for reference skills. `true` makes it manual-only and prevents subagent preload. |
 | `model` / `effort` | Omit to inherit unless a stable task requirement justifies an override. |
-| `context: fork` | Avoid for passive reference content; use only when the body is an actionable isolated task. |
+| `context: fork` | Use only when the body is an actionable isolated task. |
 | `shell` / `hooks` | Add only after verifying local runtime support and a concrete need. |
 
 ## Authoring protocol
@@ -90,9 +87,10 @@ These client extension fields are optional:
 
 ### Arguments and dynamic context
 
-- `$ARGUMENTS` is the complete invocation string.
-- `$0`, `$1`, and named variables from the `arguments` list expose
-  positional values. Multi-word values require shell-style quoting.
+- Named arguments from the `arguments` list: use by default for stable positional
+  syntax. If the target client does not support the `arguments` field, use `$0` and
+  `$1`. Multi-word values require shell-style quoting.
+- `$ARGUMENTS`: full input string. Use when syntax is naturally free-form.
 - Shell injection embeds current state before the body loads. The injection delays
   loading, and a policy can disable the injection. Use only fast, non-sensitive commands.
 
@@ -102,11 +100,9 @@ can inspect after invocation, because the injection runs on every load.
 
 ## Resources
 
-- `references/`: detailed material read on demand. Add a contents list to any
-  reference over 100 lines.
-- `scripts/`: deterministic logic that follows the shared script rules.
-- `assets/`: files copied or transformed into outputs. Do not tell the agent to load a
-  large asset as context, because the output needs only a copy of the file.
+- `references/`: add a contents list to any reference over 100 lines.
+- `assets/`: do not tell the agent to load a large asset as context, because the
+  output needs only a copy of the file.
 
 Keep each reference usable without a second reference.
 
@@ -148,7 +144,7 @@ bash .agro/scripts/registry-portability.sh --registry <path-to-registry-checkout
 ```
 
 The check exits 0 against the registry today, so a nonzero exit means your change
-added drift. Read the `neither` count as well. The `neither` count covers findings that
+added drift. Also read the `neither` count, which covers findings that
 the exception list neither accepts nor triages. The count stays correct even when a
 `KNOWN` backlog holds the exit code at 1. `neither: 0` means your change added no
 new unportable reference.

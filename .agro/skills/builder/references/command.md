@@ -1,7 +1,6 @@
 # Task-Style Command Skill Builder
 
-Author a deliberate, user-invoked workflow as a skill. The public type remains
-`command` because users experience it as `/<name>`, but the artifact is always
+Author a deliberate, user-invoked workflow as a skill. The artifact is always
 `.agro/skills/<name>/SKILL.md` in AGRO. Never create
 `.claude/commands/<name>.md` or another legacy command file, because
 `.agro/scripts/link-providers.sh` exposes only skills and hooks.
@@ -20,9 +19,8 @@ Author a deliberate, user-invoked workflow as a skill. The public type remains
 
 Use this type for an on-demand procedure that performs a recognizable job from
 input to reported result: deploy, release, publish, sync, migrate, scaffold, sweep,
-or triage. Use `/builder skill` for knowledge Claude should apply inline while
-working. A specialist role is also a skill; `/delegate` decides when its work
-runs in a bounded isolated worker context.
+or triage. For knowledge that Claude should apply inline while working, the `skill`
+type fits better. Apply the typed-type rule in Dispatch.
 
 A task-style skill should have:
 
@@ -49,8 +47,7 @@ pre-approves. Keep the safety instructions in the body.
 
 ## Frontmatter
 
-The rules for `name`, `description`, and `allowed-tools` are in step 3 of the shared
-protocol. A task skill adds client extension fields, for example:
+A task skill adds client extension fields, for example:
 
 ```yaml
 ---
@@ -69,8 +66,6 @@ allowed-tools: Bash(git status *) Bash(gh *)
 Guidance:
 
 - Make `argument-hint` match accepted syntax exactly.
-- Use `arguments` for stable positional fields and reference each variable in the
-  body. Otherwise use `$ARGUMENTS` deliberately.
 - Set `disable-model-invocation: true` for consequential side effects or when only
   explicit slash invocation is safe.
 - Omit `model` to inherit unless the workflow has a stable model requirement.

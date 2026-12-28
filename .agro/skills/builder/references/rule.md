@@ -1,11 +1,10 @@
 # Path-Scoped Rule Builder
 
-Author concise guidance that activates for a reliable file scope. AGRO has
-collapsed its former always-loaded rule tier into provider-portable skills: prefer
-`.agro/skills/<name>/SKILL.md` with `paths:`. The only remaining rule surface is
-`.claude/rules/`. Create a `.claude/rules/<name>.md` file only when the user
-explicitly requests a Claude-specific downstream artifact and local project
-instructions allow it.
+Author concise guidance that activates for a reliable file scope. The default form is a
+portable path skill at `.agro/skills/<name>/SKILL.md` with `paths:`, because provider
+links expose `.agro/skills/` and do not expose `.claude/rules/`. Create a
+`.claude/rules/<name>.md` file only when the user explicitly requests a Claude-specific
+downstream artifact and local project instructions allow it.
 
 ## Contents
 
@@ -32,27 +31,26 @@ Apply this decision order:
    truth and portability is not required.
 5. **Project-wide identity or operating principle**: use the locally canonical
    `AGENTS.md`, not an unconditional rule hidden in a provider directory.
-6. **Multi-step workflow**: use `/builder command`; rules describe behavior, not a
-   procedure with side effects.
+6. **Multi-step workflow**: the `command` type fits better, because rules describe
+   behavior, not a procedure with side effects. Apply the typed-type rule in Dispatch,
+   then choose the form from items 1 to 5.
 
 Do not recreate the removed AGRO always-on rules tier, because always-loaded text costs
 context in every session.
 
 ## Discover the scope
 
-1. Read applicable project instructions and current path-scoped skills or rules.
-2. Inspect representative files the guidance should govern.
-3. Derive the narrowest globs that cover those files without activating on unrelated
+1. Inspect representative files the guidance should govern.
+2. Derive the narrowest globs that cover those files without activating on unrelated
    code.
-4. Search for overlapping guidance, contradictions, and a more canonical owner.
-5. Separate stable conventions from temporary implementation details. Do not encode
+3. Search for overlapping guidance, contradictions, and a more canonical owner.
+4. Separate stable conventions from temporary implementation details. Do not encode
    a pattern that appears once, because one use does not prove a convention.
-6. Define how a maintainer can verify each instruction from code, tests, docs, or
+5. Define how a maintainer can verify each instruction from code, tests, docs, or
    configuration.
 
 ## Author a portable path skill
 
-A portable path skill is a skill. All shared sections marked **SKILL.md only** apply.
 Use frontmatter like this example:
 
 ```yaml
@@ -66,13 +64,9 @@ paths:
 ---
 ```
 
-Then write concise imperative guidance in SKILL.md. Keep matching information in
-`description` and `paths:`. Add references only when the scoped guidance needs a
-stable schema or detailed example. Avoid a large handbook in SKILL.md, because every
-matching file then loads the full text.
-
-Portable path skills are the default, because provider links expose `.agro/skills/` and
-do not expose `.claude/rules/`.
+Keep matching information in `description` and `paths:`. Add references only when the
+scoped guidance needs a stable schema or detailed example. Avoid a large handbook in
+SKILL.md, because every matching file then loads the full text.
 
 ## Author an explicit Claude rule
 
@@ -94,7 +88,6 @@ paths:
 
 Rules:
 
-- Write `.claude/rules/<name>.md`.
 - Use `paths:` as the only rule-specific frontmatter unless current Claude docs and
   local examples demonstrate otherwise.
 - Omit `paths:` only when the user explicitly wants unconditional Claude-only

@@ -48,7 +48,11 @@ Arguments received: `$ARGUMENTS`
    judgment belongs in a skill; a bounded isolated worker context is an
    execution choice made by `/delegate`, not a repository artifact.
 
-4. Read the selected reference completely, then execute its protocol against the
+4. The typed type wins when another type fits the request better, because an explicit
+   operator instruction overrides a default. State the advice to use the other type one
+   time, then proceed with the typed type without waiting for an answer.
+
+5. Read the selected reference completely, then execute its protocol against the
    remainder of `$ARGUMENTS`. The selected reference is authoritative for artifact
    shape and type-specific validation.
 
@@ -203,14 +207,13 @@ Each bundled script must:
      hand. Report that the validator did not run.
 2. Check what the validator does not check: the `allowed-tools` separator, the size
    limits, and every referenced path, invocation, tool, and supporting file.
-3. For a Claude rule file, check the frontmatter delimiters and the fields by hand.
-4. Run the checklist of the selected reference. Run each bundled script against
+3. Run the checklist of the selected reference. Run each bundled script against
    non-destructive state.
-5. When `.agro/scripts/link-providers.sh` exists and canonical `.agro/` primitives were
+4. When `.agro/scripts/link-providers.sh` exists and canonical `.agro/` primitives were
    changed, run `bash .agro/scripts/link-providers.sh --check`.
-6. Inside a Git worktree, run `git add -N <new-file>` for each untracked file, then
+5. Inside a Git worktree, run `git add -N <new-file>` for each untracked file, then
    `git diff --check`. Undo with `git reset -q -- <new-file>`.
-7. Fix each issue that a check finds. Run the failed check again until it passes.
+6. Fix each issue that a check finds. Run the failed check again until it passes.
    Go to the next section only when all checks pass. If you cannot fix an issue, stop
    and report the artifact as failed, with the check and its output.
 
