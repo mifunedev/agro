@@ -1,0 +1,30 @@
+reviewer: V3-G4
+C1: AGREE — each item is a property that a grader can count or quote, and the pages support it.
+C2: AGREE — each item has a quotable test, and (d) and (e) state their partial values.
+C4: AGREE — the fixed lists in (b) and (c) and the count rule in (e) gave one result each on the test text.
+C5: AGREE — the items follow the specification, and the penalty applies only to an explicit conflict.
+C6: AGREE — nine separate items, each with support in the description page.
+C7: AGREE — the table and the limits gave one row for each candidate sentence of the test text.
+C8: AGREE — each item is one instruction, and the condition rule for (k), (l), and (n) is explicit.
+C10: AGREE — each item has support in the scripts page or the best-practices page.
+C11: AGREE — each item has support, and the isolation of the runs has one owner, C19.
+C13: AGREE — labelled as a repository criterion, and the item with no source says so.
+C14: AGREE — the error unit, the proof, and the exclusions are explicit.
+C16: AGREE — the table and the scope limits gave one value for each item on the test text.
+C17: OBJECT — a limit on the report to completed checks, next to an order to report a check as not run, gives two defect counts.
+C18: OBJECT — one absent file that breaks two sentences of the subject gives two defect counts.
+C19: AGREE — the three-fact procedure and the table gave one value for each item on the test text.
+item_rules: AGREE — the read rule, the partial-credit rule, and the owner list can be applied as written.
+weights: AGREE — the weights sum to 1.00, and the largest weights are on the criteria that find defects.
+objections:
+- C17 | "This exclusion does not apply when the general passage says "always", "never", "only", "no exception", or an equal term about the same result." | Two careful graders reach different counts from the same text. Test text: "Report only the checks that you ran." (SKILL.md:298) and "Report that the validator did not run." (SKILL.md:223), also "report step 5 or 6 as not run" (SKILL.md:290). Situation: `uvx` is unavailable. Grader A: the first passage says "only", the passages are in different sections, and no passage refers to the other, so no stated exception exists. The report must name a check that did not run and must name only checks that ran. A subtracts 0.25. Grader B: a statement that a check did not run is not a report of that check, so the obey-both test passes. B subtracts 0. The rubric does not decide between the two readings. A rule that asks for an honest "not run" line is also correct behavior, so a deduction penalizes a correct text. | Add this bullet to the "Not a defect" list of C17, after the bullet on the type, form, or place of an output: "- a passage that limits a report to the work that the agent did, and a passage that requires a statement that some work was not done. Such a statement is not a report of that work, also when the first passage says "only". A passage that requires a result for work that was not done is not such a statement."
+- C18 | "**One defect** is one such rule that the subject breaks, in one place or in many places." | Two careful graders reach different values from the same text. Test text: "Write two or three test cases in `evals/evals.json` in the skill directory." and "Include at least one edge case" (SKILL.md:267-269). The directory listing has no `evals/`. Both sentences are imperatives, each gives a number, and each result is visible in the required file. Grader A counts rules, as this definition says: two broken rules, so A subtracts 1.0. Grader B uses item rule 7, which defines a defect as one property and says to count it one time: one absent file, so B subtracts 0.5. The two definitions disagree, and A scores one fact two times. | "**One defect** is one such rule that the subject breaks, in one place or in many places. If one passage or one property breaks two or more rules, count one defect, and quote the rule that comes first in file order. An absent file is one property: each rule on the file or on its content is part of the same defect."
+notes:
+- C16 | (d) gives 1 when "the text excludes exceptions", but does not say if "every" or "always" in the mode rule is enough. C17 defines equal terms, and C16 does not. The test text is not affected. One more limit can say that such a word in the rule of (b) excludes exceptions.
+- C19 | A named baseline earns value in C11 (c) and 0.5 in C19 (a). Item rule 7 accepts a loss in two items for silence, so this is not an objection.
+- C17 | The obey-both test permits more than one run of the subject. This is necessary for S3, where a subject says to build one skill and also to split a request.
+- C13 | (e) has no source. The label and the statement make this visible, and the weight of one item is small.
+- sources | The five agentskills.io pages, fetched as `.md`, have the sha256 values that sources-v2.md records.
+- C14 | The absence of an error on a harness behavior claim depends on the exclusion list, which is explicit.
+- limits | I read the sources in `prd.md` only through the quotes in sources-v2.md, so I did not verify those quotes.
+blocked: none

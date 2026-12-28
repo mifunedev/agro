@@ -1,0 +1,28 @@
+reviewer: V3-G2
+C1: AGREE — each item is a countable property; the line, size, and file checks gave one value each on the test text, and the limits match the specification page.
+C2: AGREE — each item points to words in the description, and the 0.5 cases are stated for (d) and (e).
+C4: AGREE — tested; the fixed lists in (b) and (c) and the first-10 rule in (e) gave one count from quotable text.
+C5: AGREE — the items match the specification field rules, and the -1 case has an explicit trigger and an explicit silence exclusion.
+C6: AGREE — each item has a direct statement in the description page, and none needs a judgment of quality.
+C7: AGREE — tested; the table plus the overlap limits placed each candidate passage (inspected files, "Lessons entries or issues", the fork reason, "each correction that an agent needed") in one row.
+C8: AGREE — the parent sections in the source line cover the items, including the 500-line and 5000-token limits; the condition rule for (k), (l), and (n) is clear.
+C10: AGREE — each item is a direct rule of the scripts page or of the bundling section.
+C11: AGREE — the items follow the evaluation page, and isolation is assigned to C19.
+C13: AGREE — it has the repository label, and the item without a source says so.
+C14: AGREE — the unit of error, the proof, and the exclusions are stated; the repository paths that I checked in the test text resolve at the SHA.
+C16: AGREE — tested; each item resolved from a quote, and the paragraph-scope limit settles the "set the mode that the operator requests" sentence.
+C17: AGREE — tested; the obey-both test, the stated-exception definition, and the output/stop exclusion settled each candidate pair that I found.
+C18: AGREE — tested; the mandatory, visible, and judgment tests separate countable rules from advice, and the absent-file case has a named proof.
+C19: AGREE — tested; each item resolved from the three recorded facts, and (a) and (b) are marked as inferences.
+item_rules: AGREE — the read rule permits every check that the anchors need, and the owner list assigns each defect one time.
+weights: AGREE — the weights sum to 1.00, and C16 to C19 sum to 0.40 as stated.
+objections:
+- none
+notes:
+- C16 | (d) earns 0 when (b) earns 0. A subject with no mandatory rule thus loses two items for one silence. This is defensible, because an absent rule has nothing to protect, but the effect is 2/7 of the criterion.
+- C19 | (d), value 0.5, says "Only one of two types of test meets this". For a subject with only one type of test, the row for 1 applies, because (d) covers "each type of test that the subject has". A short sentence that says this would help.
+- C4 | (c) counts the baseline choice and the move-text choice. C11 (c) and C8 (e) use the same passages for a different property (the rule exists, against the rule has a selection condition). The shared weight is very small.
+- C4 | (e) counts "do not", "never", and "avoid". A sentence with "does not", such as "A skill without a side effect does not set the field", is not in the literal list. A grader who counts it can shift the window of 10 sentences by one.
+- C18 | One defect costs 0.5, so one disputed defect moves the artifact score by 0.04. The proof rule limits this risk, but the grade record should compare the C18 defects between graders by rule text.
+- sources | The current .md of all five agentskills.io pages has the sha256 that sources-v2.md records.
+blocked: none

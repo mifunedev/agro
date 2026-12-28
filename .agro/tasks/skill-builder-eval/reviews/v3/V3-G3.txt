@@ -1,0 +1,28 @@
+reviewer: V3-G3
+C1: AGREE — each item is a property that a grader can count or quote, and the four sources support the items.
+C2: AGREE — the word count in (d) and the synonym limit in (e) give one value on the test text.
+C4: AGREE — tested: the fixed lists in (b) and (c) and the count of 10 in (e) give one value for each item.
+C5: AGREE — the items follow the specification, and the -1 rule applies only to an explicit conflict.
+C6: AGREE — each item has a source section and a quotable instruction.
+C7: AGREE — tested: the first-row rule and the overlap limits give one value for each item, also for the sentence on the lost conversation and for the "Motivated by" line.
+C8: AGREE — the items are separate, and the pattern items state the effect of a missing condition.
+C10: AGREE — each item has support in the script page or in the best-practices page.
+C11: AGREE — each item has a source, and the isolation of runs is with C19.
+C13: AGREE — the criterion has the "Repository criterion" label, and (e) states that it has no source.
+C14: AGREE — the unit of an error, the proof, and the exclusions are clear.
+C16: AGREE — tested: the scope rule for a paragraph on existing skills settles (d), and each other item follows from one quote.
+C17: OBJECT — tested: the obey-both test does not say how to read a word with two ordinary meanings, and "an equal term" does not settle "each", "every", and "all".
+C18: AGREE — tested: the visible-result rule, the scope rule for conditional files, and the no-judgment rule give the same defect list on a second pass.
+C19: AGREE — tested: each item has one value from quotable text, and (a) and (b) have an inference label.
+item_rules: AGREE — the read rule, the half-value rule, and the owner order are applicable as written.
+weights: AGREE — the weights sum to 1.00, and C16 to C19 sum to 0.40 as stated.
+objections:
+- C17 | "**Obey-both test:** before a pair counts, try to write one sequence of actions that obeys the literal words of both passages." and "This exclusion does not apply when the general passage says "always", "never", "only", "no exception", or an equal term about the same result. An equal term says that no case is exempt." | Two careful graders can get different values from the test text at 386ce8c0. Pair 1: SKILL.md:298 "Report only the checks that you ran." and SKILL.md:290 "report step 5 or 6 as not run". Situation: the session cannot start clean runs. Grader A reads the literal words: "only" excludes a check that did not run, but the second passage requires an entry for it. The passages are in different sections with no reference, and "only" removes the general/narrow exclusion. Result: one defect, 0.75. Grader B reads line 298 as "claim a result only for a check that you ran". One report then obeys both passages. Result: no defect, 1. The rubric does not say which reading is correct. Pair 2: SKILL.md:178 "Add each correction that an agent needed." and references/skill.md:22 "Do not encode a pattern that appears once". Situation: an agent needed one correction one time. Grader A takes "each" as an equal term and a single correction as a pattern: one defect, 0.75. Grader B does not take "each" as an equal term, or does not read a correction as a pattern: 1. The two pairs together can move the C17 score by 0.5. | Replace the obey-both paragraph with: "**Obey-both test:** before a pair counts, try to write one sequence of actions that obeys both passages. The sequence can have more than one run of the subject. Read each word in an ordinary meaning that fits its sentence. If a word has two such meanings, and one of them lets an agent obey both passages, use that meaning. Do not add a condition, an exception, or a word that the text does not have. If such a sequence exists, the pair is not a defect. Example: "Report only the checks that you ran" and "Report a skipped check as not run" are not a defect, because the first passage can mean that the agent claims no result for a skipped check." Replace the general-passage bullet with: "a general passage and a passage with a narrower condition, with no stated exception. This exclusion does not apply when the general passage says "always", "never", "only", "no exception", "each", "every", "all", or "any" about the same result. No other word counts as an equal term, unless it says in words that no case is exempt. Such a pair is a defect if it also fails the obey-both test;"
+notes:
+- C19 | The words "no skill" alone earn 1 in C11 (c), with the instruction to run the case, and 0.5 in C19 (a). The 0.5 has a defense, because the words tell the agent to run without the skill. A value of 0 for a text that is silent on the reach of the new version would separate the two items more clearly.
+- C13 | Item (e) has no source, and the rubric says so. The weight of the item is about 0.006, so the effect is small.
+- C17 | S8 traces "the first such option in file order". Graders can select different options. The effect on the score is zero without the proof, so this is not an objection.
+- C16 | The bias of (a), (e), (f), and (g) is stated in the rubric. The comparison without these items is necessary in the grade record.
+- sources | The five public pages have the sha256 values in the sources file. All 52 page quotes in the table of page quotes are in the cited pages, and each cited section exists.
+- sources | The prd.md quotes were not checked, because the read rule forbids the files.
+blocked: none

@@ -217,3 +217,85 @@ The direction came before the round 3 votes. The direction replaces item 7 of "A
 - The merged criterion gets the sum of the two weights, 0.22. The advisor fixed this value before the round 3 votes.
 - The reviewers then give one final vote, on that criterion only. If that criterion keeps a majority objection, the task has the state BLOCKED.
 - If only one of the two keeps a majority objection, that criterion leaves the rubric.
+
+## Round 3
+
+The draft is draft 3 at `f46b5aefc7e259118130e34d8b4863dd1768709d`. Five fresh reviewers reviewed it: G1 to G4 are Claude reviewers, and G5 is a Codex reviewer (`gpt-5.6-luna`). All five reports are valid. `reviews/v3/` holds the reports.
+
+The brief has the same rules as in round 2. Only the round number, the reviewer names, and the draft SHA changed.
+
+### Votes
+
+| Subject | Agree | Object | Objectors |
+| --- | ---: | ---: | --- |
+| C1 | 5 | 0 | none |
+| C2 | 5 | 0 | none |
+| C4 | 5 | 0 | none |
+| C5 | 5 | 0 | none |
+| C6 | 5 | 0 | none |
+| C7 | 5 | 0 | none |
+| C8 | 5 | 0 | none |
+| C10 | 5 | 0 | none |
+| C11 | 5 | 0 | none |
+| C13 | 5 | 0 | none |
+| C14 | 5 | 0 | none |
+| C16 | 5 | 0 | none |
+| C17 | 2 | 3 | G1, G3, G4 |
+| C18 | 4 | 1 | G4 |
+| C19 | 5 | 0 | none |
+| item_rules | 5 | 0 | none |
+| weights | 5 | 0 | none |
+
+C17 has a majority objection for the third time. C18 has no majority objection now. G2 and G5 have no objection.
+
+### Objections
+
+The table records the claims of the reviewers. It decides no change.
+
+| Subject | Reviewers | Disputed text | Reason | Proposed replacement, in short form |
+| --- | --- | --- | --- | --- |
+| C17 | G1, G3 | The obey-both test, at "obeys the literal words of both passages" | A passage can permit two readings, and the test does not select one. All three objectors use the same pair: a limit of the report to completed checks, and an order to report a check as not run. One grader counts a defect, and another counts none. | Use the reading that lets one sequence obey both passages. Add no condition and no exception that the text does not state. |
+| C17 | G3 | "an equal term" | The text does not say whether "each", "every", and "all" are equal terms. | Give a closed list with "each", "every", "all", and "any". Such a pair is a defect only if it also fails the obey-both test. |
+| C17 | G4 | The "always", "never", "only" clause | The same pair gives two counts, and the rubric does not decide between the two readings. A deduction can also penalize a correct text. | Add an exclusion: a statement that some work was not done is not a report of that work. |
+| C18 | G4 | "**One defect** is one such rule that the subject breaks" | One absent file can break two rules. The definition in C18 gives two defects, and item rule 7 gives one defect. | If one passage or one property breaks two or more rules, count one defect. An absent file is one property. |
+
+### Notes on the subjects with an objection
+
+| Subject | Reviewer | Note |
+| --- | --- | --- |
+| C17 | G1 | In S8, two graders can select different first options. The scenario record alone subtracts nothing. |
+| C17 | G3 | In S8, graders can select different options. The effect on the score is zero without the proof. |
+| C17 | G4 | The obey-both test permits more than one run of the subject. S3 needs this. |
+| C18 | G2 | One disputed defect moves the total by 0.04. The grade record can compare the C18 defects between graders by rule text. |
+
+### Round 3 result
+
+- Only one of C17 and C18 has a majority objection. C17 thus leaves the rubric, under item 7 of "Architectural Decisions" in `prd.md`. The merged criterion of the supervisor direction does not apply.
+- The reason: G1, G3, and G4 find that the obey-both test does not select a reading when a passage permits two readings. G3 also finds that "equal term" is open for "each", "every", and "all".
+- The consequence: rubric version 2 has no criterion that scores a contradiction between two passages. C18 scores broken own rules, and C19 scores test isolation.
+- The objection of G4 to C18 is not a majority. The case stays open: one absent file that breaks two rules can count as one defect or as two. The text of C18 stays as voted, because no vote can follow a change.
+- Round 3 is the last round. The frozen rubric is `rubric-v2.md`, with 14 criteria.
+
+### New weights
+
+The method divides each old weight by 0.86, which is the sum without C17. The method then rounds to 0.01 with the largest-remainder method, so that the sum is 1.00.
+
+| ID | Old weight | Old weight / 0.86 | New weight |
+| --- | ---: | ---: | ---: |
+| C1 | 0.04 | 0.0465 | 0.05 |
+| C2 | 0.05 | 0.0581 | 0.06 |
+| C4 | 0.06 | 0.0698 | 0.07 |
+| C5 | 0.06 | 0.0698 | 0.07 |
+| C6 | 0.06 | 0.0698 | 0.07 |
+| C7 | 0.07 | 0.0814 | 0.08 |
+| C8 | 0.07 | 0.0814 | 0.08 |
+| C10 | 0.04 | 0.0465 | 0.05 |
+| C11 | 0.07 | 0.0814 | 0.08 |
+| C13 | 0.04 | 0.0465 | 0.05 |
+| C14 | 0.04 | 0.0465 | 0.05 |
+| C16 | 0.10 | 0.1163 | 0.11 |
+| C17 | 0.14 | none | none |
+| C18 | 0.08 | 0.0930 | 0.09 |
+| C19 | 0.08 | 0.0930 | 0.09 |
+
+C16 gets 0.11 and not 0.12. The eight units that remain after the round down go to the eight largest remainders, and C16 has the ninth.
