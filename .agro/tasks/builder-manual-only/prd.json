@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "bug/1877-builder-manual-only",
+  "description": "Make each builder skill with a side effect manual-only",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Show the failure with the old `builder`",
+      "description": "As an operator, I want a failing sample before the fix so that I know that the gap is real.",
+      "acceptanceCriteria": [
+        "`evidence/samples.md` records the sample task, the `builder` revision, and the brief of the worker before a commit changes `builder`.",
+        "The skill of a fresh worker with `builder` at `9b3f288c` has no `disable-model-invocation: true`."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/tasks/builder-manual-only/evidence/"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "Apply the rule to each side-effect step",
+      "description": "As an operator, I want one side-effect step to be enough for the manual-only rule so that a model cannot start that step without my request.",
+      "acceptanceCriteria": [
+        "Dispatch in `SKILL.md` applies the manual-only rule to a skill with one side-effect step, for each typed type.",
+        "No text in `references/` contradicts the rule.",
+        "The typed type wins, and `builder` advises one time.",
+        "`cat .agro/skills/builder/SKILL.md .agro/skills/builder/references/*.md | wc -w` prints a number below 5400.",
+        "`bash .agro/scripts/link-providers.sh --check` exits 0.",
+        "`CHANGELOG.md` has an entry under `### Fixed`.",
+        "`/simplify` and `/code-review` leave no finding to repair."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/skills/builder/",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "US-003",
+      "title": "Prove the fix with fresh workers",
+      "description": "As an operator, I want samples from the fixed `builder` so that I know that the text changes the result.",
+      "acceptanceCriteria": [
+        "On the task of US-001, the skill of a fresh worker with the fixed `builder` has `disable-model-invocation: true`.",
+        "On a read-only task, the skill of a fresh worker with the fixed `builder` has no `disable-model-invocation: true`.",
+        "`evidence/samples.md` records both results."
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        ".agro/tasks/builder-manual-only/evidence/"
+      ]
+    },
+    {
+      "id": "US-004",
+      "title": "Show no regression",
+      "description": "As an operator, I want the rubric score and the gates of the fixed `builder` so that I know that the fix breaks nothing.",
+      "acceptanceCriteria": [
+        "`grades.md` records one round with 3 accepted graders against rubric v1. No criterion mean is below 1.000 without a recorded reason.",
+        "`evidence/gates.md` records lint, typecheck, test, build, and the link check. The only failure is `antigravity-statusline`.",
+        "`evidence/manual-review.md` has a command transcript for the PR."
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-003"
+      ],
+      "files": [
+        ".agro/tasks/builder-manual-only/evidence/"
+      ]
+    }
+  ]
+}
