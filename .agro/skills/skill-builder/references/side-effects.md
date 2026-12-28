@@ -32,8 +32,9 @@ allowed-tools: Bash(git status *) Bash(gh workflow run deploy-preview.yml *)
 
 - Scope each Bash pattern in `allowed-tools` to the commands that the workflow runs. Keep
   the safety instructions in the body.
-- Omit `paths:`, because a matching file does not load a manual-only skill.
-- Never set `user-invocable: false`, because no one can then start the skill.
+- If the skill sets `disable-model-invocation: true`, omit `paths:`, because a matching
+  file does not load a manual-only skill. Also do not set `user-invocable: false`, because
+  no one can then start the skill.
 
 ## Write the procedure
 

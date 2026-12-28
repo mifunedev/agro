@@ -19,7 +19,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ### Fixed
 
-- Set `disable-model-invocation: true` in each new `/skill-builder` skill with a side effect, so that a model cannot start the side effect without an operator request ([#1878](https://github.com/mifunedev/agro/pull/1878)).
+- Set `disable-model-invocation: true` in each new `/skill-builder` skill with a side effect; a client that does not read the field can still load the skill ([#1878](https://github.com/mifunedev/agro/pull/1878)).
 
 ## [0.58.0] - 2026-12-27
 
