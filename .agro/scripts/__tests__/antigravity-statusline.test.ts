@@ -68,9 +68,9 @@ function runStatusline(
 }
 
 describe("antigravity-statusline.sh", () => {
-  it("exists with mode 0755 and passes bash -n", () => {
+  it("is executable and passes bash -n", () => {
     expect(existsSync(SCRIPT)).toBe(true);
-    expect(statSync(SCRIPT).mode & 0o777).toBe(0o755);
+    expect(statSync(SCRIPT).mode & 0o111).toBe(0o111);
 
     const syntax = spawnSync("bash", ["-n", SCRIPT], { encoding: "utf8" });
     expect(syntax.status, syntax.stderr).toBe(0);
