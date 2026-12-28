@@ -1,11 +1,10 @@
 # Path-Scoped Rule Builder
 
-Author concise guidance that activates for a reliable file scope. AGRO has
-collapsed its former always-loaded rule tier into provider-portable skills: prefer
-`.agro/skills/<name>/SKILL.md` with `paths:`. The only remaining rule surface is
-`.claude/rules/`. Create a `.claude/rules/<name>.md` file only when the user
-explicitly requests a Claude-specific downstream artifact and local project
-instructions allow it.
+Author concise guidance that activates for a reliable file scope. The default form is a
+portable path skill at `.agro/skills/<name>/SKILL.md` with `paths:`, because provider
+links expose `.agro/skills/` and do not expose `.claude/rules/`. Create a
+`.claude/rules/<name>.md` file only when the user explicitly requests a Claude-specific
+downstream artifact and local project instructions allow it.
 
 ## Contents
 
@@ -19,39 +18,40 @@ instructions allow it.
 
 ## Choose the artifact
 
-Apply this decision order:
+Decision order:
 
 1. **AGRO or equipped project**: create or update a reference skill under
    `.agro/skills/<name>/SKILL.md` and use `paths:` for automatic loading.
-2. **Existing policy already owned by a skill**: update that skill instead of
+2. **Existing policy already owned by a skill**: update the owning skill instead of
    adding another path-scoped artifact.
 3. **Explicit provider compatibility pointer**: keep the pointer short and direct
-   it to the canonical skill; do not duplicate the policy.
+   it to the canonical skill. Do not duplicate the policy, because two copies drift.
 4. **Explicit Claude-only downstream project**: use
    `.claude/rules/<name>.md` only after confirming that path is the local source of
    truth and portability is not required.
 5. **Project-wide identity or operating principle**: use the locally canonical
    `AGENTS.md`, not an unconditional rule hidden in a provider directory.
-6. **Multi-step workflow**: use `/builder command`; rules describe behavior, not a
-   procedure with side effects.
+6. **Multi-step workflow**: the `command` type fits better, because rules describe
+   behavior, not a procedure. Apply the typed-type rule in Dispatch. If that rule
+   permits a file, choose the form from items 1 to 5.
 
-Do not recreate the removed AGRO always-on rules tier.
+Do not recreate the removed AGRO always-on rules tier, because always-loaded text costs
+context in every session.
 
 ## Discover the scope
 
-1. Read applicable project instructions and current path-scoped skills or rules.
-2. Inspect representative files the guidance should govern.
-3. Derive the narrowest globs that cover those files without activating on unrelated
+1. Inspect representative files the guidance should govern.
+2. Derive the narrowest globs that cover those files without activating on unrelated
    code.
-4. Search for overlapping guidance, contradictions, and a more canonical owner.
-5. Separate stable conventions from temporary implementation details. Do not encode
-   a pattern merely because it appears once.
-6. Define how a maintainer can verify each instruction from code, tests, docs, or
+3. Search for overlapping guidance, contradictions, and a more canonical owner.
+4. Separate stable conventions from temporary implementation details. Do not encode
+   a pattern that appears once, because one use does not prove a convention.
+5. Define how a maintainer can verify each instruction from code, tests, docs, or
    configuration.
 
 ## Author a portable path skill
 
-Use this self-contained path-skill shape, with frontmatter like:
+Example frontmatter:
 
 ```yaml
 ---
@@ -64,13 +64,9 @@ paths:
 ---
 ```
 
-Then write concise imperative guidance in SKILL.md. Keep matching information in
-`description` and `paths:`. Add references only when the scoped guidance needs a
-stable schema or detailed example; avoid making every matching-file read load a
-large handbook.
-
-Portable path skills are the default because `.agro/skills/` is exposed to supported
-providers, while `.claude/rules/` is not.
+Keep matching information in `description` and `paths:`. Add references only when the
+scoped guidance needs a stable schema or detailed example. Avoid a large handbook in
+SKILL.md, because every matching file then loads the full text.
 
 ## Author an explicit Claude rule
 
@@ -90,17 +86,14 @@ paths:
 - Test behavior through roles and user-visible outcomes.
 ```
 
-Rules:
-
-- Write `.claude/rules/<name>.md`.
 - Use `paths:` as the only rule-specific frontmatter unless current Claude docs and
   local examples demonstrate otherwise.
 - Omit `paths:` only when the user explicitly wants unconditional Claude-only
   guidance and project instructions do not provide a more portable owner.
-- Keep one concern per file and normally 5-20 bullets, below 30 content lines.
-- Do not duplicate the rule in `.agro/skills/`; select one canonical owner.
-- State in the final report that the artifact is Claude-specific and why that trade-
-  off was requested.
+- Keep one concern per file and 5 to 20 bullets, below 30 content lines.
+- Do not duplicate the rule in `.agro/skills/`, because two owners can contradict each
+  other.
+- State in the final report why the operator requested a Claude-specific artifact.
 
 ## Write effective guidance
 
@@ -108,32 +101,29 @@ Good guidance is:
 
 - **specific**: names the actual pattern, API, component, test behavior, or quality
   boundary;
-- **imperative**: says what to do or avoid;
-- **scoped**: activates only where the instruction matters;
 - **grounded**: cites verified project paths or conventions;
-- **testable**: a reviewer can determine whether it was followed;
+- **testable**: a reviewer can determine whether the code follows the guidance;
 - **durable**: describes a maintained contract rather than a transient code shape.
 
-Avoid vague bullets such as “write clean code,” restating formatter defaults,
-provider-agnostic policy in provider-only files, long tutorials, and two artifacts
-that own the same rule.
+Avoid vague bullets such as “write clean code,” repeated formatter defaults, and long
+tutorials, because they use context and change no behavior. Avoid provider-agnostic
+policy in provider-only files, because no provider link exposes the policy to other
+clients.
 
 ## Validate
 
+Complete this checklist in step 4 of the shared protocol:
+
 - [ ] Artifact choice follows the decision order and local instructions.
-- [ ] AGRO guidance lives in `.agro/skills/<name>/SKILL.md` with `paths:`.
-- [ ] `.claude/rules/` is used only for an explicit Claude-specific downstream
+- [ ] A `.claude/rules/` file exists only for an explicit Claude-specific downstream
       request.
 - [ ] Globs match representative intended files and exclude unrelated ones.
 - [ ] No duplicate or contradictory owner exists.
 - [ ] Each instruction is imperative, specific, grounded, and testable.
-- [ ] Portable skill name matches its directory, description front-loads triggers,
-      frontmatter is valid, and every declared path or resource exists.
-- [ ] Portable skill is imperative and below 500 lines; any bundled reference is
-      linked directly and any reference over 100 lines has a contents list.
+- [ ] A portable skill passes the validator and is within the size limits, and any
+      reference over 100 lines has a contents list.
 - [ ] Claude rule has valid delimiters and supported frontmatter and stays under 30
       content lines.
-- [ ] Final report names portability and loading behavior accurately.
 
 ## Report
 
@@ -142,11 +132,14 @@ For the default portable form:
 ```markdown
 ## Path-Scoped Skill Created: <name>
 
-**File**: `.agro/skills/<name>/SKILL.md`
+**File**: `<skill-dir>/SKILL.md`
 **Scope**: <paths globs>
 **Loads through**: <provider exposure>
 **Canonical owner**: portable skill
 **Validation**: <checks and results>
+**Trigger and output tests**: <pass rates and failed assertions, or not run and why>
+**Open decisions**: <decisions for the operator, or none>
+**Motivated by**: <Lessons entries or issues, or none (direct request)>
 ```
 
 For an explicit downstream exception:
@@ -158,9 +151,6 @@ For an explicit downstream exception:
 **Scope**: <paths globs>
 **Portability**: Claude-specific by explicit request
 **Validation**: <checks and results>
+**Open decisions**: <decisions for the operator, or none>
+**Motivated by**: <Lessons entries or issues, or none (direct request)>
 ```
-
-Use `Created` for a new artifact and `Updated` for a focused revision of an
-existing one; the update path is the common case once an artifact exists. Add a
-**Motivated by** line naming the plan Lessons entries or issues behind the change,
-or `none (direct request)`.

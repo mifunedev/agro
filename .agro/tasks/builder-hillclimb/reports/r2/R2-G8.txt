@@ -1,0 +1,21 @@
+grader: R2-G8
+score: 1.000
+C1: 1.000 — a-f all 1; name "builder" matches its directory, the parsed description has 774 characters, allowed-tools is one space-separated string (SKILL.md:1-16).
+C2: 1.000 — a-g all 1; "TRIGGER when:" clause, need-based contexts "stop repeating a mistake" with "even if the operator names no artifact", and exclusions for /audit skills, /prd, and /grade (SKILL.md:3-13).
+C3: 1.000 — a-g all 1; 277 lines, 15014 bytes / 4 = 3753.5 tokens, three existing references one level deep, each loaded by TYPE (SKILL.md:33-37, 51-53).
+C4: 1.000 — a-d all 1, with no quotable exception; e = 10/10: SKILL.md:21, 72, 110, 117, 173, 199, 233, 253, 262 and references/skill.md:27 each give a reason.
+C5: 1.000 — a-g all 1 in both routes from the shared frontmatter table (SKILL.md:122-130); no contradiction in the three references.
+C6: 1.000 — a-i all 1 in both routes; writing rules at SKILL.md:134-140, and queries, near misses, three runs, trigger rate, and held-out set at SKILL.md:221-237.
+C8: 1.000 — a-h all 1 in both routes; SKILL.md:103-108 and 144-152.
+C9: 1.000 — a-h all 1 in both routes; pattern table with conditions at SKILL.md:158-164, default, procedure, and fragility rules at SKILL.md:109-113.
+C10: 1.000 — a-k all 1 in both routes; SKILL.md:168-186, with exit codes documented in --help at SKILL.md:174.
+C11: 1.000 — a-h all 1 in both routes; SKILL.md:243-260.
+C12: 1.000 — a-e all 1; pinned "agentskills validate" command at SKILL.md:193, fix, rerun until pass, and stop or report as failed at SKILL.md:212-214.
+C13: 1.000 — a-d all 1; canonical .agro/skills/ (SKILL.md:68-70), no provider path edits (SKILL.md:117), local AGENTS.md wins (SKILL.md:66-67), link check (SKILL.md:209-210).
+C14: 1.000 — 0 errors; provider symlinks, link-providers.sh behavior, registry-portability.sh and .md, record.sh, and the named skills all check out at eae6f0bf.
+C15: 1.000 — a-e all 1; type table and usage stop (SKILL.md:31-45), question condition (SKILL.md:95-97), a report template for each type, and open decisions (SKILL.md:277 and each template).
+top_gaps:
+1. none — no item scored below 1
+2. none — no item scored below 1
+3. none — no item scored below 1
+citation_errors: none

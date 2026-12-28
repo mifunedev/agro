@@ -1,0 +1,21 @@
+grader: R2-G5
+score: 0.993
+C1: 1.000 — a-f=1; valid YAML first, name `builder` equals its directory, description about 774 characters (limit 1024), allowed-tools is one space-separated string (SKILL.md:1-16)
+C2: 1.000 — a-g=1; action, `TRIGGER when:`, keywords for each type, need-only context "stop repeating a mistake" (SKILL.md:8), adjacent tasks sent to /audit skills, /prd, and /grade (SKILL.md:10-12)
+C3: 1.000 — a-g=1; 277 lines, 15014 bytes / 4 = 3754 tokens, three existing one-level references loaded by TYPE (SKILL.md:33-37), type detail in the reference files
+C4: 0.900 — a=1 b=1 c=0.5 d=1 e=1 (10 of 10 prohibitions have a reason); for c, references/skill.md:94-95 offers "`$0`, `$1`, and named variables" for positional values with no default or selection rule
+C5: 1.000 — a-g=1 in both routes; field table states each rule and limit (SKILL.md:122-130), with no contradiction in the references
+C6: 1.000 — a-i=1 in both routes; description rules (SKILL.md:134-140), and trigger tests with near misses, three runs, trigger rate, and held-out set (SKILL.md:221-237)
+C8: 1.000 — a-h=1 in both routes; scope and detail rules (SKILL.md:103-108), size limits, file split, load conditions, and relative paths (SKILL.md:144-152)
+C9: 1.000 — a-h=1 in both routes; five patterns with conditions (SKILL.md:158-164), reusable procedure, default, and fragility rules (SKILL.md:109-113)
+C10: 1.000 — a-k=1 in both routes; script bundling rule and interface list (SKILL.md:168-186)
+C11: 1.000 — a-h=1 in both routes; test cases, edge case, baseline, clean context, assertions, evidence, revision, and rerun (SKILL.md:243-260)
+C12: 1.000 — a-e=1; pinned `agentskills validate` command (SKILL.md:193), fix and rerun until pass, or report the artifact as failed (SKILL.md:212-214)
+C13: 1.000 — a-d=1; canonical `.agro/skills/`, no provider path edits, local AGENTS.md wins, link check (SKILL.md:66-70, 117, 209-210)
+C14: 1.000 — 0 errors; provider links, link-providers.sh, registry-portability.sh and .md, record.sh, and named skills exist at eae6f0bf and match the claims
+C15: 1.000 — a-e=1; type table, usage and stop, question condition (SKILL.md:95-97), a report template for each type, each with an `Open decisions` line
+top_gaps:
+1. C4 — references/skill.md:94-95 gives no default between `$0`/`$1` and named variables (weighted loss 0.007)
+2. none — no other criterion is below 1
+3. none — no other criterion is below 1
+citation_errors: none

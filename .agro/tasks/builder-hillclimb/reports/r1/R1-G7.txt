@@ -1,0 +1,21 @@
+grader: R1-G7
+score: 1.000
+C1: 1.000 — a1 b1 c1 d1 e1 f1; frontmatter comes first, `name: builder` equals the directory name, the parsed description is 774 characters, and `allowed-tools` is one space-separated string (SKILL.md:1-16).
+C2: 1.000 — a1 b1 c1 d1 e1 f1 g1; it has "TRIGGER when:", names a need with no artifact ("stop repeating a mistake"), and routes adjacent tasks to /audit skills, /prd, and /grade (SKILL.md:4-13).
+C3: 1.000 — a1 b1 c1 d1 e1 f1 g1; 276 lines, 14977 bytes / 4 = about 3744 tokens, and three existing one-level references are loaded by `TYPE` (SKILL.md:33-37, 51-53).
+C4: 1.000 — a1 b1 c1 d1 e1.0; each type has an ordered procedure, I found no exception to quote for (b), (c), or (d), and 10 of the first 10 prohibitions have a reason (SKILL.md:21, 72, 110, 117, 173, 198, 232, 252, 261; references/skill.md:27).
+C5: 1.000 — a1 b1 c1 d1 e1 f1 g1 in both routes; the shared frontmatter table states each rule (SKILL.md:122-130), and no reference file contradicts it.
+C6: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 i1 in both routes; writing rules at SKILL.md:134-140, and queries, three runs, trigger rate, and held-out set at SKILL.md:220-236.
+C8: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes; scope and economy at SKILL.md:103-108, and size, file split, load conditions, and relative paths at SKILL.md:144-152.
+C9: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes; the pattern table gives a condition for each pattern (SKILL.md:158-164), and default, reusable procedure, and fragility are at SKILL.md:109-113.
+C10: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 i1 j1 k1 in both routes; the shared script rules state all items (SKILL.md:168-185).
+C11: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes; the output test covers cases, edge case, baseline, clean context, assertions, evidence, revision, and rerun (SKILL.md:242-259).
+C12: 1.000 — a1 b1 c1 d1 e1; it gives a pinned `agentskills validate` command (SKILL.md:192), and "Fix each issue ... Run the failed check again until it passes", or report the artifact as failed (SKILL.md:211-213).
+C13: 1.000 — a1 b1 c1 d1; `.agro/skills/` is the edit target, provider paths are not modified, local `AGENTS.md` wins, and the link check runs (SKILL.md:66-70, 117, 208-209).
+C14: 1.000 — 0 errors; the provider symlinks, link-providers.sh, registry-portability.sh and .md, record.sh, and the named skills exist at the evidence base, and the checked claims about them agree with their text.
+C15: 1.000 — a1 b1 c1 d1 e1; type table, usage message and stop, question condition, a report template for each type, and "List the decisions that stay open for the operator, or `none`" (SKILL.md:33-45, 95-97, 276).
+top_gaps:
+1. none — no criterion has a missing score
+2. none — no criterion has a missing score
+3. none — no criterion has a missing score
+citation_errors: none

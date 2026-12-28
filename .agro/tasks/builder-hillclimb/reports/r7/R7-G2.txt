@@ -1,0 +1,21 @@
+grader: R7-G2
+score: 1.000
+C1: 1.000 — (a) 1 (b) 1 (c) 1 (d) 1 (e) 1 (f) 1; valid frontmatter; name builder equals the directory; description about 774 characters; allowed-tools is one space-separated string (SKILL.md:1-16)
+C2: 1.000 — (a) 1 (b) 1 (c) 1 (d) 1 (e) 1 (f) 1 (g) 1; purpose, TRIGGER clause, keywords per type, need-only context (SKILL.md:8-10), adjacent tasks with owning skills (SKILL.md:10-12)
+C3: 1.000 — (a) 1 (b) 1 (c) 1 (d) 1 (e) 1 (f) 1 (g) 1; 298 lines; 16504 bytes / 4 = 4126 tokens; three one-level references with load conditions (SKILL.md:31-37)
+C4: 1.000 — (a) 1 (b) 1 (c) 1 (d) 1 (e) 1; ordered procedures, exact commands for fragile steps, defaults stated, no general-concept passage; (e) 10 of 10 counted prohibitions have a reason (SKILL.md:21, 57, 83, 127, 134, 190, 216, 252, 274, 283)
+C5: 1.000 — (a) 1 (b) 1 (c) 1 (d) 1 (e) 1 (f) 1 (g) 1; all rules in the shared table that both routes read (SKILL.md:139-147); no contradiction in the references
+C6: 1.000 — (a) 1 (b) 1 (c) 1 (d) 1 (e) 1 (f) 1 (g) 1 (h) 1 (i) 1; writing rules (SKILL.md:151-157) and trigger tests with near misses, three runs, trigger rate, held-out set (SKILL.md:238-256), both routes
+C8: 1.000 — (a) 1 (b) 1 (c) 1 (d) 1 (e) 1 (f) 1 (g) 1 (h) 1; scope, omission, moderate detail (SKILL.md:120-125); size limits, one-level files, load conditions, relative paths (SKILL.md:161-169), both routes
+C9: 1.000 — (a) 1 (b) 1 (c) 1 (d) 1 (e) 1 (f) 1 (g) 1 (h) 1; default, procedure, fragility (SKILL.md:126-130); gotchas, template, checklist, validation loop, plan-validate-execute with conditions (SKILL.md:173-181), both routes
+C10: 1.000 — (a) 1 (b) 1 (c) 1 (d) 1 (e) 1 (f) 1 (g) 1 (h) 1 (i) 1 (j) 1 (k) 1; all script rules in the shared list (SKILL.md:185-203), both routes
+C11: 1.000 — (a) 1 (b) 1 (c) 1 (d) 1 (e) 1 (f) 1 (g) 1 (h) 1; cases, edge case, baseline, clean context, assertions, PASS/FAIL evidence, trace-based revision, rerun (SKILL.md:262-281), both routes
+C12: 1.000 — (a) 1 (b) 1 (c) 1 (d) 1 (e) 1; pinned agentskills validate command (SKILL.md:210); fix, rerun until pass, or report as failed (SKILL.md:229-231)
+C13: 1.000 — (a) 1 (b) 1 (c) 1 (d) 1; canonical .agro/skills/ (SKILL.md:79-81), no provider path edits (SKILL.md:134), AGENTS.md order (SKILL.md:77-78), link check (SKILL.md:225-226)
+C14: 1.000 — 0 errors; checked paths, link targets, script flags and exit codes, and named skills resolve at eae6f0bf. Process note: one unscoped git grep for the validator name also returned unrelated .agro/tasks/agro-skill/evidence lines; they were not used in any score
+C15: 1.000 — (a) 1 (b) 1 (c) 1 (d) 1 (e) 1; type table, usage and stop, question condition (SKILL.md:112-114), report template per type, open decisions (SKILL.md:298 and each template)
+top_gaps:
+1. none — no item below 1
+2. none — no item below 1
+3. none — no item below 1
+citation_errors: none

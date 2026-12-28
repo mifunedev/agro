@@ -1,0 +1,21 @@
+grader: R2-G1
+score: 0.993
+C1: 1 — a 1, b 1, c 1, d 1, e 1, f 1; name "builder" equals the directory, the parsed description has 774 characters, allowed-tools is one space-separated string, argument-hint is a client extension.
+C2: 1 — a 1, b 1, c 1, d 1, e 1, f 1, g 1; "TRIGGER when:", a need-only context ("stop repeating a mistake", "a recurring job the same way each time"), and three excluded adjacent tasks with owners, in one short paragraph.
+C3: 1 — a 1, b 1, c 1, d 1, e 1, f 1, g 1; 277 lines, 15014 bytes / 4 = 3754 tokens, three references named by relative path and loaded by TYPE, one level deep.
+C4: 0.9 — a 1, b 1, c 0.5, d 1, e 10/10 = 1; c: references/skill.md:93-95 offers "$ARGUMENTS" and "`$0`, `$1`, and named variables from the `arguments` list" for argument access, with no default or selection rule (command.md:109-111 has one).
+C5: 1 — a 1, b 1, c 1, d 1, e 1, f 1, g 1 in both routes; the frontmatter table at SKILL.md:122-130 states each rule, and no contradiction was found in SKILL.md or the three references.
+C6: 1 — a 1, b 1, c 1, d 1, e 1, f 1, g 1, h 1, i 1 in both routes; SKILL.md:134-140 and 221-237 (three runs for each query, trigger rate, fixed held-out set, general-category revision).
+C8: 1 — a 1, b 1, c 1, d 1, e 1, f 1, g 1, h 1 in both routes; SKILL.md:103-108 and 144-152.
+C9: 1 — a 1, b 1, c 1, d 1, e 1, f 1, g 1, h 1 in both routes; the pattern table with conditions at SKILL.md:158-164, and SKILL.md:109-113.
+C10: 1 — a 1, b 1, c 1, d 1, e 1, f 1, g 1, h 1, i 1, j 1, k 1 in both routes; SKILL.md:168-186.
+C11: 1 — a 1, b 1, c 1, d 1, e 1, f 1, g 1, h 1 in both routes; SKILL.md:243-260.
+C12: 1 — a 1, b 1, c 1, d 1, e 1; pinned "agentskills validate" command at SKILL.md:193, fix, rerun, and stop-or-report-failed at SKILL.md:212-214.
+C13: 1 — a 1, b 1, c 1, d 1; SKILL.md:66-70, 117, and 209-210, with no contradiction in the references.
+C14: 1 — 0 errors; provider symlinks, link-providers.sh (--check, exposes only skills and hooks), registry-portability.sh and .md (--registry, KNOWN, neither, exit codes), record.sh, and the skills /audit, /prd, /grade, and /delegate were checked at eae6f0bf.
+C15: 1 — a 1, b 1, c 1, d 1, e 1; type table at SKILL.md:33-37, usage and stop at 39-45, question condition at 95-97, a report template for each type, and "Open decisions" in each template.
+top_gaps:
+1. C4 — item (c): references/skill.md:93-95 lists the argument access forms with no default or selection rule (weighted loss 0.007).
+2. none — no other item is below 1.
+3. none — no other item is below 1.
+citation_errors: none

@@ -1,0 +1,21 @@
+grader: R4-G1
+score: 1.000
+C1: 1.000 — a1 b1 c1 d1 e1 f1; frontmatter first, name builder equals the directory, parsed description about 774 characters, allowed-tools is one space-separated string (SKILL.md:1-16)
+C2: 1.000 — a1 b1 c1 d1 e1 f1 g1; TRIGGER clause, keywords for all three types, need-only context "stop repeating a mistake", adjacent tasks sent to /audit skills, /prd, and /grade (SKILL.md:4-13)
+C3: 1.000 — a1 b1 c1 d1 e1 f1 g1; 282 lines, 15531 bytes / 4 = 3883 tokens, type table names and conditions three existing one-level references (SKILL.md:31-37)
+C4: 1.000 — a1 b1 c1 d1 e1 (10/10); ordered procedure for each type, no quotable exception for b or c, no general tutorial passage, each of the first 10 prohibitions has a reason (SKILL.md:21,72,110,117,173,199,236,258,267; skill.md:27)
+C5: 1.000 — skill route and command route both a1 b1 c1 d1 e1 f1 g1; shared table states every rule (SKILL.md:122-130), no contradiction in the references
+C6: 1.000 — both routes a1 b1 c1 d1 e1 f1 g1 h1 i1; description rules (SKILL.md:134-140) and trigger test with three runs, rate, and held-out set (SKILL.md:222-240)
+C8: 1.000 — both routes a1 b1 c1 d1 e1 f1 g1 h1; SKILL.md:103-108 and SKILL.md:144-152
+C9: 1.000 — both routes a1 b1 c1 d1 e1 f1 g1 h1; pattern table with a condition for each pattern (SKILL.md:158-164), default, reusable procedure, and fragility rules (SKILL.md:109-113)
+C10: 1.000 — both routes a1 b1 c1 d1 e1 f1 g1 h1 i1 j1 k1; script rules (SKILL.md:168-186)
+C11: 1.000 — both routes a1 b1 c1 d1 e1 f1 g1 h1; output test procedure (SKILL.md:246-265)
+C12: 1.000 — a1 b1 c1 d1 e1; pinned agentskills validate command (SKILL.md:193), fix and rerun until pass, or stop and report failed (SKILL.md:213-215)
+C13: 1.000 — a1 b1 c1 d1; SKILL.md:66-70, SKILL.md:117, SKILL.md:209-210; no reference contradicts an item
+C14: 1.000 — 0 errors; provider symlinks, link-providers.sh --check and its exposed surfaces, record.sh, registry-portability.sh and .md, and the named skills all check out at eae6f0bf
+C15: 1.000 — a1 b1 c1 d1 e1; type table, usage and stop, question condition (SKILL.md:95-97), a report template for each type with an Open decisions line (skill.md:137, command.md:153, rule.md:155,168)
+top_gaps:
+1. none — no item scored below 1
+2. none — no item scored below 1
+3. none — no item scored below 1
+citation_errors: none

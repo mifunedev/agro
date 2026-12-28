@@ -1,0 +1,21 @@
+grader: R1-G1
+score: 0.993
+C1: 1.000 — a 1, b 1, c 1, d 1, e 1, f 1; `name: builder` matches the directory, the parsed description has 774 characters, and `allowed-tools` is one space-separated string.
+C2: 1.000 — a 1, b 1, c 1, d 1, e 1, f 1, g 1; `TRIGGER when:` clause, need-based contexts ("stop repeating a mistake ... even if the operator names no artifact"), and three adjacent tasks routed to /audit, /prd, and /grade.
+C3: 1.000 — a 1 (276 lines), b 1 (14977 bytes / 4 = 3744 tokens), c 1, d 1, e 1, f 1, g 1; the dispatch table gives each reference path and its load condition, and no reference needs a second reference.
+C4: 0.900 — a 1, b 1, c 0.5, d 1, e 1 (10 of 10 counted prohibitions have a reason); (c) two choices have no default or selection rule: "be self-contained, or document its dependencies" (SKILL.md:177) and "A dry run or a read-only run of the workflow passes" (references/command.md:137).
+C5: 1.000 — a 1, b 1, c 1, d 1, e 1, f 1, g 1 in both routes; the table at SKILL.md:122-130 states every rule, and no contradiction was found in the three references.
+C6: 1.000 — a 1, b 1, c 1, d 1, e 1, f 1, g 1, h 1, i 1 in both routes; SKILL.md:134-140 covers the wording, and SKILL.md:215-236 covers queries, near misses, three runs, trigger rate, and a held-out set.
+C8: 1.000 — a 1, b 1, c 1, d 1, e 1, f 1, g 1, h 1 in both routes; SKILL.md:103-108 and SKILL.md:144-152.
+C9: 1.000 — a 1, b 1, c 1, d 1, e 1, f 1, g 1, h 1 in both routes; the pattern table at SKILL.md:158-164 gives a condition for each pattern, and SKILL.md:109-113 covers procedure, default, and fragility.
+C10: 1.000 — a 1, b 1, c 1, d 1, e 1, f 1, g 1, h 1, i 1, j 1, k 1 in both routes; SKILL.md:168-185.
+C11: 1.000 — a 1, b 1, c 1, d 1, e 1, f 1, g 1, h 1 in both routes; SKILL.md:238-259.
+C12: 1.000 — a 1, b 1, c 1, d 1, e 1; pinned `agentskills validate` command (SKILL.md:192), and fix, rerun until pass, or report as failed (SKILL.md:211-213).
+C13: 1.000 — a 1, b 1, c 1, d 1; SKILL.md:66-70, SKILL.md:117, and SKILL.md:208-209.
+C14: 1.000 — 0 errors; the named scripts, skills, provider symlinks, `--check` flag, and the `neither` and `KNOWN` claims all match eae6f0bf.
+C15: 1.000 — a 1, b 1, c 1, d 1, e 1; usage message and stop (SKILL.md:39-45), question condition (SKILL.md:95-97), a report template for each type, and an "Open decisions" line in every template.
+top_gaps:
+1. C4 — (c) two choices have no default or selection rule: SKILL.md:177 "be self-contained, or document its dependencies" and references/command.md:137 "A dry run or a read-only run" (weight x missing = 0.007).
+2. none — no other criterion scores below 1.
+3. none — no other criterion scores below 1.
+citation_errors: none

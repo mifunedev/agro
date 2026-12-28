@@ -1,8 +1,7 @@
 # Reference Skill Builder
 
 Author a domain or guidance skill that Claude loads inline when relevant. In AGRO,
-write `.agro/skills/<name>/SKILL.md`. Codex and Pi use `.agents/skills`;
-Claude uses `.claude/skills`. These exposure surfaces link to the canonical pack.
+write `.agro/skills/<name>/SKILL.md`.
 
 ## Contents
 
@@ -18,32 +17,24 @@ Claude uses `.claude/skills`. These exposure surfaces link to the canonical pack
 ## Choose a reference skill
 
 Use this type for conventions, domain knowledge, decision guidance, or contextual
-instructions Claude should consult while doing another task. If the request is a
-deliberate end-to-end procedure such as deploy, release, publish, sync, or sweep,
-use `/builder command` instead. A durable specialist role is a skill too — the
-active session adopts it; there is no project-agent artifact to author.
+instructions Claude should consult while doing another task. If the request is an
+end-to-end procedure (deploy, release, publish, sync, or sweep), the `command` type
+fits better. Apply the typed-type rule in Dispatch.
 
-Reference skills should usually remain model-invocable. They may use `paths:` when
+Keep reference skills model-invocable by default. Add `paths:` when
 specific files provide a reliable loading signal. Do not use `context: fork` for
-pure reference content: in a fork, the body becomes a task prompt and passive
-guidance has no useful task to complete.
+pure reference content, because a fork needs a task and passive guidance has none.
 
 ## Design for progressive disclosure
 
-Treat context as a shared budget:
+Beyond the shared structure rules:
 
-1. **Metadata** is always listed. Make `description` short, specific, and
-   trigger-rich.
-2. **SKILL.md** loads when selected. Put critical behavior first and keep it below
-   500 lines.
-3. **Bundled resources** load only when needed. Keep them one level from SKILL.md;
-   do not create reference chains.
+- Capture decision rules, failure modes, and realistic examples from the repository or
+  the domain.
+- Do not turn the skill into a broad tutorial, because general text hides the local
+  rules.
 
-Assume the model already knows general software practice. Capture repository- or
-domain-specific knowledge, decision rules, failure modes, and realistic examples.
-Do not turn the skill into a broad tutorial.
-
-Use this structure only as needed:
+Create only the directories that the skill uses:
 
 ```text
 <name>/
@@ -51,6 +42,7 @@ Use this structure only as needed:
   references/   # schemas, policies, detailed domain material
   scripts/      # deterministic repeated logic
   assets/       # output-ready templates; not loaded as instructions
+  evals/        # test cases; not loaded as instructions
 ```
 
 ## Frontmatter
@@ -69,79 +61,60 @@ allowed-tools: Read Grep
 ---
 ```
 
-Common fields:
+These client extension fields are optional:
 
 | Field | Use |
 |-------|-----|
-| `name` | Optional in some runtimes, but include it; lowercase kebab-case, max 64 characters. |
-| `description` | What the skill provides and when to use it. Front-load triggers; combined with `when_to_use`, keep below 1,536 characters. |
-| `when_to_use` | Optional extra matching phrases; avoid duplicating the description. |
-| `paths` | Optional list or comma-separated globs for file-triggered loading. |
-| `argument-hint` / `arguments` | Use only when the skill consumes invocation arguments; wire every declared argument in the body. |
-| `allowed-tools` | Pre-approves listed tools while active; it does not restrict other tools. Keep narrow. |
+| `when_to_use` | Extra matching phrases for Claude Code. Omit by default and put the triggers in `description`, which every client reads. |
+| `paths` | Globs for file-triggered loading. |
+| `argument-hint` / `arguments` | Use only when the skill consumes invocation arguments. |
 | `user-invocable` | Set `false` only when hiding the slash-menu entry is intentional. |
-| `disable-model-invocation` | Usually false or omitted for reference skills. `true` makes it manual-only and prevents subagent preload. |
+| `disable-model-invocation` | Omit for passive reference content. `true` makes the skill manual-only and prevents subagent preload. |
 | `model` / `effort` | Omit to inherit unless a stable task requirement justifies an override. |
-| `context: fork` | Avoid for passive reference content; use only when the body is an actionable isolated task. |
+| `context: fork` | Use only when the body is an actionable isolated task. |
 | `shell` / `hooks` | Add only after verifying local runtime support and a concrete need. |
-
-Place matching information in frontmatter. The body is invisible until the skill
-loads.
 
 ## Authoring protocol
 
-1. Define the decisions or behavior this skill improves and examples that should
-   and should not trigger it.
-2. Read two or three neighboring skills and search for overlap.
-3. Choose a name aligned with the domain, not an implementation detail.
-4. Write minimal frontmatter. Omit inherited defaults and unsupported fields.
-5. Put non-negotiable instructions first, in imperative form.
-6. Express flexible guidance as principles and examples; express fragile operations
-   as exact constraints. Match specificity to risk.
-7. Include realistic examples when behavior is stylistic or easy to misread.
-8. Put long stable material in `references/`; put repeated deterministic operations
-   in executable `scripts/`; put output templates in `assets/`.
-9. Link every bundled resource directly from SKILL.md and say when to load or run it.
-10. Keep behavior self-contained within the skill directory unless a shared harness
-    primitive is intentionally canonical.
+1. Choose a name aligned with the domain, not an implementation detail.
+2. Omit inherited defaults and unsupported frontmatter fields.
+3. Put non-negotiable instructions first, in imperative form.
+4. Include realistic examples when behavior is stylistic or easy to misread.
+5. Keep behavior self-contained within the skill directory unless a shared harness
+   primitive is intentionally canonical.
 
 ### Arguments and dynamic context
 
-- `$ARGUMENTS` is the complete invocation string.
-- `$0`, `$1`, and named variables from `arguments: [name, target]` expose
-  positional values. Multi-word values require shell-style quoting.
-- `${CLAUDE_SKILL_DIR}` addresses bundled files independent of the working
-  directory.
-- Shell injection can embed current state before the body loads, but it delays
-  loading and may be disabled by policy. Use only fast, non-sensitive commands.
+- Named arguments from the `arguments` list: use by default for stable positional
+  syntax. Multi-word values require shell-style quoting. If the target client lacks the
+  `arguments` field, tell the agent to read the values from the user's request.
+- `$ARGUMENTS`: full input string. Use when syntax is naturally free-form.
+- Shell injection embeds current state before the body loads. The injection delays
+  loading, and a policy can disable the injection. Use only fast, non-sensitive commands.
 
-Do not declare arguments that the body ignores. Do not use dynamic shell context
-for state Claude can inspect safely after invocation.
+Do not declare arguments that the body ignores, because the hint then promises an
+effect without a result. Do not use dynamic shell context for state that the agent
+can inspect after invocation, because the injection runs on every load.
 
 ## Resources
 
-- `references/`: detailed material read on demand. Add a contents list to any
-  reference over 100 lines.
-- `scripts/`: deterministic logic that is safer or cheaper to execute than
-  regenerate. Use `set -euo pipefail`, resolve paths robustly, and test it.
-- `assets/`: files copied or transformed into outputs. Do not tell Claude to load
-  large assets as context unless necessary.
+- `references/`: add a contents list to any reference over 100 lines.
+- `assets/`: do not tell the agent to load a large asset as context, because the
+  output needs only a copy of the file.
 
-Keep references shallow: SKILL.md may point to `references/foo.md`; that reference
-must not require another chain of references to become usable.
+Keep each reference usable without a second reference.
 
 ## Validate
 
+Complete this checklist in step 4 of the shared protocol:
+
 - [ ] Canonical file exists at `.agro/skills/<name>/SKILL.md` in AGRO.
-- [ ] `name` matches the directory and uses lowercase kebab-case.
-- [ ] Frontmatter delimiters and YAML structure are valid.
-- [ ] Description front-loads triggers and stays within the listing limit.
-- [ ] Positive and negative trigger examples distinguish it from task skills.
+- [ ] The validator passes, and the description puts purpose before triggers.
 - [ ] `paths:` globs are narrow and match real files when present.
-- [ ] Every declared argument, tool, script, reference, and asset is used and exists.
-- [ ] SKILL.md is below 500 lines; references over 100 lines have a contents list.
+- [ ] The skill uses every declared argument, tool, script, reference, and asset.
+- [ ] SKILL.md is within the size limits; references over 100 lines have a contents list.
 - [ ] No deep reference chains or copied provider mirrors.
-- [ ] Model, fork, and side-effect fields are omitted unless justified.
+- [ ] Each model, fork, or side-effect field has a stated justification.
 - [ ] Bundled scripts have executable permissions and pass a real invocation.
 
 ## Report
@@ -149,33 +122,31 @@ must not require another chain of references to become usable.
 ```markdown
 ## Skill Created: <name>
 
-**File**: `.agro/skills/<name>/SKILL.md`
+**File**: `<skill-dir>/SKILL.md`
 **Loads when**: <description and optional paths>
 **Resources**: <references/scripts/assets or none>
 **Invocation**: `/<name> <arguments, if any>`
 **Validation**: <checks and results>
+**Trigger and output tests**: <pass rates and failed assertions, or not run and why>
+**Open decisions**: <decisions for the operator, or none>
+**Motivated by**: <Lessons entries or issues, or none (direct request)>
 ```
-
-Use `Created` for a new artifact and `Updated` for a focused revision of an
-existing one; the update path is the common case once an artifact exists. Add a
-**Motivated by** line naming the plan Lessons entries or issues behind the change,
-or `none (direct request)`.
 
 ## Publish to the registry
 
-When this skill is published as a portable copy to `mifunedev/skills`, run
-the required gate before opening the registry pull request:
+When the operator asks to publish the skill as a portable copy to `mifunedev/skills`, run
+the required gate before you open the registry pull request:
 
 ```bash
 bash .agro/scripts/registry-portability.sh --registry <path-to-registry-checkout>
 ```
 
 The check exits 0 against the registry today, so a nonzero exit means your change
-added drift. Read the `neither` count as well: it counts findings that are
-neither accepted nor already triaged, and it stays correct even when a `KNOWN`
-backlog is holding the exit code at 1. `neither: 0` means your change added no
+added drift. Also read the `neither` count, which covers findings that
+the exception list neither accepts nor triages. The count stays correct even when a
+`KNOWN` backlog holds the exit code at 1. `neither: 0` means your change added no
 new unportable reference.
 
 See `.agro/scripts/registry-portability.md` for the rule set and the procedure
-for adding an exception. The registry has no CI, so this gate is the only
-automated check on the portable copy.
+for adding an exception. The registry has no CI, so no other automated check
+exists.

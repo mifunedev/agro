@@ -1,0 +1,21 @@
+grader: R5-G4
+score: 1.000
+C1: 1.000 — a-f=1; frontmatter first, name "builder" matches the directory, parsed description is 774 characters, allowed-tools is one space-separated string (SKILL.md:1-16)
+C2: 1.000 — a-g=1; action, TRIGGER clause, type keywords, need-only context "stop repeating a mistake" (SKILL.md:8-10), adjacent tasks /audit skills, /prd, /grade (SKILL.md:10-12), one short paragraph
+C3: 1.000 — a-g=1; 288 lines, 15946 bytes / 4 = 3987 tokens, all three references named by relative path with a type condition (SKILL.md:33-37), one level deep, type detail in the references
+C4: 1.000 — a-d=1, e=10/10; ordered procedure per type, no quotable exception for fragile steps or choices, first 10 prohibitions all have a reason (SKILL.md:21,79,117,124,180,206,242,264,273; references/skill.md:25)
+C5: 1.000 — a-g=1 in both routes; frontmatter table SKILL.md:129-137 states every rule, no contradiction in any file
+C6: 1.000 — a-i=1 in both routes; writing rules SKILL.md:141-147, trigger tests with near misses, three runs, trigger rate, train and held-out sets SKILL.md:228-246
+C8: 1.000 — a-h=1 in both routes; SKILL.md:110-115 and SKILL.md:151-159
+C9: 1.000 — a-h=1 in both routes; pattern table with conditions SKILL.md:165-171, defaults, reusable procedure, and fragility SKILL.md:116-120
+C10: 1.000 — a-k=1 in both routes; SKILL.md:175-193 states each script rule, with exit codes documented in --help
+C11: 1.000 — a-h=1 in both routes; SKILL.md:252-271 states cases, edge case, baseline, clean context, assertions, PASS or FAIL with evidence, trace-based revision, and rerun
+C12: 1.000 — a-e=1; runnable pinned validator SKILL.md:197-201, fix, rerun until pass, or stop and report failed SKILL.md:219-221
+C13: 1.000 — a-d=1; canonical .agro/skills/ SKILL.md:75-77, no provider path edits SKILL.md:124, local AGENTS.md wins SKILL.md:73-74, link check SKILL.md:214-216
+C14: 1.000 — 0 errors; symlinks, link-providers.sh, registry-portability.sh and .md, record.sh, and the named skills all exist and match the claims at eae6f0bf
+C15: 1.000 — a-e=1; type table and usage stop SKILL.md:31-45, question condition SKILL.md:102-104, report template per type, open decisions SKILL.md:288 and in each template
+top_gaps:
+1. none — no item scored below 1
+2. none — no item scored below 1
+3. none — no item scored below 1
+citation_errors: none

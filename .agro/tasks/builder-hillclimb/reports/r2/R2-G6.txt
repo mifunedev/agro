@@ -1,0 +1,21 @@
+grader: R2-G6
+score: 1.000
+C1: 1.000 — a-f all 1: frontmatter first, name `builder` equals the directory, parsed description 774 characters, allowed-tools space-separated (SKILL.md:1-16)
+C2: 1.000 — a-g all 1: action and TRIGGER clause (SKILL.md:4-7), need-only context "stop repeating a mistake ... even if the operator names no artifact" (8-10), adjacent tasks routed to /audit skills, /prd, /grade (10-12), short paragraph
+C3: 1.000 — a-g all 1: 277 lines, 15014 bytes / 4 = 3754 tokens, three existing references one level deep with a load condition by TYPE (SKILL.md:33-37), type detail in the references
+C4: 1.000 — a 1, b 1, c 1, d 1, e 10/10: the first 10 prohibitions all have a reason (SKILL.md:21, 72, 110, 117, 173, 199, 233, 253, 262; references/skill.md:27); no exception quotable for b, c, or d
+C5: 1.000 — a-g all 1 in both routes: name, description, 1024 limit, space-separated allowed-tools, license, compatibility with condition, metadata (SKILL.md:124-129); no contradiction found, rule.md included
+C6: 1.000 — a-i all 1 in both routes: description rules (SKILL.md:134-140), 8 to 10 queries of each kind, three runs, trigger rate, general-category revision, held-out set (221-237)
+C8: 1.000 — a-h all 1 in both routes: scope and economy (SKILL.md:103-108), 500 lines and 5000 tokens (144-145), one-level files, load condition, skill-root paths (146-152)
+C9: 1.000 — a-h all 1 in both routes: pattern table with conditions (SKILL.md:158-164); class procedure, default, fragility (109-113)
+C10: 1.000 — a-k all 1 in both routes: script rules (SKILL.md:168-186), including exit codes documented in --help (174) and pinned dependencies (177-178)
+C11: 1.000 — a-h all 1 in both routes: cases with an edge case, baseline, clean context, assertions, PASS or FAIL with evidence, trace-based revision, full rerun (SKILL.md:243-260)
+C12: 1.000 — a-e all 1: pinned `agentskills validate` command (SKILL.md:193), fix and rerun until it passes, otherwise stop and report as failed (212-214)
+C13: 1.000 — a-d all 1: `.agro/skills/` is the edit target and provider paths are symlinks (SKILL.md:68-70, 117), AGENTS.md with local precedence (66-67), link check (209-210)
+C14: 1.000 — 0 errors: provider symlinks, link-providers.sh --check, record.sh, registry-portability.sh and .md, `neither` and KNOWN semantics, and /audit skills, /prd, /grade, /delegate all confirmed at eae6f0bf
+C15: 1.000 — a-e all 1: type table (SKILL.md:33-37), usage and stop (39-45), question condition (95-97), report template for each type, `Open decisions` line (SKILL.md:277; skill.md:137; command.md:153; rule.md:155, 168)
+top_gaps:
+1. none — no item scored below 1, so the weighted missing score is 0
+2. none — no item scored below 1, so the weighted missing score is 0
+3. none — no item scored below 1, so the weighted missing score is 0
+citation_errors: none

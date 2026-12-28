@@ -1,0 +1,21 @@
+grader: R1-G5
+score: 0.993
+C1: 1.000 — a 1, b 1, c 1, d 1, e 1, f 1. Frontmatter comes first, `name: builder` equals the directory name, the parsed description has 774 characters, and `allowed-tools` is one string with only spaces (SKILL.md:15). `argument-hint` is a client extension.
+C2: 1.000 — a 1, b 1, c 1, d 1, e 1, f 1, g 1. The description states the action and "TRIGGER when:", and names each type. It also gives needs with no artifact name ("stop repeating a mistake", SKILL.md:8) and excludes adjacent tasks with their owners (SKILL.md:10-12).
+C3: 1.000 — a 1 (276 lines), b 1 (14977 bytes / 4 = 3744 tokens), c 1, d 1, e 1 (dispatch table, SKILL.md:33-37), f 1, g 1. The one-line rule-file check at SKILL.md:205 only points to detail that rule.md:138 also holds.
+C4: 0.900 — a 1, b 1, c 0.5, d 1, e 1 (10 of 10). For c, one choice has no default or selection rule: "A dry run or a read-only run of the workflow passes before the report" (references/command.md:137). For e, the counted rules are SKILL.md:22, 72, 110, 117, 173, 198, 232, 252, 261 and references/skill.md:27, each with a reason.
+C5: 1.000 — a 1, b 1, c 1, d 1, e 1, f 1, g 1 in both routes. SKILL.md:122-130 states each rule, including the condition for `compatibility`. No contradiction found in the three references.
+C6: 1.000 — a 1, b 1, c 1, d 1, e 1, f 1, g 1, h 1, i 1 in both routes. Writing rules are at SKILL.md:134-140. Query sets, three runs, trigger rate, general-category revision, and the held-out set are at SKILL.md:220-236.
+C8: 1.000 — a 1, b 1, c 1, d 1, e 1, f 1, g 1, h 1 in both routes (SKILL.md:103-108 and 144-152).
+C9: 1.000 — a 1, b 1, c 1, d 1, e 1, f 1, g 1, h 1 in both routes. The pattern table gives a condition for each pattern (SKILL.md:158-164). Defaults, reusable procedure, and fragility are at SKILL.md:109-113.
+C10: 1.000 — a 1, b 1, c 1, d 1, e 1, f 1, g 1, h 1, i 1, j 1, k 1 in both routes (SKILL.md:168-185).
+C11: 1.000 — a 1, b 1, c 1, d 1, e 1, f 1, g 1, h 1 in both routes (SKILL.md:242-259).
+C12: 1.000 — a 1, b 1, c 1, d 1, e 1. The command is `uvx --from skills-ref==0.1.1 agentskills validate <skill-dir>` (SKILL.md:192). The fix, rerun, and stop-and-report-failed rules are at SKILL.md:211-213.
+C13: 1.000 — a 1, b 1, c 1, d 1. Canonical source and symlink note are at SKILL.md:68-70, "Do not modify ... provider paths" at SKILL.md:117, local authority at SKILL.md:66-67, and the link check at SKILL.md:208-209.
+C14: 1.000 — 0 errors. Checked at `eae6f0bf`: the `.claude/skills` and `.agents/skills` symlinks, `link-providers.sh --check` and its skills and hooks links, `record.sh`, `registry-portability.sh` and `.md` with the `neither` and `KNOWN` behavior, and the named skills `/audit skills`, `/prd`, `/grade`, and `/delegate`.
+C15: 1.000 — a 1, b 1, c 1, d 1, e 1. Dispatch and the usage stop are at SKILL.md:31-45, and the question condition is at SKILL.md:95-97. Each reference has a report template with "Open decisions", and SKILL.md:276 requires the list or `none`.
+top_gaps:
+1. C4 — (c) weight × missing 0.007: references/command.md:137 offers "A dry run or a read-only run of the workflow" with no default and no selection rule.
+2. none — no other criterion scores below 1.
+3. none — no other criterion scores below 1.
+citation_errors: none

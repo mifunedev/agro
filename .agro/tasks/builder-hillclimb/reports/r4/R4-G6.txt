@@ -1,0 +1,21 @@
+grader: R4-G6
+score: 0.993
+C1: 1.000 — a-f all 1; parsed description is about 774 characters, name equals the directory, allowed-tools is one space-separated string
+C2: 1.000 — a-g all 1; TRIGGER clause, need-based context (SKILL.md:8-10), exclusions with owners (SKILL.md:10-12)
+C3: 1.000 — a-g all 1; 282 lines, 15531 bytes / 4 = 3883 tokens, load conditions in the type table (SKILL.md:33-37), references one level deep
+C4: 0.900 — a 1, b 1, c 0.5, d 1, e 1 (10 of 10 with a reason); (c) references/skill.md:94-95 "`$0`, `$1`, and named variables from the `arguments` list expose positional values" offers two ways to read a positional value with no default or selection rule in that file
+C5: 1.000 — a-g all 1 in both routes (SKILL.md:124-129); no contradiction in the references
+C6: 1.000 — a-i all 1 in both routes (SKILL.md:134-140, 222-240)
+C8: 1.000 — a-h all 1 in both routes (SKILL.md:103-108, 144-152)
+C9: 1.000 — a-h all 1 in both routes (SKILL.md:109-113, 156-164)
+C10: 1.000 — a-k all 1 in both routes (SKILL.md:168-186)
+C11: 1.000 — a-h all 1 in both routes (SKILL.md:246-265)
+C12: 1.000 — a-e all 1; pinned agentskills validator (SKILL.md:193), fix, rerun, and stop-or-report rule (SKILL.md:213-215)
+C13: 1.000 — a-d all 1 (SKILL.md:66-70, 117, 209-210)
+C14: 1.000 — 0 errors; provider links, link-providers.sh, record.sh, registry-portability.sh and .md, and the named skills check out at eae6f0bf
+C15: 1.000 — a-e all 1 (SKILL.md:31-45, 95-97, 277-282; report template with open decisions for each type)
+top_gaps:
+1. C4 — (c) references/skill.md:94-95 gives no default or selection rule between `$0`/`$1` and named variables (weight x missing = 0.007)
+2. none — no other criterion is below 1
+3. none — no other criterion is below 1
+citation_errors: none

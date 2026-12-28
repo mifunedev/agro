@@ -1,0 +1,21 @@
+grader: R6-G3
+score: 1.000
+C1: 1.000 — a-f all 1: frontmatter first; name "builder" valid and equal to the directory; parsed description is 774 characters; allowed-tools "Read Write Edit Glob Grep Bash" is one space-separated string (SKILL.md:15)
+C2: 1.000 — a-g all 1: action (SKILL.md:4-5), "TRIGGER when:" (6), user goal and need-only context "stop repeating a mistake" (8-10), keywords for all three types (6-7), adjacent tasks with owners /audit skills, /prd, /grade (10-12), one short paragraph
+C3: 1.000 — a-g all 1: 292 lines; 16147 bytes / 4 = 4037 tokens; three existing references named by relative path with a load condition (SKILL.md:33-37, 55-62); one level deep; type detail in references; one coherent unit
+C4: 1.000 — a-d all 1: ordered procedure for each type; no quotable fragile step without a command or constraint, no choice without a default or rule, no general-concept passage; e = 10/10, first 10 prohibitions at SKILL.md:21, 59, 83, 121, 128, 184, 210, 246, 268, 277 each carry a reason
+C5: 1.000 — a-g all 1 in both routes: field table at SKILL.md:135-140 states name, description, allowed-tools, license, compatibility with its condition, and metadata; no contradiction in the references
+C6: 1.000 — a-i all 1 in both routes: writing rules at SKILL.md:145-151; trigger tests at 232-250 with must-trigger and near-miss queries, three runs and a trigger rate, general-category revision, held-out set
+C8: 1.000 — a-h all 1 in both routes: SKILL.md:114-119 (scope, what the agent lacks, moderate detail) and 155-163 (500 lines, 5000 tokens, one level deep, load condition, relative paths)
+C9: 1.000 — a-h all 1 in both routes: pattern table with conditions at SKILL.md:171-175; class of task at 120, one default at 121, specificity to fragility at 123-124
+C10: 1.000 — a-k all 1 in both routes: SKILL.md:179-197 states each script rule, including no prompts, --help with exit codes, error content, JSON to stdout, pinned dependencies, idempotency, --dry-run, and bounded output
+C11: 1.000 — a-h all 1 in both routes: SKILL.md:256-275 states test cases, edge case, baseline, clean context, verifiable assertions, PASS or FAIL with evidence, revision from failures and traces, and a repeat of all cases
+C12: 1.000 — a-e all 1: runnable pinned validator at SKILL.md:204 before the report; "Fix each issue ... Run the failed check again until it passes" and stop and report as failed otherwise (223-225)
+C13: 1.000 — a-d all 1: `.agro/skills/` is the edit target (SKILL.md:79-81); no provider path edits (128); AGENTS.md read with local precedence (77-78); link check (219-220)
+C14: 1.000 — 0 errors: checked .claude/skills and .agents/skills symlinks, link-providers.sh --check and what it exposes, registry-portability.sh and .md and the `neither` count, record.sh, and the skills audit, prd, grade, delegate at eae6f0bf
+C15: 1.000 — a-e all 1: type table (SKILL.md:33-37), usage and stop (39-45), question condition (106-108), report template for each type, open decisions listed (292 and each template)
+top_gaps:
+1. none — no item scored below 1
+2. none — no item scored below 1
+3. none — no item scored below 1
+citation_errors: none

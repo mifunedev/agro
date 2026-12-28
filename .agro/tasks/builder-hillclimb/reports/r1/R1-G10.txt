@@ -1,0 +1,21 @@
+grader: R1-G10
+score: 1.000
+C1: 1.000 — a 1, b 1, c 1, d 1, e 1, f 1; the frontmatter comes first, `builder` equals the directory name, the description is about 774 characters, and `allowed-tools` (SKILL.md:15) is one space-separated string.
+C2: 1.000 — a 1, b 1, c 1, d 1, e 1, f 1, g 1; "TRIGGER when:" (SKILL.md:6), needs with no artifact name (SKILL.md:8-10), and adjacent tasks sent to /audit skills, /prd and /grade (SKILL.md:10-12).
+C3: 1.000 — a 1 (276 lines), b 1 (14977 bytes / 4 = 3744 tokens), c 1, d 1, e 1, f 1, g 1; the dispatch table (SKILL.md:33-37) gives the path and load condition of each file. The one-line rule-file check at SKILL.md:205 only selects the validation method, so f stays 1.
+C4: 1.000 — a 1, b 1, c 1, d 1, e 1 (10/10); the first 10 prohibitions are SKILL.md:21, 72, 110, 117, 173, 198, 232, 252, 261 and references/skill.md:27, and each has a reason. No exception was found for b or c, and no passage for d.
+C5: 1.000 — a 1, b 1, c 1, d 1, e 1, f 1, g 1 in both routes; the shared table (SKILL.md:122-130) states every rule, and no contradiction was found, including in references/rule.md.
+C6: 1.000 — a 1, b 1, c 1, d 1, e 1, f 1, g 1, h 1, i 1 in both routes; the writing rules are at SKILL.md:134-140, and the queries, three runs, trigger rate and held-out set are at SKILL.md:220-236.
+C8: 1.000 — a 1, b 1, c 1, d 1, e 1, f 1, g 1, h 1 in both routes; SKILL.md:103-108 and 144-152.
+C9: 1.000 — a 1, b 1, c 1, d 1, e 1, f 1, g 1, h 1 in both routes; the pattern table gives a condition for each pattern (SKILL.md:158-164), and f to h are at SKILL.md:109-113.
+C10: 1.000 — a 1, b 1, c 1, d 1, e 1, f 1, g 1, h 1, i 1, j 1, k 1 in both routes; SKILL.md:168-185.
+C11: 1.000 — a 1, b 1, c 1, d 1, e 1, f 1, g 1, h 1 in both routes; SKILL.md:242-259.
+C12: 1.000 — a 1, b 1, c 1, d 1, e 1; pinned `agentskills validate` command (SKILL.md:192), then fix, rerun, and stop with a failure report (SKILL.md:211-213).
+C13: 1.000 — a 1, b 1, c 1, d 1; SKILL.md:66-70, 117 and 208-209, with no contradiction in the reference files.
+C14: 1.000 — 0 errors; the provider symlinks, link-providers.sh, registry-portability.sh and .md, record.sh, /audit skills, /prd, /grade and /delegate were checked at eae6f0bf.
+C15: 1.000 — a 1, b 1, c 1, d 1, e 1; SKILL.md:33-45, 95-97 and 271-276, and each report template has an "Open decisions" line.
+top_gaps:
+1. none — no item scored below 1
+2. none — no item scored below 1
+3. none — no item scored below 1
+citation_errors: none

@@ -1,0 +1,21 @@
+grader: R7-G8
+score: 1.000
+C1: 1.000 — a-f 1; name "builder" is valid and equals the directory, the parsed description has 774 characters, and allowed-tools is one space-separated string (SKILL.md:1-16).
+C2: 1.000 — a-g 1; action, "TRIGGER when:", keywords for the three types, a need-only context ("stop repeating a mistake"), and three adjacent tasks with their owners (SKILL.md:4-13).
+C3: 1.000 — a-g 1; 298 lines, 16504 bytes / 4 = 4126 tokens, three existing references one level deep, each loaded by type (SKILL.md:33-37).
+C4: 1.000 — a-d 1, e 10/10; ordered shared and type protocols, exact commands for fragile steps, a default or a rule for each choice; the first 10 prohibitions (SKILL.md:21, 57, 83, 127, 134, 190, 216, 252, 274, 283) each have a reason.
+C5: 1.000 — a-g 1 in both routes; the frontmatter table states every rule (SKILL.md:139-147), and no text in the four files contradicts the specification.
+C6: 1.000 — a-i 1 in both routes; description rules (SKILL.md:151-157) and trigger tests with near misses, three runs, a trigger rate, general-category revision, and a held-out set (SKILL.md:238-256).
+C8: 1.000 — a-h 1 in both routes; scope and economy (SKILL.md:120-125), size limits, one-level files, load conditions, and relative paths (SKILL.md:161-169).
+C9: 1.000 — a-h 1 in both routes; five patterns with a use condition (SKILL.md:173-181), and default, reusable procedure, and fragility rules (SKILL.md:126-130).
+C10: 1.000 — a-k 1 in both routes; the bundling condition and the script interface rules are stated in full (SKILL.md:185-203).
+C11: 1.000 — a-h 1 in both routes; test cases, edge case, baseline, clean context, assertions, PASS or FAIL with evidence, trace-based revision, and rerun (SKILL.md:262-281).
+C12: 1.000 — a-e 1; pinned "agentskills validate" command (SKILL.md:210), fix and rerun until pass, or stop and report the artifact as failed (SKILL.md:229-231).
+C13: 1.000 — a-d 1; canonical .agro/skills/ (SKILL.md:79-81), no provider path edits (SKILL.md:134), local AGENTS.md wins (SKILL.md:77-78), link check (SKILL.md:225-226).
+C14: 1.000 — 0 errors; the provider links, link-providers.sh, registry-portability.sh and .md, record.sh, and the /audit skills, /prd, /grade, and /delegate references agree with eae6f0bf.
+C15: 1.000 — a-e 1; type table (SKILL.md:33-37), usage message and stop (SKILL.md:39-45), question condition (SKILL.md:112-114), report templates with "Open decisions" for each type (skill.md:122-133, command.md:134-146, rule.md:132-156).
+top_gaps:
+1. none — no item is below 1
+2. none — no item is below 1
+3. none — no item is below 1
+citation_errors: none

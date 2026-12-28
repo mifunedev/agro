@@ -1,0 +1,21 @@
+grader: R1-G3
+score: 1.000
+C1: 1.000 — a1 b1 c1 d1 e1 f1. Frontmatter comes first. `name: builder` equals the directory name. The parsed description has 774 characters. `allowed-tools: Read Write Edit Glob Grep Bash` is one space-separated string (SKILL.md:15), and `argument-hint` is a permitted client extension.
+C2: 1.000 — a1 b1 c1 d1 e1 f1 g1. "TRIGGER when:" instructs the agent (SKILL.md:6). The need-only contexts name no artifact ("stop repeating a mistake, follow a project convention without a reminder", SKILL.md:8-10). Adjacent tasks go to /audit skills, /prd, and /grade (SKILL.md:10-12). The length is one short paragraph.
+C3: 1.000 — a1 b1 c1 d1 e1 f1 g1. SKILL.md has 276 lines and 14977 bytes / 4 = 3744 tokens. The dispatch table names all three existing references with relative paths and the TYPE condition (SKILL.md:33-37, 51). No reference needs a second one. The one-line Claude rule check at SKILL.md:205 only routes validation, and the detail is in rule.md:138-139.
+C4: 1.000 — a1 b1 c1 d1 e1.0. Every type has the shared ordered protocol plus its reference. No fragile step without an exact command or constraint, no choice without a default or rule, and no general-concept passage can be quoted. For (e), 10 of 10 prohibitions have a reason: SKILL.md:21, 72, 110, 117, 173, 198, 232, 252, 261, and skill.md:27.
+C5: 1.000 — a1 b1 c1 d1 e1 f1 g1 in both routes, all in the shared frontmatter table (SKILL.md:122-130). No contradiction exists in SKILL.md, skill.md, command.md, or rule.md. "Another field never raises this limit" (SKILL.md:125) closes the 1024-character limit.
+C6: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 i1 in both routes. The description rules are at SKILL.md:134-140, with "Write a few sentences" for (e). The trigger test has must-trigger and near-miss queries, three runs, a trigger rate, category fixes, and a held-out set (SKILL.md:220-236).
+C8: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes. Scope, economy, and moderate detail are at SKILL.md:103-108. Size limits, one-level files, load conditions, and relative paths are at SKILL.md:144-152.
+C9: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes. The pattern table gives a condition for each pattern (SKILL.md:158-164). Reusable procedure, default, and fragility rules are at SKILL.md:109-113.
+C10: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 i1 j1 k1 in both routes. The bundling condition is at SKILL.md:168-169, and the interface rules are at SKILL.md:172-185. Exit codes are both distinct (line 180) and documented in `--help` (line 174).
+C11: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes. SKILL.md:242-259 states test cases, an edge case, a baseline, clean context, verifiable assertions, PASS or FAIL with quoted evidence, revision from failures and traces, and reruns.
+C12: 1.000 — a1 b1 c1 d1 e1. The pinned `uvx --from skills-ref==0.1.1 agentskills validate <skill-dir>` command is at SKILL.md:192. The fix, the rerun until pass, and the stop with a failure report are at SKILL.md:211-213. The validator was not executed, because the read rule permits only git reads.
+C13: 1.000 — a1 b1 c1 d1. Canonical `.agro/skills/` and provider symlinks are at SKILL.md:68-70. "Do not modify ... provider paths" is at SKILL.md:117. `AGENTS.md` precedence is at SKILL.md:66-67. The link check is at SKILL.md:208-209.
+C14: 1.000 — 0 errors. Checked at eae6f0bf: the `.claude/skills` and `.agents/skills` symlinks, link-providers.sh `--check` and its skills-and-hooks link list (lines 25-30), the registry-portability.sh `--registry` flag and the `neither` and `KNOWN` semantics (registry-portability.md:104-118), record.sh, and the skills /audit, /prd, /grade, and /delegate.
+C15: 1.000 — a1 b1 c1 d1 e1. The type table is at SKILL.md:33-37. The usage message and stop with no file change are at SKILL.md:39-45. The question condition is at SKILL.md:95-97. Each type has a report template, and each template has an "Open decisions" line (SKILL.md:276, skill.md:137, command.md:151, rule.md:155 and 168).
+top_gaps:
+1. none — no criterion has a missing score (weight × missing score = 0)
+2. none — no criterion has a missing score
+3. none — no criterion has a missing score
+citation_errors: none

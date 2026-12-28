@@ -1,0 +1,21 @@
+grader: R5-G3
+score: 1.000
+C1: 1.000 — a1 b1 c1 d1 e1 f1; name `builder` matches the directory, the description has about 774 characters, allowed-tools is one space-separated string, argument-hint is a client extension.
+C2: 1.000 — a1 b1 c1 d1 e1 f1 g1; TRIGGER clause, needs without an artifact type (SKILL.md:8-10), adjacent tasks sent to /audit, /prd, and /grade (SKILL.md:10-12), one short paragraph.
+C3: 1.000 — a1 b1 c1 d1 e1 f1 g1; 288 lines, 15946 bytes / 4 = 3987 tokens, dispatch table gives the load condition of three existing references, all one level deep.
+C4: 1.000 — a1 b1 c1 d1 e1.0; ordered procedure for each type, no exception found for fragile steps or defaults, no general tutorial passage, 10 of the first 10 prohibitions have a reason (SKILL.md:21, 79, 117, 124, 180, 206, 242, 264, 273; skill.md:25).
+C5: 1.000 — a1 b1 c1 d1 e1 f1 g1 in both routes; SKILL.md:131-136 states every rule, and no contradiction found, also in rule.md.
+C6: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 i1 in both routes; writing rules at SKILL.md:141-147, trigger tests with three runs, rate, and fixed held-out set at SKILL.md:228-246.
+C8: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes; SKILL.md:110-115 and 151-159.
+C9: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes; pattern table with conditions at SKILL.md:163-171, procedure, default, and fragility rules at SKILL.md:116-120.
+C10: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 i1 j1 k1 in both routes; SKILL.md:175-193.
+C11: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes; SKILL.md:252-271.
+C12: 1.000 — a1 b1 c1 d1 e1; pinned `agentskills validate` command at SKILL.md:200, fix, rerun, and failure report at SKILL.md:219-221.
+C13: 1.000 — a1 b1 c1 d1; SKILL.md:73-77, 124-125, and 215-216.
+C14: 1.000 — 0 errors; provider symlinks, link-providers.sh, registry-portability.sh and .md, record.sh, and the named skills match eae6f0bf.
+C15: 1.000 — a1 b1 c1 d1 e1; usage and stop at SKILL.md:39-45, question condition at SKILL.md:102-104, report templates with Open decisions for each type and SKILL.md:288.
+top_gaps:
+1. none — no item scored below 1
+2. none — no item scored below 1
+3. none — no item scored below 1
+citation_errors: none

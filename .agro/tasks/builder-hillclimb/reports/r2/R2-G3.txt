@@ -1,0 +1,21 @@
+grader: R2-G3
+score: 0.993
+C1: 1 — a1 b1 c1 d1 e1 f1; name "builder" equals the directory, the parsed description has 774 characters, allowed-tools is one space-separated string (SKILL.md:1-16)
+C2: 1 — a1 b1 c1 d1 e1 f1 g1; "TRIGGER when" clause, a need-only context ("stop repeating a mistake ... even if the operator names no artifact"), and adjacent tasks sent to /audit skills, /prd, and /grade (SKILL.md:4-13)
+C3: 1 — a1 b1 c1 d1 e1 f1 g1; 277 lines, 15014 bytes / 4 = 3753.5 tokens, three existing references one level deep, each loaded by type (SKILL.md:33-37, 51)
+C4: 0.9 — a1 b1 c0.5 d1 e1 (10 of 10 prohibitions have a reason); one choice has no default or rule: "`$ARGUMENTS` is the complete invocation string." / "`$0`, `$1`, and named variables from the `arguments` list expose positional values." (references/skill.md:93-95; only references/command.md:109-111 gives a default)
+C5: 1 — a1 b1 c1 d1 e1 f1 g1 in both routes; the frontmatter table states every rule, and no contradiction was found, references/rule.md included (SKILL.md:122-130)
+C6: 1 — a1 b1 c1 d1 e1 f1 g1 h1 i1 in both routes; description rules at SKILL.md:134-140, trigger test with near misses, three runs, trigger rate, and held-out set at SKILL.md:221-237
+C8: 1 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes (SKILL.md:103-108, 144-152)
+C9: 1 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes; pattern table with a condition for each pattern (SKILL.md:158-164), and default, reusable procedure, and fragility rules (SKILL.md:109-113)
+C10: 1 — a1 b1 c1 d1 e1 f1 g1 h1 i1 j1 k1 in both routes (SKILL.md:168-186)
+C11: 1 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes (SKILL.md:243-260)
+C12: 1 — a1 b1 c1 d1 e1; pinned "agentskills validate" command, fix and rerun until pass, and a failed report if an issue stays (SKILL.md:190-214)
+C13: 1 — a1 b1 c1 d1; canonical .agro/skills/, no edit of provider paths, local AGENTS.md wins, link check (SKILL.md:66-70, 117, 209-210)
+C14: 1 — 0 errors; the provider symlinks, link-providers.sh --check, record.sh, registry-portability.sh and .md, and the named skills agree with the evidence base
+C15: 1 — a1 b1 c1 d1 e1; type table, usage and stop, question condition, a report template for each type, and an "Open decisions" line in each template (SKILL.md:31-45, 95-97, 272-277; references/skill.md:137; references/command.md:153; references/rule.md:155, 168)
+top_gaps:
+1. C4 — item (c): references/skill.md:93-95 lists `$ARGUMENTS`, `$0`/`$1`, and named variables with no default or selection rule (weight x missing score = 0.007)
+2. none — no other criterion is below 1
+3. none — no other criterion is below 1
+citation_errors: none

@@ -1,0 +1,21 @@
+grader: R4-G5
+score: 1.000
+C1: 1 — a 1, b 1, c 1, d 1, e 1, f 1; frontmatter parses, `name: builder` matches the directory, the description has 774 characters, and `allowed-tools` is one space-separated string (SKILL.md:1-16)
+C2: 1 — a 1, b 1, c 1, d 1, e 1, f 1, g 1; "TRIGGER when:", a need-only context ("stop repeating a mistake ... even if the operator names no artifact"), and three adjacent tasks with their owner skills (SKILL.md:4-13)
+C3: 1 — a 1, b 1, c 1, d 1, e 1, f 1, g 1; 282 lines, 15531 bytes / 4 = 3883 tokens, three existing one-level references, each loaded by TYPE (SKILL.md:31-37, 51-53)
+C4: 1 — a 1, b 1, c 1, d 1, e 10/10 = 1; no exception found for (b), (c), or (d); each of the first 10 prohibitions has a reason (SKILL.md:21, 72, 110, 117, 173, 199, 236, 258, 267; references/skill.md:27)
+C5: 1 — both routes: a 1, b 1, c 1, d 1, e 1, f 1, g 1; the field table states each rule, and no contradiction was found in SKILL.md or the references (SKILL.md:122-130)
+C6: 1 — both routes: a 1, b 1, c 1, d 1, e 1, f 1, g 1, h 1, i 1; description rules at SKILL.md:134-140, and trigger tests with three runs, a trigger rate, and a held-out set at SKILL.md:222-240
+C8: 1 — both routes: a 1, b 1, c 1, d 1, e 1, f 1, g 1, h 1; SKILL.md:103-108 and 144-152
+C9: 1 — both routes: a 1, b 1, c 1, d 1, e 1, f 1, g 1, h 1; pattern table with a condition for each pattern at SKILL.md:158-164, and default, reusable procedure, and fragility rules at SKILL.md:109-113
+C10: 1 — both routes: a 1, b 1, c 1, d 1, e 1, f 1, g 1, h 1, i 1, j 1, k 1; SKILL.md:168-186
+C11: 1 — both routes: a 1, b 1, c 1, d 1, e 1, f 1, g 1, h 1; SKILL.md:246-265
+C12: 1 — a 1, b 1, c 1, d 1, e 1; pinned `agentskills validate` command at SKILL.md:193, and fix, rerun, and report-as-failed rules at SKILL.md:213-215
+C13: 1 — a 1, b 1, c 1, d 1; SKILL.md:66-70, 117, and 209-210
+C14: 1 — 0 errors; the provider symlinks, link-providers.sh, registry-portability.sh and .md, record.sh, and the skills /audit, /prd, /grade, and /delegate exist at eae6f0bf, and the checked claims agree with them
+C15: 1 — a 1, b 1, c 1, d 1, e 1; SKILL.md:31-45, 95-97, and 282, and an "Open decisions" line in each report template (references/skill.md:137, references/command.md:153, references/rule.md:155 and 168)
+top_gaps:
+1. none — no item is below 1
+2. none — no item is below 1
+3. none — no item is below 1
+citation_errors: none

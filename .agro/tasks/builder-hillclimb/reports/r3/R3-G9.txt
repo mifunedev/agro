@@ -1,0 +1,21 @@
+grader: R3-G9
+score: 1.000
+C1: 1.000 — a1 b1 c1 d1 e1 f1; parsed description is 774 characters, and allowed-tools is one space-separated string (SKILL.md:1-16).
+C2: 1.000 — a1 b1 c1 d1 e1 f1 g1; TRIGGER clause, a context by need ("stop repeating a mistake", SKILL.md:8-10), and adjacent tasks routed to /audit, /prd, /grade (SKILL.md:10-12).
+C3: 1.000 — a1 b1 c1 d1 e1 f1 g1; 278 lines, 15107 bytes / 4 = 3777 tokens, type table states the load condition (SKILL.md:33-37), type detail is in the references; the one-line rule-file check at SKILL.md:206 only routes around the validator.
+C4: 1.000 — a1 b1 c1 d1 e1.0; no quotable exception for b to d; 10 of the first 10 prohibitions have a reason (SKILL.md:21, 72, 110, 117, 173, 199, 234, 254, 263; references/skill.md:27).
+C5: 1.000 — a1 b1 c1 d1 e1 f1 g1 on both routes; the shared field table states each rule (SKILL.md:122-130), with no contradiction in the references.
+C6: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 i1 on both routes; writing rules at SKILL.md:134-140, trigger tests with rate and held-out set at SKILL.md:222-238.
+C8: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 on both routes; SKILL.md:103-108 and 144-152.
+C9: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 on both routes; pattern table with conditions (SKILL.md:158-164), procedure, default, and fragility rules (SKILL.md:109-113).
+C10: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 i1 j1 k1 on both routes; SKILL.md:168-186.
+C11: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 on both routes; SKILL.md:244-261.
+C12: 1.000 — a1 b1 c1 d1 e1; pinned skills-ref validator command (SKILL.md:193), fix and rerun until pass, or report as failed (SKILL.md:213-215). The command was not run, because the read rule permits only git reads.
+C13: 1.000 — a1 b1 c1 d1; SKILL.md:66-70, 117-118, and 209-210.
+C14: 1.000 — 0 errors; provider symlinks, link-providers.sh, registry-portability.sh and .md, record.sh, and the named skills exist at eae6f0bf, and the claims about them hold.
+C15: 1.000 — a1 b1 c1 d1 e1; SKILL.md:33-45, 95-97, and 273-278, with "Open decisions" in every report template (references/skill.md:137, command.md:153, rule.md:155 and 168).
+top_gaps:
+1. none — no criterion has a missing score
+2. none — no criterion has a missing score
+3. none — no criterion has a missing score
+citation_errors: none

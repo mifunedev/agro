@@ -1,0 +1,21 @@
+grader: R1-G4
+score: 1.000
+C1: 1.000 — a1 b1 c1 d1 e1 f1; `name: builder` matches the directory, the parsed description has about 774 characters, `allowed-tools` is space-separated (SKILL.md:15), and `argument-hint` is a client extension.
+C2: 1.000 — a1 b1 c1 d1 e1 f1 g1; has "TRIGGER when:", contexts by need ("stop repeating a mistake", SKILL.md:8), and adjacent tasks with owners `/audit skills`, `/prd`, `/grade` (SKILL.md:10-12), in one short paragraph.
+C3: 1.000 — a1 b1 c1 d1 e1 f1 g1; 276 lines, 14977 bytes / 4 = 3744 tokens, a dispatch table with a load condition for each file (SKILL.md:33-37), and references one level deep that each work without a second reference.
+C4: 1.000 — a1 b1 c1 d1 e1 (10/10); each type has an ordered procedure, and I found no fragile step without a constraint and no choice without a default or rule. The first 10 prohibitions (SKILL.md:21, 72, 110, 117, 173, 198, 232, 252, 261; skill.md:27) each state a reason.
+C5: 1.000 — a1 b1 c1 d1 e1 f1 g1 in both routes; the shared table states every rule (SKILL.md:124-129), with no contradiction in any reference, including rule.md.
+C6: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 i1 in both routes; description rules at SKILL.md:134-140, and must-trigger queries, near misses, three runs, trigger rate, and held-out set at SKILL.md:220-236.
+C8: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes; scope and economy at SKILL.md:103-108, and size, file split, load condition, and relative paths at SKILL.md:144-152.
+C9: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes; the pattern table gives a use condition for each pattern (SKILL.md:158-164), and default, reusable procedure, and fragility are at SKILL.md:109-113.
+C10: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 i1 j1 k1 in both routes; the shared script rules state every item (SKILL.md:168-183).
+C11: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes; cases, edge case, baseline, clean context, assertions, PASS or FAIL with evidence, revision from traces, and rerun are at SKILL.md:242-259.
+C12: 1.000 — a1 b1 c1 d1 e1; pinned `skills-ref` validator command (SKILL.md:192), then fix, rerun until pass, or report as failed (SKILL.md:211-213). I did not run the command, because the read rule excludes it.
+C13: 1.000 — a1 b1 c1 d1; `.agro/skills/` is the edit location (SKILL.md:68-70), provider paths are not modified (SKILL.md:117), local `AGENTS.md` wins (SKILL.md:66-67), and the link check runs after a change (SKILL.md:208-209).
+C14: 1.000 — 0 errors; checked at eae6f0bf: the `.claude/skills` and `.agents/skills` symlinks, `link-providers.sh --check` and its skills-and-hooks scope, `record.sh`, `registry-portability.sh --registry`, the `neither` count and `KNOWN` behavior, `registry-portability.md`, and the named skills.
+C15: 1.000 — a1 b1 c1 d1 e1; one protocol per type, usage message and stop (SKILL.md:39-45), question condition (SKILL.md:95-97), a report template for each type, and "Open decisions" in every template (skill.md:137, command.md:151, rule.md:155, rule.md:168).
+top_gaps:
+1. none — no criterion has a missing score
+2. none — no criterion has a missing score
+3. none — no criterion has a missing score
+citation_errors: none
