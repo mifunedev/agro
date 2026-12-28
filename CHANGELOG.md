@@ -12,6 +12,10 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 - Add specification limits, a pinned validator, trigger tests, output tests, script rules, and instruction patterns to `/builder`. The type that the operator types now wins, and `/builder` advises one time when another type fits better ([#1876](https://github.com/mifunedev/agro/pull/1876)).
 
+### Fixed
+
+- State the retarget step for stacked PRs in `/git`, and point the `/delegate` worker brief to the guard rule in `AGENTS.md` ([#1880](https://github.com/mifunedev/agro/pull/1880)).
+
 ## [0.58.0] - 2026-12-27
 
 ### Changed

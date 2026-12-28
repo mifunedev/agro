@@ -208,7 +208,12 @@ When PR needs work from another open PR (e.g. feature depending on in-flight doc
 4. `gh pr edit <pr#> --base <parent-branch>`
 5. `gh pr edit <pr#> --title "FROM <branch> TO <parent-branch>"`
 
-When parent PR merges, GitHub auto-rebases stacked PR's base to parent's target (`development`). Do **not** force-push again after parent merges — let GitHub handle retarget.
+Deleting the base branch of an open PR closes that PR. After the parent PR merges, and before you delete the parent branch, do these steps for each stacked PR:
+
+1. Retarget the PR: `gh pr edit <pr#> --base <trunk> --title "FROM <branch> TO <trunk>"`
+2. Confirm that the base is `<trunk>`: `gh pr view <pr#> --json baseRefName`
+
+Then delete the parent branch. The retarget needs no force-push.
 
 Keep stacks shallow: one level routine, two levels rare, three levels means a sequencing error.
 
@@ -378,7 +383,9 @@ Do these steps in this sequence:
    `bash .agro/scripts/git-maintenance.sh branch-delete <branch>`.
 5. Confirm the issue closed (see § Workflow step 7).
 
-Deleting the remote branch of an open PR closes the PR.
+Deleting the remote branch of an open PR closes the PR. Before you delete a remote
+branch, run `gh pr list --base <branch>`. If the command lists an open PR, follow
+§ Stacked PRs first.
 
 ## After Push
 
