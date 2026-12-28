@@ -1,0 +1,21 @@
+grader: R1-G3
+score: 1.000
+C1: 1.000 — 6/6: frontmatter is first, `name` is valid and equals the directory name, `description` is about 710 characters, and `allowed-tools` is one space-separated string.
+C2: 1.000 — 7/7: states purpose, a "TRIGGER when" clause, user goals, type keywords, need-only contexts ("stop repeating a mistake"), and adjacent tasks with their owners (/audit skills, /prd, /grade), in one short paragraph.
+C3: 1.000 — 7/7: 312 lines, 17506 bytes / 4 = about 4377 tokens, both references exist one level deep with a "Read when" condition, and no reference needs a second one.
+C4: 1.000 — 5/5: ordered 7-step protocol, exact commands for fragile steps, defaults or selection rules for choices, no general-concept passage, and 10 of the first 10 prohibitions have a reason.
+C5: 1.000 — 7/7 in the skill route: the step 3 frontmatter table states every name, description, `allowed-tools`, and optional-field rule, with no contradiction.
+C6: 1.000 — 9/9: the description list covers (a) to (e), and step 5 covers must-trigger and near-miss queries, three runs with a trigger rate, general revision, and a fixed held-out set.
+C8: 1.000 — 8/8: states what to add and omit, one coherent unit, moderate detail, 500 lines, 5000 tokens, one-level files, load conditions, and root-relative paths.
+C9: 1.000 — 8/8: the pattern table gives gotchas, template, checklist, validation loop, and plan-validate-execute with conditions; step 3 gives defaults, reusable procedure, and specificity to fragility.
+C10: 1.000 — 11/11: the script list covers non-interactive input, `--help`, errors, JSON, stdout and stderr, pinned dependencies, idempotency, `--dry-run`, exit codes, bundling, and bounded input and output.
+C11: 1.000 — 8/8: step 6 covers prompt and expected output, an edge case, a baseline, clean context, verifiable assertions, PASS or FAIL with quoted evidence, trace-based revision, and a rerun of all cases.
+C12: 1.000 — 5/5: step 4 runs the pinned `agentskills validate` before the report, fixes each issue, reruns until the check passes, and reports a skill that cannot pass as failed.
+C13: 1.000 — 4/4: edits `.agro/skills/`, forbids provider-path edits, reads `AGENTS.md` from root to target with local precedence, and runs the link check.
+C14: 1.000 — No error found: the provider symlinks, `link-providers.sh --check`, the skills-and-hooks-only claim, `registry-portability.sh --registry`, its .md file, and the named skills all verify at eae6f0bf.
+C15: 1.000 — 5/5: one protocol for the one type, a usage message and stop for empty input, a stated condition for a question, a filled report template, and an "Open decisions" line.
+top_gaps:
+1. none — no criterion has a missing score
+2. none — no criterion has a missing score
+3. none — no criterion has a missing score
+citation_errors: none

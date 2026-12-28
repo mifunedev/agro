@@ -39,8 +39,8 @@
         "`/simplify` and `/code-review` leave no finding to repair."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Open. Executed at 8fd6665f: link-providers.sh --check exit 0, 4124 words, ste-check exit 0, validator names only argument-hint. Repairs: 18bf7efc, 226e28b2, 8fd6665f (the third, approved by the operator). The approved review confirms that findings A and B are repaired, and reports 2 new findings in the side-effect rule and 1 low-severity finding in protocol step 5. Not repaired, by direction of the supervisor. The operator decided: one rule with no exceptions. The operator approved a fourth repair of all 3 findings and one check of those edits. A defect that this check finds goes to the PR, with no more repair.",
+      "passes": true,
+      "notes": "Executed at faab692e: link-providers.sh --check exit 0, 4140 words, ste-check exit 0, git diff --check exit 0, validator exit 1 naming only argument-hint, git grep finds only the retire entry, the rename entry, and released changelog sections. /simplify ran on ffdc5ec4. /code-review ran on ffdc5ec4 and on the renamed diff. Repairs: 18bf7efc, 226e28b2, 8fd6665f, faab692e. The operator approved the last two. The final check of faab692e has no finding. The operator decided: one rule, no exceptions.",
       "dependsOn": [
         "US-001"
       ],
@@ -52,7 +52,8 @@
         ".agro/manifest.json",
         "CHANGELOG.md"
       ],
-      "rounds": 4
+      "rounds": 4,
+      "commit": "faab692e"
     },
     {
       "id": "US-003",
@@ -64,14 +65,15 @@
         "`evidence/samples.md` records both results."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed at faab692e: samples 4 and 5 (flag task) have disable-model-invocation: true, grep exit 0 each. Sample 6 (read-only control) has no field, grep exit 1. evidence/samples.md records the results.",
       "dependsOn": [
         "US-002"
       ],
       "files": [
         ".agro/tasks/builder-manual-only/evidence/"
-      ]
+      ],
+      "commit": "7953687b"
     },
     {
       "id": "US-004",
@@ -83,15 +85,17 @@
         "`evidence/manual-review.md` has a command transcript for the PR."
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed at faab692e: 3 of 3 graders accepted, mean 1.000, reports.mjs exit 0. grades.md gives the reason for each not-applicable part. Lint, typecheck, build, and link check exit 0. Test exit 1 with only antigravity-statusline: 5807 passed, 8 skipped, 1 failed. evidence/manual-review.md has the transcript.",
       "dependsOn": [
         "US-003"
       ],
       "files": [
         ".agro/tasks/builder-manual-only/evidence/"
-      ]
+      ],
+      "commit": "7953687b"
     }
   ],
-  "pr": 1878
+  "pr": 1878,
+  "reviewed": "faab692e4101111cf8102f91b456545a61d86453"
 }
