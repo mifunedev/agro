@@ -62,8 +62,8 @@
         "`evidence/trigger/results.md` records the hit rate of each query and of each group."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at 537ec38e. 72 valid sessions: should 36/36, should-not 0/36. Query commit e0887742 is older than the first session.",
       "dependsOn": [],
       "files": [
         ".agro/tasks/skill-builder-eval/evidence/trigger/"
