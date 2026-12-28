@@ -195,7 +195,7 @@ Each bundled script must:
 
    - Exit 0 is a pass.
    - If the only error is `Unexpected fields in frontmatter`, and the error names only
-     client extension fields that you added deliberately, the result is a pass. The
+     client extension fields that a target client uses, the result is a pass. The
      command still exits 1. Do not remove such a field to get exit 0, because the target
      client needs the field.
    - Every other error is a failure.
@@ -220,7 +220,9 @@ Do this step for a new or changed `description`. Skip the step for a skill with
 `disable-model-invocation: true`, because the model cannot select that skill.
 
 1. Write 8 to 10 realistic must-trigger queries. Vary the phrasing and
-   the detail. Include queries that state the need without the domain name.
+   the detail. Include queries that state the need without the domain name. If the skill
+   has `paths:`, put a matching file in the test project and make each must-trigger query
+   work on that file, because a client can require a matching file to load the skill.
 2. Write 8 to 10 near-miss queries for which the skill must stay unloaded. Each near miss
    shares keywords with the skill but needs a different skill or none.
 3. Put about 60% of each kind in a train set and the rest in a held-out set. Keep the
@@ -245,11 +247,13 @@ Do this step for a new skill or a changed body.
    has a realistic prompt, an expected output, and any input files. Include at least one
    edge case, such as malformed input or an ambiguous request.
 2. Run each case with the skill and against a baseline. The baseline is no skill for a
-   new skill, and the copy from step 1 for an update. Save the outputs outside the
-   repository.
+   new skill, and the copy from step 1 for an update. Run each baseline in a directory or
+   checkout where the new version is not installed, and check in the trace that the new
+   version did not load. Save the outputs outside the repository.
 3. Start each run with a clean context: a new subagent, or a new session if the client
-   has no subagents. Give each run only the prompt and the input files, and give a skill
-   run the skill path. If a case has side effects, use disposable state.
+   has no subagents. Give each run only the prompt and the input files. Give each run
+   that uses a skill the path of a skill copy without `evals/`, because that directory
+   holds the expected output. If a case has side effects, use disposable state.
 4. Add assertions that a grader can verify from the output, such as "the file is valid
    JSON". Do not assert exact wording, because a correct output can use other words.
 5. Record PASS or FAIL for each assertion, and quote the evidence from the output. Use a
