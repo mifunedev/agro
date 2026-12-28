@@ -1,0 +1,21 @@
+grader: R7-G10
+score: 1.000
+C1: 1.000 — a-f 1; frontmatter first, name equals directory, parsed description is 774 characters, allowed-tools is one space-separated string (SKILL.md:1-16)
+C2: 1.000 — a-g 1; TRIGGER clause, all three types, need-only context "stop repeating a mistake" (SKILL.md:8), adjacent tasks sent to /audit, /prd, /grade (SKILL.md:10-12)
+C3: 1.000 — a-g 1; 298 lines, 16504 bytes / 4 = 4126 tokens, three existing one-level references loaded by TYPE (SKILL.md:33-37)
+C4: 1.000 — a 1, b 1, c 1, d 1, e 10/10 = 1; ordered procedures, no exception quoted for b or c, and each of the first 10 prohibitions has a reason
+C5: 1.000 — a-g 1 in both routes; the field table states each rule (SKILL.md:139-147), with no contradiction in the three references
+C6: 1.000 — a-i 1 in both routes; description rules (SKILL.md:149-157) and trigger test with rate, train set and held-out set (SKILL.md:233-256)
+C8: 1.000 — a-h 1 in both routes; scope and economy (SKILL.md:120-125), size, load conditions, and root-relative paths (SKILL.md:161-169)
+C9: 1.000 — a-h 1 in both routes; pattern table with a condition for each pattern (SKILL.md:173-181), default, reuse, and fragility rules (SKILL.md:126-130)
+C10: 1.000 — a-k 1 in both routes; bundling condition and script interface rules (SKILL.md:183-203)
+C11: 1.000 — a-h 1 in both routes; cases, edge case, baseline, clean context, assertions, evidence, trace-based revision, rerun (SKILL.md:258-281)
+C12: 1.000 — a-e 1; pinned skills-ref validator command (SKILL.md:210), fix, rerun until pass, or stop and report as failed (SKILL.md:229-231)
+C13: 1.000 — a-d 1; canonical .agro/skills (SKILL.md:79-81), no provider path edits (SKILL.md:134), local AGENTS.md wins (SKILL.md:77-78), link check (SKILL.md:225-226)
+C14: 1.000 — 0 errors; provider symlinks, link-providers.sh surfaces, record.sh, registry-portability files and counts, and named skills agree with eae6f0bf
+C15: 1.000 — a-e 1; one reference per type, usage and stop (SKILL.md:39-45), question condition (SKILL.md:112-114), a template per type, open decisions in each template (SKILL.md:298)
+top_gaps:
+1. none — no criterion has a missing score
+2. none — no criterion has a missing score
+3. none — no criterion has a missing score
+citation_errors: none

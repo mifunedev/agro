@@ -66,10 +66,36 @@ Sample A is also longer: 69 lines against 42 for `SKILL.md`, and 5501 bytes agai
 | No exit code rule for a finding that is not a failure | not applied |
 | The neighbor, recording, and registry steps have no use in this project | not applied |
 
+## Recheck with the final `builder`
+
+Sample C: a fresh worker with `builder` at `61de6f02`, the same brief, and the project at its first commit. The worker had no rubric, no grades, and no earlier sample.
+
+| Check | Sample C |
+| --- | --- |
+| Validator | exit 0. Exit 1 on 4 broken copies: uppercase `name`, no `name`, `name` not equal to the directory, unknown field `tools` |
+| Fields | `name`, `description`, `allowed-tools` |
+| `description` | 631 characters |
+| `allowed-tools` | one string, no commas |
+| Layout | `SKILL.md` (59 lines), `scripts/`, `evals/` |
+| Script result on the target | the 3 known drift items, no false item |
+| Trigger and output tests | not run. The worker wrote the queries and 3 cases, and reported both steps as not run |
+
+**Result: PASS.** The three defects that sample A found did not occur again: `git diff --check` covered the new files, the report path was the path of the project, and the description rule had no contradiction.
+
+Two earlier samples of the close-out, with `219bd272` and `2338cd1c`, also exit 0 and find the same 3 items. The advisor made each one before a review finding changed the text.
+
+The request has the word "sync". Each of the 3 workers kept the typed type `skill`, because the check is read-only. The workers name these open points, and none is fixed:
+
+- no file name for the trigger queries, and no schema for `evals/evals.json`;
+- no portable form for a script path when the command runs from the repository root;
+- no text for a project with no neighbor artifact, or with no link from the canonical path to a client;
+- the word "sync" in the `command` examples does not show that a read-only comparison can be a `skill`.
+
 ## Limits
 
 - Nobody ran the trigger queries or the output cases of sample A in clean agent sessions. The worker could not start agents, and it reported both steps as not run.
-- Sample A used `fec507d7`. The fixes of `9c77db18` and `39370e90` came after it.
+- Sample A used `fec507d7`. The recheck below covers the later edits.
+- The recheck task has no side effect, so it does not use the new routing rule for side effects.
 - The check covers the `skill` route only. No worker used the `command` route or the `rule` route on a task.
 
 ## First attempt, discarded

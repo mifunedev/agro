@@ -15,13 +15,13 @@
         "`bash .agro/scripts/link-providers.sh --check` exits 0 after each edit of `builder`."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "Reopened for the operator-approved close-out: sync routing and the 5400-word limit. Executed: rounds 1 to 4 each have a fix brief, 10 accepted reports (reports.mjs exit 0), and a section in grades.md. Round 2 is the last improvement round: stats.mjs prints `decision: stop` (mean 0.997, delta 0.000, spread 0.004). Rounds 3 and 4 only grade correctness fixes: means 0.998 and 0.999, both `decision: stop`. link-providers.sh --check exits 0 after each builder commit: 37158fb9, 02cf66da, fec507d7, 9c77db18, 39370e90.",
+      "passes": true,
+      "notes": "Executed: rounds 1 to 4 and round 7 each have a fix brief, 10 accepted reports (reports.mjs exit 0), and a section in grades.md. Round 2 is the last improvement round: stats.mjs prints `decision: stop` (mean 0.997, delta 0.000, spread 0.004). Round 7 grades the operator-approved close-out edits: mean 1.000. Rounds 5 and 6 stopped after batch 1 and do not count. link-providers.sh --check exits 0 after each builder commit, up to 61de6f02.",
       "dependsOn": [],
       "files": [
         ".agro/skills/builder/"
       ],
-      "commit": "39370e90",
+      "commit": "61de6f02",
       "rounds": 2
     },
     {
@@ -35,7 +35,7 @@
       ],
       "priority": 2,
       "passes": true,
-      "notes": "Executed: a fresh worker with no rubric access wrote the sample skill api-docs-sync outside the repository with builder at fec507d7. agentskills validate exits 1 on 12 broken copies and 0 on the sample. The sample script finds the 3 known drift items and no false item. A control sample with the baseline builder is also valid. Record: evidence/real-task.md. Not run: the trigger queries and output cases of the sample.",
+      "notes": "Executed: a fresh worker with no rubric access wrote the sample skill api-docs-sync outside the repository with builder at fec507d7. agentskills validate exits 1 on 12 broken copies and 0 on the sample. The sample script finds the 3 known drift items and no false item. A control sample with the baseline builder is also valid. A recheck with builder at 61de6f02 is also valid and finds the same 3 items. Record: evidence/real-task.md. Not run: the trigger queries and output cases of the sample.",
       "dependsOn": [
         "US-001"
       ],
@@ -56,7 +56,7 @@
       ],
       "priority": 3,
       "passes": true,
-      "notes": "Executed: grades.md compares 14 criteria with the baseline, mean 0.518 to 0.999. No final criterion is below its baseline. The round 3 dip of C3 has its reason in grades.md. CHANGELOG.md has the entry. lint, typecheck, build, and link check exit 0. test exits 1 with one failure that also occurs on task/1873-builder-rubric. Record: evidence/gates.md.",
+      "notes": "Executed: grades.md compares 14 criteria with the baseline, mean 0.518 to 1.000. No final criterion is below its baseline. The round 3 dip of C3 has its reason in grades.md. CHANGELOG.md has the entry. lint, typecheck, build, and link check exit 0. test exits 1 with one failure that also occurs on task/1873-builder-rubric. Record: evidence/gates.md.",
       "dependsOn": [
         "US-001",
         "US-003"
@@ -69,5 +69,5 @@
     }
   ],
   "pr": 1876,
-  "reviewed": "c2aac41335d3c3025efe017cd2b8e444a53223b0"
+  "reviewed": "c79fe48f678f668cdffb76a532470c42864b5624"
 }

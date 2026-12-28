@@ -271,29 +271,98 @@ Verified findings, at `39370e90`:
 Owned write path: `.agro/skills/builder/`.
 Growth allowed: finding 1 needs one or two sentences. The total must go below 5400 words with no loss of a rubric item.
 Permitted cuts include the two findings that Rounds 2 to 4 recorded: the duplicate rule-file line in `SKILL.md` step 4, and the argument forms with no default in `references/skill.md:93-95`.
+Result: both findings are fixed in `34314242` (5502 → 5379 words). The code review of each version then found defects in the new routing rule, and the same worker fixed them before acceptance:
+
+| Commit | Words | What it fixes |
+| --- | ---: | --- |
+| `219bd272` | 5387 | A typed `skill` with side effects did not read the side-effect rules of `command.md`. The worker reported this gap. |
+| `2338cd1c` | 5392 | 4 review findings: an inert `rule`, checks that were not imported, a procedure in an auto-loaded file, and a forced manual-only mode for an existing skill |
+| `469aa130` | 5398 | 3 review findings. One was a rule that the trim had cut: manual-only for a destructive command skill |
+| `61de6f02` | 5398 | 4 review findings. A `skill` with side effects now follows `command.md` in full, in place of a list of excerpts |
+
+The review of `61de6f02` has 3 findings, and none needs a fix:
+
+1. "The checklist and the report of `command.md` can be skipped": rejected. The text says to follow `command.md` in full, and that it wins.
+2. "An edit that adds a destructive step can keep the mode": rejected. For such an edit, the text applies the `command.md` rule.
+3. Guidance with one mutating step, typed as `skill`, can miss the manual-only rule: correct, not fixed. `39370e90` has the same gap. The PR body lists it.
+
+ste-check exit: 0 for the four files. The pinned validator names only `argument-hint`. `link-providers.sh --check` exits 0 after each commit.
+
+## Rounds 5 and 6 (rubric v1, not complete)
+
+Both rounds stopped after batch 1, because the code review found defects in the graded text. Their scores do not count.
+
+- Round 5: `.agro/skills/builder@219bd272ee0f78221f5d136d85cd1296600cb2d7`, 5 graders, each 1.000.
+- Round 6: `.agro/skills/builder@2338cd1c8883c8657b91a171f1f80e40cfab5350`, 5 graders, each 1.000.
+
+Each of these 10 graders gave the full score to a text with a known defect. The rubric has no item for a conflict between two rules of `builder`.
+
+## Round 7 (rubric v1, scores only)
+
+The run keeps `STOP-CONVERGED` from Round 2.
+
+Artifact: `.agro/skills/builder@61de6f02a4779ec4fa8c9be6ed38e796176bdaa0`. Rubric: v1 at `d611b9506b27baac1a8f1eca8cb13954fc6cddca`.
+Personas: none
+Edits since Round 4: the close-out edits above.
+Graders so far: 70 (10 of the baseline in `builder-rubric`, 60 of this task)
+
+| Grader | Batch | Total |
+| --- | --- | ---: |
+| R7-G1 | 1 | 1.000 |
+| R7-G2 | 1 | 1.000 |
+| R7-G3 | 1 | 1.000 |
+| R7-G4 | 1 | 1.000 |
+| R7-G5 | 1 | 1.000 |
+| R7-G6 | 2 | 1.000 |
+| R7-G7 | 2 | 1.000 |
+| R7-G8 | 2 | 1.000 |
+| R7-G9 | 2 | 1.000 |
+| R7-G10 | 2 | 1.000 |
+
+Output of `stats.mjs`, against Round 4:
+
+```text
+n: 10
+mean: 1.000
+min: 1.000
+max: 1.000
+sd: 0.000
+mean_prev: 0.999
+sd_prev: 0.003
+spread: 0.003
+delta: 0.001
+decision: stop
+```
+
+Arithmetic check: all ok. `reports.mjs` exits 0.
+Mean per criterion: each criterion 1.000. No criterion is below its Round 4 score.
+Outliers: none. First-gap counts: no grader names a gap.
+Rejected findings: none. Citation errors: none.
+Isolation: the scan of the tool calls of the 20 graders of Rounds 5 to 7 found no read of another report, of `grades.md`, or of a web page.
+C4 went from 0.980 to 1.000, because the argument forms in `references/skill.md` now have a default. The gain is inside the spread.
 
 ## Comparison with the baseline
 
-| Criterion | Weight | Baseline | Round 1 | Round 2 | Round 3 | Round 4, final | Change |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| C1 frontmatter of `builder` | 0.09 | 0.833 | 1.000 | 1.000 | 1.000 | 1.000 | +0.167 |
-| C2 description of `builder` | 0.09 | 0.843 | 1.000 | 1.000 | 1.000 | 1.000 | +0.157 |
-| C3 progressive disclosure | 0.07 | 1.000 | 1.000 | 1.000 | 0.993 | 1.000 | 0.000 |
-| C4 instruction quality | 0.07 | 0.700 | 0.960 | 0.950 | 0.980 | 0.980 | +0.280 |
-| C5 teaches valid frontmatter | 0.11 | 0.364 | 1.000 | 1.000 | 1.000 | 1.000 | +0.636 |
-| C6 teaches trigger tests | 0.09 | 0.256 | 1.000 | 1.000 | 1.000 | 1.000 | +0.744 |
-| C8 teaches context economy | 0.07 | 0.628 | 1.000 | 1.000 | 1.000 | 1.000 | +0.372 |
-| C9 teaches instruction patterns | 0.08 | 0.259 | 1.000 | 1.000 | 1.000 | 1.000 | +0.741 |
-| C10 teaches scripts | 0.07 | 0.275 | 1.000 | 1.000 | 1.000 | 1.000 | +0.725 |
-| C11 teaches output evals | 0.10 | 0.000 | 1.000 | 1.000 | 1.000 | 1.000 | +1.000 |
-| C12 validator and fix loop | 0.06 | 0.400 | 1.000 | 1.000 | 1.000 | 1.000 | +0.600 |
-| C13 canonical source | 0.04 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 0.000 |
-| C14 accurate claims | 0.03 | 0.750 | 1.000 | 1.000 | 1.000 | 1.000 | +0.250 |
-| C15 dispatch and open decisions | 0.03 | 0.500 | 1.000 | 1.000 | 1.000 | 1.000 | +0.500 |
-| **Mean total** | 1.00 | **0.518** | **0.997** | **0.997** | **0.998** | **0.999** | **+0.481** |
+| Criterion | Weight | Baseline | Round 1 | Round 2 | Round 3 | Round 4 | Round 7, final | Change |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| C1 frontmatter of `builder` | 0.09 | 0.833 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | +0.167 |
+| C2 description of `builder` | 0.09 | 0.843 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | +0.157 |
+| C3 progressive disclosure | 0.07 | 1.000 | 1.000 | 1.000 | 0.993 | 1.000 | 1.000 | 0.000 |
+| C4 instruction quality | 0.07 | 0.700 | 0.960 | 0.950 | 0.980 | 0.980 | 1.000 | +0.300 |
+| C5 teaches valid frontmatter | 0.11 | 0.364 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | +0.636 |
+| C6 teaches trigger tests | 0.09 | 0.256 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | +0.744 |
+| C8 teaches context economy | 0.07 | 0.628 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | +0.372 |
+| C9 teaches instruction patterns | 0.08 | 0.259 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | +0.741 |
+| C10 teaches scripts | 0.07 | 0.275 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | +0.725 |
+| C11 teaches output evals | 0.10 | 0.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | +1.000 |
+| C12 validator and fix loop | 0.06 | 0.400 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | +0.600 |
+| C13 canonical source | 0.04 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 0.000 |
+| C14 accurate claims | 0.03 | 0.750 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | +0.250 |
+| C15 dispatch and open decisions | 0.03 | 0.500 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | +0.500 |
+| **Mean total** | 1.00 | **0.518** | **0.997** | **0.997** | **0.998** | **0.999** | **1.000** | **+0.482** |
 
 No final criterion mean is below its baseline.
 
-C3 was 0.993 in Round 3, below its baseline of 1.000. One grader scored 0.929 for `SKILL.md:206`, a line that Rounds 1, 2, and 4 also have. The other 39 reports of this task give C3 the full score, so the difference is grader noise.
+C3 was 0.993 in Round 3, below its baseline of 1.000. One grader scored 0.929 for `SKILL.md:206`, a line that Rounds 1, 2, and 4 also have. The other 49 reports of the complete rounds give C3 the full score, so the difference is grader noise.
 
-The score measures the text against the rubric. Two checks show its limit. `evidence/real-task.md` has a control in which the baseline `builder` also gives a valid skill. The code review found 4 defects that no grader named.
+The score measures the text against the rubric. Two checks show its limit. `evidence/real-task.md` has a control in which the baseline `builder` also gives a valid skill. The code reviews found defects that no grader named: 4 before the close-out, and 11 in the close-out edits.

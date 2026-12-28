@@ -1,0 +1,21 @@
+grader: R5-G5
+score: 1.000
+C1: 1.000 — a1 b1 c1 d1 e1 f1; name "builder" equals the directory, the parsed description has 774 characters, allowed-tools is one space-separated string (SKILL.md:2-15)
+C2: 1.000 — a1 b1 c1 d1 e1 f1 g1; "TRIGGER when" clause, need-only context "stop repeating a mistake" (SKILL.md:8), adjacent tasks routed to /audit skills, /prd, /grade (SKILL.md:10-12)
+C3: 1.000 — a1 b1 c1 d1 e1 f1 g1; 288 lines, 15946 bytes / 4 = 3987 tokens, three existing references one level deep, each loaded by TYPE (SKILL.md:33-37)
+C4: 1.000 — a1 b1 c1 d1 e1; ordered procedure for each type, no quotable exception for b, c, or d, and 10 of the first 10 prohibitions have a reason (SKILL.md:21,79,117,124,180,206,242,264,273; skill.md:25)
+C5: 1.000 — a1 b1 c1 d1 e1 f1 g1 in both routes; the shared frontmatter table states every rule (SKILL.md:129-137), with no contradiction in any reference
+C6: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 i1 in both routes; description rules (SKILL.md:141-147) and trigger test with three runs, trigger rate, and held-out set (SKILL.md:228-246)
+C8: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes (SKILL.md:110-115, 151-159)
+C9: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes; pattern table gives a condition for each pattern (SKILL.md:165-171), and defaults, reuse, and fragility are at SKILL.md:116-120
+C10: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 i1 j1 k1 in both routes (SKILL.md:175-193)
+C11: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes (SKILL.md:252-271)
+C12: 1.000 — a1 b1 c1 d1 e1; pinned agentskills validate command (SKILL.md:200), fix and rerun until pass, or stop and report as failed (SKILL.md:219-221)
+C13: 1.000 — a1 b1 c1 d1; canonical .agro/skills/ (SKILL.md:75-77), no provider path edits (SKILL.md:124), local AGENTS.md wins (SKILL.md:73-74), link check (SKILL.md:214-216)
+C14: 1.000 — 0 errors; provider symlinks, link-providers.sh --check and its skills and hooks links, registry-portability.sh and .md, record.sh, and the named skills match eae6f0bf
+C15: 1.000 — a1 b1 c1 d1 e1; type table, usage and stop without modifying files (SKILL.md:33-45), question condition (SKILL.md:102-104), a report template for each type with "Open decisions"
+top_gaps:
+1. none — no criterion scores below 1
+2. none — no criterion scores below 1
+3. none — no criterion scores below 1
+citation_errors: none

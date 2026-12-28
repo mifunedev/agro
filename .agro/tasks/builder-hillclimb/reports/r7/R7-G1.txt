@@ -1,0 +1,21 @@
+grader: R7-G1
+score: 1.000
+C1: 1.000 — (a) 1 (b) 1 (c) 1 (d) 1 (e) 1 (f) 1; valid frontmatter first; name `builder` matches the directory; description about 774 characters; `allowed-tools` is one space-separated string (SKILL.md:1-16)
+C2: 1.000 — (a) 1 (b) 1 (c) 1 (d) 1 (e) 1 (f) 1 (g) 1; states action, TRIGGER clause, keywords for each type, a need with no artifact name (`stop repeating a mistake`), and adjacent tasks with owners /audit, /prd, /grade (SKILL.md:4-13)
+C3: 1.000 — (a) 1 (b) 1 (c) 1 (d) 1 (e) 1 (f) 1 (g) 1; 298 lines; 16504 bytes / 4 = 4126 tokens; the Dispatch table names and conditions three existing files one level deep; type detail is in the references (SKILL.md:33-37)
+C4: 1.000 — (a) 1 (b) 1 (c) 1 (d) 1 (e) 1; ordered procedures, exact commands for fragile steps, defaults for choices, no general-concept passage; (e) 10 of 10 prohibitions have a reason (SKILL.md:21, 57, 83, 127, 134, 190, 216, 252, 274, 283)
+C5: 1.000 — (a) 1 (b) 1 (c) 1 (d) 1 (e) 1 (f) 1 (g) 1; both routes read the full field table with name, description, allowed-tools, license, compatibility and metadata rules; no contradiction in any reference (SKILL.md:139-147)
+C6: 1.000 — (a) 1 (b) 1 (c) 1 (d) 1 (e) 1 (f) 1 (g) 1 (h) 1 (i) 1; both routes read the five description rules and the trigger test with 8 to 10 queries of each kind, three runs, a trigger rate, and a held-out set (SKILL.md:149-157, 233-256)
+C8: 1.000 — (a) 1 (b) 1 (c) 1 (d) 1 (e) 1 (f) 1 (g) 1 (h) 1; both routes read the scope, omission, moderate-detail, 500-line, 5000-token, one-level, load-condition, and relative-path rules (SKILL.md:120-125, 159-169)
+C9: 1.000 — (a) 1 (b) 1 (c) 1 (d) 1 (e) 1 (f) 1 (g) 1 (h) 1; both routes read the five patterns with conditions, plus default, reusable-procedure, and fragility rules (SKILL.md:126-130, 171-181)
+C10: 1.000 — (a) 1 (b) 1 (c) 1 (d) 1 (e) 1 (f) 1 (g) 1 (h) 1 (i) 1 (j) 1 (k) 1; both routes read all script rules, including no prompts, --help, pinned dependencies, idempotency, --dry-run, documented exit codes, and output limits (SKILL.md:183-203)
+C11: 1.000 — (a) 1 (b) 1 (c) 1 (d) 1 (e) 1 (f) 1 (g) 1 (h) 1; both routes read test cases, an edge case, a baseline, clean context, assertions, PASS or FAIL with evidence, revision from traces, and a rerun (SKILL.md:258-281)
+C12: 1.000 — (a) 1 (b) 1 (c) 1 (d) 1 (e) 1; pinned `agentskills validate` command before the report, then fix, rerun until pass, or stop and report as failed (SKILL.md:205-231)
+C13: 1.000 — (a) 1 (b) 1 (c) 1 (d) 1; canonical `.agro/skills/`, no edit of provider paths, local AGENTS.md wins, link check after a canonical change (SKILL.md:77-83, 134, 224-226)
+C14: 1.000 — 0 errors; checked the provider symlinks, link-providers.sh, registry-portability.sh and .md, record.sh, and the skills /audit, /prd, /grade, /delegate at eae6f0bf
+C15: 1.000 — (a) 1 (b) 1 (c) 1 (d) 1 (e) 1; type table, usage message and stop, stated condition for a question, report template for each type, open decisions listed (SKILL.md:29-60, 112-114, 287-298)
+top_gaps:
+1. none — no item scored below 1
+2. none — no item scored below 1
+3. none — no item scored below 1
+citation_errors: none

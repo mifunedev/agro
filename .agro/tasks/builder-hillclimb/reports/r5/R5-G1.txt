@@ -1,0 +1,21 @@
+grader: R5-G1
+score: 1.000
+C1: 1.000 — a1 b1 c1 d1 e1 f1; `name: builder` matches the directory, the parsed description has 774 characters, and `allowed-tools: Read Write Edit Glob Grep Bash` uses only spaces (SKILL.md:1-16).
+C2: 1.000 — a1 b1 c1 d1 e1 f1 g1; "TRIGGER when:" (SKILL.md:6), a need context "stop repeating a mistake ... even if the operator names no artifact" (SKILL.md:8-10), and three adjacent tasks with owners (SKILL.md:10-12).
+C3: 1.000 — a1 b1 c1 d1 e1 f1 g1; 288 lines, 15946 bytes / 4 = 3986.5 tokens, and three existing references one level deep with a type condition for each (SKILL.md:31-37).
+C4: 1.000 — a1 b1 c1 d1 e1; no exception found for (b), (c), or (d); 10 of 10 counted prohibitions have a reason (SKILL.md:21, 79, 117, 124, 180, 206, 242, 264, 273; references/skill.md:25).
+C5: 1.000 — a1 b1 c1 d1 e1 f1 g1 in both routes from the shared field table (SKILL.md:129-137); no contradiction in the four files.
+C6: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 i1 in both routes (SKILL.md:141-147 for the writing rules, SKILL.md:228-246 for the queries, three runs, the trigger rate, and the held-out set).
+C8: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes (SKILL.md:110-115 for scope and economy, SKILL.md:151-159 for size, files, load conditions, and relative paths).
+C9: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes; the pattern table gives a condition for each pattern (SKILL.md:165-171), and SKILL.md:116-120 states procedure, default, and fragility.
+C10: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 i1 j1 k1 in both routes (SKILL.md:175-193).
+C11: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes (SKILL.md:252-271).
+C12: 1.000 — a1 b1 c1 d1 e1; pinned validator command (SKILL.md:200), and "Fix each issue ... Run the failed check again until it passes", else stop and report the artifact as failed (SKILL.md:219-221).
+C13: 1.000 — a1 b1 c1 d1; edit `.agro/skills/` (SKILL.md:75-77), do not modify provider paths (SKILL.md:124), local AGENTS.md wins (SKILL.md:73-74), link check (SKILL.md:215-216).
+C14: 1.000 — 0 errors; the provider symlinks, link-providers.sh, registry-portability.sh and .md, record.sh, and the named skills exist at eae6f0bf, and the checked claims agree with them.
+C15: 1.000 — a1 b1 c1 d1 e1; type table (SKILL.md:33-37), usage and stop (SKILL.md:39-45), question condition (SKILL.md:102-104), a template for each type, and "Open decisions" in each template (references/skill.md:132, references/command.md:145, references/rule.md:146 and 159).
+top_gaps:
+1. none — every criterion has a missing score of 0
+2. none — every criterion has a missing score of 0
+3. none — every criterion has a missing score of 0
+citation_errors: none
