@@ -45,9 +45,9 @@
         "Typecheck passes."
       ],
       "priority": 2,
-      "passes": false,
-      "commit": "699f09f37711374bcf3759cb6dc66a75f0953acc",
-      "notes": "D2 executed: the D2 test exits 1 with the script of 3bc52d1e and exits 0 with the fixed script, against a stub with the title and SIGTERM behavior of pi 1.11.0. Own PID and no pkill -f executed: diff and entrypoint.test.ts assertion. Stale exit restarts and clean exit stops executed: same test file. shellcheck -S warning executed: exit 0. Typecheck executed: exit 0. A real pi and the live gateway were not run.",
+      "passes": true,
+      "commit": "2fdd95b4be816dc6dc87b1f0fb4792845226f3d8",
+      "notes": "D2 executed: the test exits 1 with the script of 3bc52d1e and exits 0 with the fixed script, against a stub with the title and SIGTERM behavior of pi 1.11.0. Stderr file executed: D2 sends the error through the stub stderr and finds it in the log. Quoted chat text executed: the test fails with the script of 250ddfc6 and passes with the fixed script. slack-lock wait executed: slack-lock.test.ts passes in the full suite. Own PID and no pkill -f executed: diff and entrypoint.test.ts assertion. Stale exit restarts and clean exit stops executed: same test file. shellcheck -S warning executed: exit 0. Typecheck executed: exit 0. Full suite executed: 5814 passed, 8 skipped. A real pi and the live gateway were not run.",
       "dependsOn": [
         "US-001"
       ],
@@ -62,5 +62,6 @@
       "rounds": 2
     }
   ],
-  "pr": 1884
+  "pr": 1884,
+  "reviewed": "2fdd95b4be816dc6dc87b1f0fb4792845226f3d8"
 }
