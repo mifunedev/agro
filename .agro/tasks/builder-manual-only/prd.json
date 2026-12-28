@@ -78,7 +78,7 @@
       "title": "Show no regression",
       "description": "As an operator, I want the rubric score and the gates of the fixed `builder` so that I know that the fix breaks nothing.",
       "acceptanceCriteria": [
-        "`grades.md` records one round with 3 accepted graders against rubric v1. The file gives a reason for each criterion mean below 1.000 and for each part that is not applicable.",
+        "`grades.md` records one round with 3 accepted graders against rubric v1. The file gives a reason for each criterion mean below 1.000 and for each not-applicable part.",
         "`evidence/gates.md` records lint, typecheck, test, build, and the link check. The only failure is `antigravity-statusline`.",
         "`evidence/manual-review.md` has a command transcript for the PR."
       ],
