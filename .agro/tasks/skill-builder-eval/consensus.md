@@ -60,7 +60,7 @@ C16, C17, C18, and C19 have a majority objection. G5 has no objection.
 | C16 (b), (d) | One exception or one default can lower both items. | G2, G3, G4 | (b) ignores exceptions. A preference lowers (b) only. (d) has its own values. |
 | C16 (b) to (f) | The rubric does not say whose definition applies. | G2, G3 | The definition of the subject applies. An excluded case is not an exception. |
 | C16 (d) | A sentence on existing skills can look like an exception for a new skill. | G1b | A sentence takes the scope of its paragraph. |
-| C16 (e) to (g) | The cited operator decision does not support the items. | G3, G4 | The rubric names the second source, and states that the items favor a subject with the section. |
+| C16 (e) to (g) | The cited operator decision does not support the items. | G3, G4 | The rubric cites the task contract, and states in neutral words that the items can favor a subject. See "Blinding fix". |
 | C17 | No rule decides a pair that one reading reconciles. | G1b, G2 | The obey-both test is new. |
 | C17 | "Narrower condition" can excuse a real conflict. | G1b, G2 | The exclusion does not apply to a general passage with "always", "never", "only", or an equal term. An example shows both cases. |
 | C17 | "One edit" has no size limit. | G3 | The two conflicts must share one passage, and one changed sentence, item, or row must remove both. |
@@ -69,7 +69,7 @@ C16, C17, C18, and C19 have a majority objection. G5 has no objection.
 | C18 | A prohibition that C4 (e) does not count can be a defect. | G1b, G2, G3, G4 | C4 (e) owns reasons for prohibitions in every place. |
 | C18, P4 | A declared tool that no step names can be in use or not. | G2, G3 | A tool is in use when a step needs its action. |
 | C18 | A rule can need a judgment of quality. | G4 | Such a rule is not a defect. |
-| C19 (d) | "A clean session for each run" can earn 1 or 0.5. | G1b, G2, G3 | The phrase earns 1. |
+| C19 (d) | "A clean session for each run" can earn 1 or 0.5. | G1b, G2, G3 | Text with this meaning earns 1. See "Blinding fix". |
 | C19 (d) | No rule combines two types of test. | G1b, G2, G3 | One type only earns 0.5. |
 | C19 | The items do not name their type of test. | G2, G3 | (a) and (b) cover output tests. (c) and (e) cover trigger tests. (d) covers each type. |
 | item_rules, rule 7 | A defect can go to an owner with no loss of value, and disappear. | G3 | The first owner whose value the defect lowers gets the defect. |
@@ -106,6 +106,16 @@ C16, C17, C18, and C19 have a majority objection. G5 has no objection.
 | C19 (a) | G4: 0.5 only for a partial isolation measure. | The proposal is a note, and no reviewer shows two values. |
 | C19 (d) | G2: use the lower value of two types. | One type that meets the item then has no effect. The rule of G1b and G3 gives 0.5. |
 | item_rules | G4: shorten rules 5 and 6. | A subject can have files for other artifact types. |
+
+### Blinding fix
+
+The first text of draft 2 is at `393b0bdf`. The advisor changed that text before round 2, because it showed which subject is the reference:
+
+- C16 named the file and the section of a possible subject. The rubric now cites the operator decision and the task contract, item 8 of "Architectural Decisions". Graders must not open the two files. `sources-v2.md` keeps the full source statement.
+- C19 (d) repeated words of the test text. The rubric now has a paraphrase with the same meaning.
+- The version section named the routes of version 1. The text now says only that version 2 scores the work on skills.
+
+No item value and no weight changed.
 
 ### Round 1 result
 

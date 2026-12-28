@@ -99,9 +99,9 @@ C13 has one more page source and one item with no source:
 - C13 (f) cites the page section "Templates for output format". The table above has the quote.
 - C13 (e) has no source. The item is a choice of the rubric author.
 
-C16 has two sources, and the rubric names both:
+C16 has two sources. To keep the graders blind, the rubric does not name the second source. The rubric cites item 8 of "Architectural Decisions" in the `prd.md` of this task, and that item names the section.
 
 - The operator decision is the source of (b), (c), and (d). The decision covers only new skills.
 - The "Side-effect rule" section is the source of (a), (e), (f), and (g). The task brief names that section as the basis of the criterion.
 
-The second source is text of a possible subject. Items (a), (e), (f), and (g) thus favor a subject with the section. The label states this bias, but the bias remains. For this reason, the grade record gives each comparison also without C16.
+The second source is text of a possible subject. Items (a), (e), (f), and (g) thus favor a subject with the section. The rubric states this bias in neutral words, but the bias remains. For this reason, the grade record gives each comparison also without the four items, and without C16.

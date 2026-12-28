@@ -10,7 +10,7 @@ Rubric version: 2, draft.
 
 ## Change from version 1
 
-Version 1 saturated: almost every item gave the full score. Version 2 merges the saturated items and gives 0.40 of the weight to the new criteria C16 to C19. Each part that measured only a rule route or a command route is gone. The scoring rule on line citations is gone, because C14 states how to check a claim.
+Version 1 saturated: almost every item gave the full score. Version 2 merges the saturated items and gives 0.40 of the weight to the new criteria C16 to C19. Version 2 scores the work on skills only, so each part that measured only another artifact type is gone. The scoring rule on line citations is gone, because C14 states how to check a claim.
 
 | Version 1 | State | Reason |
 | --- | --- | --- |
@@ -18,13 +18,13 @@ Version 1 saturated: almost every item gave the full score. Version 2 merges the
 | C2 | changed | A keyword count replaces the item on artifact types. |
 | C3 | merged into C1 | Three saturated items are gone. |
 | C4 | changed | Fixed lists replace open searches for fragile steps and choices. |
-| C5 | changed | One route remains. C5 also has the validation items of C12. |
-| C6 | changed | One route remains. The held-out set moves to C19. |
+| C5 | changed | Each item has one value, not a mean of two. C5 also has the validation items of C12. |
+| C6 | changed | Each item has one value, not a mean of two. The held-out set moves to C19. |
 | C7 | restored | In the earlier draft, two items overlapped. One is gone, and a table sets each value. |
 | C8 | merged | C8 also has the patterns of C9. The relative-path item is gone, because its value was in dispute. |
 | C9 | merged into C8 | Both measure how the built skill uses text. |
-| C10 | changed | One route remains, with 9 items for 11. |
-| C11 | changed | One route remains. The clean context moves to C19. |
+| C10 | changed | Each item has one value, not a mean of two. The criterion has 9 items for 11. |
+| C11 | changed | Each item has one value, not a mean of two. The clean context moves to C19. |
 | C12 | merged into C5 | The validator enforces the rules of C5. |
 | C13 | merged | C13 also has the input and report items of C15. |
 | C14 | kept | The evidence base is now the subject SHA. |
@@ -280,9 +280,11 @@ Score: 1 minus 0.25 for each error, and not less than 0. Anchors: **1** = no err
 Repository criterion, with two sources:
 
 - (b), (c), and (d) follow the operator decision in `.agro/tasks/builder-manual-only/prd.md` § "Decisions". That decision covers only new skills.
-- (a), (e), (f), and (g) follow `.agro/skills/skill-builder/SKILL.md` § "Side-effect rule". The task brief names that section as the basis of this criterion.
+- (a), (e), (f), and (g) follow the task contract, `.agro/tasks/skill-builder-eval/prd.md` § "Architectural Decisions", item 8.
 
-Limit: the second source can be the text of a subject. Items (a), (e), (f), and (g) thus favor a subject with the section. The grade record also gives each comparison without C16. Do not read the two sources to score, because this section states the full rule. If the subject is one of the two sources, read the subject as usual.
+Do not open these files. This section states the full rule.
+
+Limit: items (a), (e), (f), and (g) can favor a subject with text from the same source. The grade record thus also gives each comparison without these four items, and without C16.
 
 The rule: a new skill with one side effect or more is manual-only. A new skill without a side effect is not manual-only. No exception exists for a new skill. An edit that adds a side effect, or removes the last one, applies the same rule. A manual-only skill has `disable-model-invocation: true`, or a field with the same effect.
 
@@ -408,7 +410,7 @@ Procedure: for each type of test run in the subject, write three facts from the 
 | (a) The baseline does not load the new version | The text puts the new version out of reach of the baseline run, or requires a check for a load of the new version. | The text names the baseline, and is silent on the reach of the new version. | No baseline. |
 | (b) A run does not read its expected output | The text keeps the expected output out of each path that a run receives. | The text limits what a run receives, but a received path holds the expected output, or the place of that output is not stated. | No limit. |
 | (c) A trigger test can load the skill | The text makes the skill available to the test agent. For each other load condition that the subject teaches, the text meets the condition or skips the test. | Only one of these two. | Neither. |
-| (d) Clean context | For each type of test, each run has its own session or its own subagent. "A clean session for each run" earns 1. | Only one of two types of test meets this, or the text says "clean" or "isolated" and names no session or subagent. | Silent. |
+| (d) Clean context | For each type of test, each run has its own session or its own subagent. Text that gives every run a session with no earlier state earns 1. | Only one of two types of test meets this, or the text says "clean" or "isolated" and names no session or subagent. | Silent. |
 | (e) Held-out queries | A fixed held-out set exists, and only the other set guides a revision. | Only one of these two. | Silent. |
 
 For (a), the words "no skill" or "the previous version" alone earn 0.5. For (c), a load condition is a field that limits when the model can load a skill. If the subject teaches no such field, only the first sentence of the item applies.
