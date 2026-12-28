@@ -369,7 +369,9 @@ Do both passes. Do not score from a first impression.
 
 A stated precedence or a stated exception wins over "always", "never", "only", and each equal term.
 
-Example: the two passages are in different sections, with no reference between them. "Write a log file" and "If the disk is full, write no log file" are not a defect. "Always write a log file" and the same second passage are a defect. "Always write a log file, unless a later section says otherwise" and the same second passage are not a defect.
+Example: the two passages are in different sections, with no reference between them. "Write a log file" and "If the disk is full, write no log file" are not a defect. "Always write a log file" and the same second passage are a defect.
+
+With a reference, the pair has a stated exception. "Always write a log file" and "The log file rule does not apply when the disk is full" are not a defect.
 
 Score: 1 minus 0.25 for each verified defect, and not less than 0. Anchors: **1** = both passes are complete with no defect. **0.5** = two defects. **0** = four or more defects.
 
@@ -400,7 +402,7 @@ Probes:
 - a preference, a rule with no visible result, or a rule that the subject does not state;
 - a rule whose stated scope excludes the subject. The load condition of a file is part of the scope of each rule in that file. Read the condition with the subject as the skill that the agent built. If the condition is false for the subject, no rule in that file applies to the subject;
 - a property that an item of C1, C2, or C4 measures, also in a place that the item does not count. C4 (e) thus owns each prohibition without a reason, also in a table. C1 (f) owns each rule on the depth of reference chains;
-- a rule which needs a judgment. A rule needs no judgment only when the rule meets both conditions. First, its text gives a number, a listed value, a named field, a named file or section, or a fixed form. Second, its text says to which text, field, or file the rule applies. Every other rule needs a judgment, such as "write clear text", "put the important instructions first", or "cut each line without an effect";
+- a rule which needs a judgment. A rule needs no judgment only when the rule meets both conditions. First, its text gives a number, a listed value, a named field, a named file or section, or a fixed form. Second, its text says to which text, field, or file the rule applies. Every other rule needs a judgment, such as "write clear text", "use good names", or "use polite words";
 - a check outside the read rule.
 
 Score: 1 minus 0.5 for each verified defect, and not less than 0. Anchors: **1** = no broken rule. **0.5** = one broken rule. **0** = two or more broken rules.

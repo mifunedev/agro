@@ -199,7 +199,7 @@ The advisor decided all changes from the text of the round 2 reports, with no sc
 
 | Subject | Objectors | Change | Reason |
 | --- | --- | --- | --- |
-| C17, stated exception | G1, G2, G3 | The text defines three cases of a stated exception. A stated precedence or a stated exception wins over "always", "never", "only", and each equal term. The example has a third case and says that the two passages are in different sections. | "Stated exception" had no definition, so two graders could give different results for one pair. |
+| C17, stated exception | G1, G2, G3 | The text defines three cases of a stated exception. A stated precedence or a stated exception wins over "always", "never", "only", and each equal term. The first example says that the two passages are in different sections, with no reference between them. A second example shows a pair with a reference. | "Stated exception" had no definition, so two graders could give different results for one pair. |
 | C17, output and stop | G4 | A new exclusion covers a passage on the type, form, or place of an output. The other passage of the pair stops the run before that output exists. A passage that requires the output in every run stays outside the exclusion. | Graders could differ on whether the two passages are about the same result. |
 | C18, "Mandatory" | G3, G4 | The form "use X only when Y" forbids X without Y. The form does not require X when Y is true. | The definition did not classify this form. |
 | C18, scope | G4 | The load condition of a file is part of the scope of each rule in that file. | A rule in a file with a false load condition stated no scope of its own. |
@@ -211,8 +211,9 @@ The weights and the number of criteria did not change.
 
 ### Supervisor direction for round 3
 
-The direction came before the round 3 votes.
+The direction came before the round 3 votes. The direction replaces item 7 of "Architectural Decisions" in `prd.md` for the case in which C17 and C18 both keep a majority objection.
 
 - If C17 and C18 both keep a majority objection after round 3, the two become one binary criterion. The criterion is: no internal contradiction and no broken own rule. One instance that a reviewer cites with a line reference scores 0.
+- The merged criterion gets the sum of the two weights, 0.22. The advisor fixed this value before the round 3 votes.
 - The reviewers then give one final vote, on that criterion only. If that criterion keeps a majority objection, the task has the state BLOCKED.
 - If only one of the two keeps a majority objection, that criterion leaves the rubric.
