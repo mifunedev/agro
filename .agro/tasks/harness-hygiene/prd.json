@@ -35,7 +35,7 @@
       ],
       "priority": 2,
       "passes": true,
-      "notes": "Executed by the advisor: old assertion at mode 775 fails (expected 509 to be 493); new assertion passes at 775 and 755, and fails at 664.",
+      "notes": "Executed by the advisor: old assertion at mode 775 fails (expected 509 to be 493); new assertion passes at 775 and 755, and fails at 664. The full suite passes with 4 workers: 5808 passed, 8 skipped.",
       "dependsOn": [],
       "files": [
         ".agro/scripts/__tests__/antigravity-statusline.test.ts"
@@ -58,9 +58,9 @@
         ".agro/skills/git/SKILL.md",
         "CHANGELOG.md"
       ],
-      "commit": "969e05c9, 55d5c017"
+      "commit": "969e05c9, 55d5c017, da2327ea"
     }
   ],
   "pr": 1880,
-  "blocked": "Test gate failed twice on merged head 55d5c017 (6 workers: 1 failed; 12 workers: 5 failed). PID starvation is not the cause of the second failure (peak 549 of 1024). Likely cause: 12 workers on a 4-CPU quota. The failing files pass alone (139/139) and are not in this diff. Decision needed: approve one more full run with --maxWorkers=4, or accept green CI as the full-suite evidence."
+  "reviewed": "da2327ea8a05e6b8afa580c294ce52f9b9846de0"
 }
