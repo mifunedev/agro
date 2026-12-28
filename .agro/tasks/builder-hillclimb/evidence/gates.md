@@ -1,6 +1,6 @@
 # Repository gates after the edits
 
-Commit: `9c77db18`. Location: the task worktree, in the sandbox.
+Commit: `39370e90`. A run at `9c77db18` gave the same results. Location: the task worktree, in the sandbox.
 
 | Command | Exit | Result |
 | --- | ---: | --- |

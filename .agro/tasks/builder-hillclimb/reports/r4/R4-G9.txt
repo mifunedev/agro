@@ -1,0 +1,21 @@
+grader: R4-G9
+score: 1.000
+C1: 1.000 — a-f all 1; parsed description is 774 characters, name "builder" equals its directory, allowed-tools is one space-separated string (SKILL.md:2-15).
+C2: 1.000 — a-g all 1; "TRIGGER when" clause, need-only context "stop repeating a mistake" (SKILL.md:8), adjacent tasks with owners /audit, /prd, /grade (SKILL.md:10-12).
+C3: 1.000 — a-g all 1; 282 lines, 15531 bytes / 4 = 3883 tokens, three existing references one level deep, loaded by TYPE (SKILL.md:33-37).
+C4: 1.000 — a 1, b 1, c 1, d 1, e 10/10; first 10 prohibitions at SKILL.md:21, 72, 110, 117, 173, 199, 236, 258, 267 and references/skill.md:27 each carry a reason; no unguarded fragile step or choice without a rule found.
+C5: 1.000 — a-g all 1 in both routes; SKILL.md:124-129 states every rule, and no contradiction found in the four files.
+C6: 1.000 — a-i all 1 in both routes; writing rules at SKILL.md:134-140, trigger tests with three runs, trigger rate, and held-out set at SKILL.md:222-240.
+C8: 1.000 — a-h all 1 in both routes; SKILL.md:103-108 and 144-152.
+C9: 1.000 — a-h all 1 in both routes; patterns with conditions at SKILL.md:158-164, defaults, reusable procedure, and fragility at SKILL.md:109-113.
+C10: 1.000 — a-k all 1 in both routes; SKILL.md:168-186.
+C11: 1.000 — a-h all 1 in both routes; SKILL.md:246-265.
+C12: 1.000 — a-e all 1; pinned validator command at SKILL.md:193, fix, rerun, and pass-or-report-failed gate at SKILL.md:213-215.
+C13: 1.000 — a-d all 1; SKILL.md:66-70, 117, 209-210.
+C14: 1.000 — 0 errors; link-providers.sh, registry-portability.sh and .md, record.sh, provider symlinks, and named skills checked at eae6f0bf.
+C15: 1.000 — a-e all 1; dispatch and usage stop at SKILL.md:31-45, question condition at SKILL.md:95-97, report templates in each reference, open decisions at SKILL.md:282.
+top_gaps:
+1. none — no item scored below 1
+2. none — no item scored below 1
+3. none — no item scored below 1
+citation_errors: none

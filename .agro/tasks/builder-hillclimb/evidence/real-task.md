@@ -69,7 +69,7 @@ Sample A is also longer: 69 lines against 42 for `SKILL.md`, and 5501 bytes agai
 ## Limits
 
 - Nobody ran the trigger queries or the output cases of sample A in clean agent sessions. The worker could not start agents, and it reported both steps as not run.
-- Sample A used `fec507d7`. The three fixes of `9c77db18` came after it.
+- Sample A used `fec507d7`. The fixes of `9c77db18` and `39370e90` came after it.
 - The check covers the `skill` route only. No worker used the `command` route or the `rule` route on a task.
 
 ## First attempt, discarded

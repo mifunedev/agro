@@ -1,0 +1,21 @@
+grader: R4-G7
+score: 1.000
+C1: 1.000 — a1 b1 c1 d1 e1 f1; name `builder` matches the directory, parsed description is 774 characters, allowed-tools is one space-separated string, argument-hint is a client extension.
+C2: 1.000 — a1 b1 c1 d1 e1 f1 g1; has `TRIGGER when:`, a need-only context ("stop repeating a mistake", SKILL.md:8), and three exclusions that name the owner skill (SKILL.md:10-12).
+C3: 1.000 — a1 b1 c1 d1 e1 f1 g1; 282 lines, 15531 bytes / 4 = 3883 tokens, three existing references one level deep, each loaded by type (SKILL.md:33-37).
+C4: 1.000 — a1 b1 c1 d1 e1.000; the first 10 prohibitions (SKILL.md:21, 72, 110, 117, 173, 199, 236, 258, 267; skill.md:27) all have a reason, 10/10; no exception found for b, c, or d.
+C5: 1.000 — both routes a1 b1 c1 d1 e1 f1 g1; all rules in SKILL.md:124-129, no contradiction in the four files.
+C6: 1.000 — both routes a1 b1 c1 d1 e1 f1 g1 h1 i1; description rules in SKILL.md:134-140, trigger tests with three runs, a rate, and a held-out set in SKILL.md:222-240.
+C8: 1.000 — both routes a1 b1 c1 d1 e1 f1 g1 h1; SKILL.md:103-108 and SKILL.md:144-152.
+C9: 1.000 — both routes a1 b1 c1 d1 e1 f1 g1 h1; pattern table with conditions in SKILL.md:158-164, default, procedure, and fragility rules in SKILL.md:109-113.
+C10: 1.000 — both routes a1 b1 c1 d1 e1 f1 g1 h1 i1 j1 k1; SKILL.md:168-186.
+C11: 1.000 — both routes a1 b1 c1 d1 e1 f1 g1 h1; SKILL.md:246-265.
+C12: 1.000 — a1 b1 c1 d1 e1; pinned `agentskills validate` (SKILL.md:193), fix and rerun until pass, or report as failed (SKILL.md:213-215).
+C13: 1.000 — a1 b1 c1 d1; SKILL.md:66-70, 117, and 209-210, with no contradiction in the references.
+C14: 1.000 — 0 errors; links, link-providers.sh, record.sh, registry-portability.sh and .md, and the named skills exist at eae6f0bf, and the checked claims match them.
+C15: 1.000 — a1 b1 c1 d1 e1; dispatch table and usage stop (SKILL.md:33-45), question condition (SKILL.md:95-97), a report template for each type with an "Open decisions" line.
+top_gaps:
+1. none — no item scored below 1
+2. none — no item scored below 1
+3. none — no item scored below 1
+citation_errors: none

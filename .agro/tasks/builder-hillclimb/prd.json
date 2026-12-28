@@ -15,13 +15,13 @@
         "`bash .agro/scripts/link-providers.sh --check` exits 0 after each edit of `builder`."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "Executed: rounds 1, 2, and 3 each have a fix brief, 10 accepted reports (reports.mjs exit 0), and a section in grades.md. stats.mjs prints `decision: stop` for round 2 (mean 0.997, delta 0.000, spread 0.004) and for round 3 (mean 0.998). Round 3 grades a correctness fix after STOP-CONVERGED. link-providers.sh --check exits 0 after 37158fb9, 02cf66da, fec507d7, and 9c77db18.",
+      "passes": true,
+      "notes": "Executed: rounds 1 to 4 each have a fix brief, 10 accepted reports (reports.mjs exit 0), and a section in grades.md. Round 2 is the last improvement round: stats.mjs prints `decision: stop` (mean 0.997, delta 0.000, spread 0.004). Rounds 3 and 4 only grade correctness fixes: means 0.998 and 0.999, both `decision: stop`. link-providers.sh --check exits 0 after each builder commit: 37158fb9, 02cf66da, fec507d7, 9c77db18, 39370e90.",
       "dependsOn": [],
       "files": [
         ".agro/skills/builder/"
       ],
-      "commit": "9c77db18",
+      "commit": "39370e90",
       "rounds": 1
     },
     {
@@ -56,7 +56,7 @@
       ],
       "priority": 3,
       "passes": true,
-      "notes": "Executed: grades.md compares 14 criteria with the baseline, mean 0.518 to 0.998. C3 is 0.993 against 1.000, with the reason in grades.md. CHANGELOG.md has the entry. lint, typecheck, build, and link check exit 0. test exits 1 with one failure that also occurs on task/1873-builder-rubric. Record: evidence/gates.md.",
+      "notes": "Executed: grades.md compares 14 criteria with the baseline, mean 0.518 to 0.999. No final criterion is below its baseline. The round 3 dip of C3 has its reason in grades.md. CHANGELOG.md has the entry. lint, typecheck, build, and link check exit 0. test exits 1 with one failure that also occurs on task/1873-builder-rubric. Record: evidence/gates.md.",
       "dependsOn": [
         "US-001",
         "US-003"

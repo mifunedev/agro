@@ -204,30 +204,6 @@ Verified findings, at `9c77db18`, not fixed:
 Rejected findings: none. Citation errors: none.
 Isolation: the scan of the tool calls found no read of another report, of `grades.md`, or of a web page.
 
-## Comparison with the baseline
-
-| Criterion | Weight | Baseline | Round 1 | Round 2 | Round 3, final | Change |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| C1 frontmatter of `builder` | 0.09 | 0.833 | 1.000 | 1.000 | 1.000 | +0.167 |
-| C2 description of `builder` | 0.09 | 0.843 | 1.000 | 1.000 | 1.000 | +0.157 |
-| C3 progressive disclosure | 0.07 | 1.000 | 1.000 | 1.000 | 0.993 | −0.007 |
-| C4 instruction quality | 0.07 | 0.700 | 0.960 | 0.950 | 0.980 | +0.280 |
-| C5 teaches valid frontmatter | 0.11 | 0.364 | 1.000 | 1.000 | 1.000 | +0.636 |
-| C6 teaches trigger tests | 0.09 | 0.256 | 1.000 | 1.000 | 1.000 | +0.744 |
-| C8 teaches context economy | 0.07 | 0.628 | 1.000 | 1.000 | 1.000 | +0.372 |
-| C9 teaches instruction patterns | 0.08 | 0.259 | 1.000 | 1.000 | 1.000 | +0.741 |
-| C10 teaches scripts | 0.07 | 0.275 | 1.000 | 1.000 | 1.000 | +0.725 |
-| C11 teaches output evals | 0.10 | 0.000 | 1.000 | 1.000 | 1.000 | +1.000 |
-| C12 validator and fix loop | 0.06 | 0.400 | 1.000 | 1.000 | 1.000 | +0.600 |
-| C13 canonical source | 0.04 | 1.000 | 1.000 | 1.000 | 1.000 | 0.000 |
-| C14 accurate claims | 0.03 | 0.750 | 1.000 | 1.000 | 1.000 | +0.250 |
-| C15 dispatch and open decisions | 0.03 | 0.500 | 1.000 | 1.000 | 1.000 | +0.500 |
-| **Mean total** | 1.00 | **0.518** | **0.997** | **0.997** | **0.998** | **+0.480** |
-
-Reason for C3 below its baseline: one grader of 10 scored 0.929 for `SKILL.md:206`. The line did not change between Round 1 and Round 3, and the 20 graders of Rounds 1 and 2 scored C3 at 1.000. The difference is grader noise on a duplicated line, not an effect of the correctness fix.
-
-The score measures the text against the rubric. `evidence/real-task.md` has the check on a real task, and its result is more modest.
-
 Correctness fix after the code review of PR #1876: rubric v1. No grader named these defects.
 Verified findings, at `9c77db18`:
 
@@ -238,3 +214,76 @@ Verified findings, at `9c77db18`:
 
 Owned write path: `.agro/skills/builder/SKILL.md`.
 Growth allowed: findings 1, 2, and 4 need one sentence each. Finding 3 needs none.
+Result: the 4 findings hold at the source and are fixed. No finding was skipped.
+Words: 5426 → 5502. ste-check exit: 0.
+Fix commit: `39370e90`. `link-providers.sh --check` exits 0.
+
+## Round 4 (rubric v1, scores only)
+
+The run keeps `STOP-CONVERGED` from Round 2.
+
+Artifact: `.agro/skills/builder@39370e905585b1bf18a2b0c869f994ed45e0da26`. Rubric: v1 at `d611b9506b27baac1a8f1eca8cb13954fc6cddca`.
+Personas: none
+Edits since the previous round: the correctness fix after the code review.
+Graders so far: 50 (10 of the baseline in `builder-rubric`, 40 of this task)
+
+| Grader | Batch | Total |
+| --- | --- | ---: |
+| R4-G1 | 1 | 1.000 |
+| R4-G2 | 1 | 1.000 |
+| R4-G3 | 1 | 1.000 |
+| R4-G4 | 1 | 1.000 |
+| R4-G5 | 1 | 1.000 |
+| R4-G6 | 2 | 0.993 |
+| R4-G7 | 2 | 1.000 |
+| R4-G8 | 2 | 1.000 |
+| R4-G9 | 2 | 1.000 |
+| R4-G10 | 2 | 0.993 |
+
+Output of `stats.mjs`:
+
+```text
+n: 10
+mean: 0.999
+min: 0.993
+max: 1.000
+sd: 0.003
+mean_prev: 0.998
+sd_prev: 0.003
+spread: 0.003
+delta: 0.001
+decision: stop
+```
+
+Arithmetic check: all ok. `reports.mjs` exits 0.
+Outliers: none. The median total is 1.000. The largest distance is 0.007, and the limit is 0.050.
+First-gap counts: C4 2/10 (G6, G10). The other 8 graders name no gap.
+Verified findings, at `39370e90`, not fixed: `references/skill.md:93-95`, the finding of Rounds 2 and 3.
+Rejected findings: none. Citation errors: none.
+Isolation: the scan of the tool calls found no read of another report, of `grades.md`, or of a web page.
+
+## Comparison with the baseline
+
+| Criterion | Weight | Baseline | Round 1 | Round 2 | Round 3 | Round 4, final | Change |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| C1 frontmatter of `builder` | 0.09 | 0.833 | 1.000 | 1.000 | 1.000 | 1.000 | +0.167 |
+| C2 description of `builder` | 0.09 | 0.843 | 1.000 | 1.000 | 1.000 | 1.000 | +0.157 |
+| C3 progressive disclosure | 0.07 | 1.000 | 1.000 | 1.000 | 0.993 | 1.000 | 0.000 |
+| C4 instruction quality | 0.07 | 0.700 | 0.960 | 0.950 | 0.980 | 0.980 | +0.280 |
+| C5 teaches valid frontmatter | 0.11 | 0.364 | 1.000 | 1.000 | 1.000 | 1.000 | +0.636 |
+| C6 teaches trigger tests | 0.09 | 0.256 | 1.000 | 1.000 | 1.000 | 1.000 | +0.744 |
+| C8 teaches context economy | 0.07 | 0.628 | 1.000 | 1.000 | 1.000 | 1.000 | +0.372 |
+| C9 teaches instruction patterns | 0.08 | 0.259 | 1.000 | 1.000 | 1.000 | 1.000 | +0.741 |
+| C10 teaches scripts | 0.07 | 0.275 | 1.000 | 1.000 | 1.000 | 1.000 | +0.725 |
+| C11 teaches output evals | 0.10 | 0.000 | 1.000 | 1.000 | 1.000 | 1.000 | +1.000 |
+| C12 validator and fix loop | 0.06 | 0.400 | 1.000 | 1.000 | 1.000 | 1.000 | +0.600 |
+| C13 canonical source | 0.04 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 0.000 |
+| C14 accurate claims | 0.03 | 0.750 | 1.000 | 1.000 | 1.000 | 1.000 | +0.250 |
+| C15 dispatch and open decisions | 0.03 | 0.500 | 1.000 | 1.000 | 1.000 | 1.000 | +0.500 |
+| **Mean total** | 1.00 | **0.518** | **0.997** | **0.997** | **0.998** | **0.999** | **+0.481** |
+
+No final criterion mean is below its baseline.
+
+C3 was 0.993 in Round 3, below its baseline of 1.000. One grader scored 0.929 for `SKILL.md:206`, a line that Rounds 1, 2, and 4 also have. The other 39 reports of this task give C3 the full score, so the difference is grader noise.
+
+The score measures the text against the rubric. Two checks show its limit. `evidence/real-task.md` has a control in which the baseline `builder` also gives a valid skill. The code review found 4 defects that no grader named.

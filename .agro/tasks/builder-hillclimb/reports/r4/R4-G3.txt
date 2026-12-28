@@ -1,0 +1,21 @@
+grader: R4-G3
+score: 1.000
+C1: 1.000 — a1 b1 c1 d1 e1 f1; name "builder" equals its directory, parsed description is 774 characters, allowed-tools is one space-separated string, argument-hint is a client extension
+C2: 1.000 — a1 b1 c1 d1 e1 f1 g1; "TRIGGER when", need-only contexts such as "stop repeating a mistake" (SKILL.md:8), and exclusions routed to /audit skills, /prd, /grade (SKILL.md:10-12)
+C3: 1.000 — a1 b1 c1 d1 e1 f1 g1; 282 lines, 15531 bytes / 4 = 3883 tokens, three existing one-level references loaded by type (SKILL.md:31-37)
+C4: 1.000 — a1 b1 c1 d1 e1 (10/10); ordered procedure per type, exact commands for fragile steps, no choice without a rule found, and the first 10 prohibitions (SKILL.md:21,72,110,117,173,199,236,258,267; skill.md:27) all carry a reason
+C5: 1.000 — a1 b1 c1 d1 e1 f1 g1 in both routes; the frontmatter table states every rule (SKILL.md:122-130), with no contradiction in any reference
+C6: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 i1 in both routes; description rules (SKILL.md:134-140) and trigger test with three runs, a rate, and a held-out set (SKILL.md:222-240)
+C8: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes; scope and economy rules (SKILL.md:103-108) and structure rules (SKILL.md:144-152)
+C9: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes; pattern table with conditions (SKILL.md:158-164), and procedure, default, and fragility rules (SKILL.md:109-113)
+C10: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 i1 j1 k1 in both routes; shared script rules (SKILL.md:168-186)
+C11: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes; test cases, edge case, baseline, clean context, assertions, evidence, trace-based revision, and rerun (SKILL.md:246-265)
+C12: 1.000 — a1 b1 c1 d1 e1; pinned "agentskills validate" command (SKILL.md:193) and fix, rerun, pass-or-report-failed rule (SKILL.md:213-215)
+C13: 1.000 — a1 b1 c1 d1; .agro/skills/ is canonical (SKILL.md:68-70), no provider-path edits (SKILL.md:117), local AGENTS.md wins (SKILL.md:66-67), link check (SKILL.md:209-210)
+C14: 1.000 — 0 errors; provider links, link-providers.sh --check, registry-portability.sh and .md, record.sh, and the named skills are all confirmed at eae6f0bf
+C15: 1.000 — a1 b1 c1 d1 e1; type table, usage and stop (SKILL.md:33-45), question condition (SKILL.md:95-97), a report template per type, and open decisions (SKILL.md:282)
+top_gaps:
+1. none — no item scored below 1
+2. none — no item scored below 1
+3. none — no item scored below 1
+citation_errors: none
