@@ -29,6 +29,32 @@
         "CHANGELOG.md",
         ".agro/tasks/slack-watcher-leak/evidence/manual-review.md"
       ]
+    },
+    {
+      "id": "US-002",
+      "title": "Restart the bridge after a stale-ctx exit of pi 1.11.0",
+      "description": "As an operator, I want the supervisor to restart the real bridge after a stale-ctx line so that Slack stays online.",
+      "acceptanceCriteria": [
+        "The D2 stub sets its process title to `pi` and exits 0 on SIGTERM. The D2 test fails on the script of commit 3bc52d1e and passes on the fixed script. `evidence/manual-review.md` records both runs.",
+        "The watcher signals the bridge by its own PID. The script contains no `pkill -f`.",
+        "A stale-triggered exit with status 0 restarts the bridge. A clean exit with status 0 and no stale-ctx line stops the supervisor.",
+        "`shellcheck -S warning .devcontainer/client-slack-supervise.sh` exits 0.",
+        "Typecheck passes."
+      ],
+      "priority": 2,
+      "passes": true,
+      "commit": "699f09f37711374bcf3759cb6dc66a75f0953acc",
+      "notes": "D2 executed: the D2 test exits 1 with the script of 3bc52d1e and exits 0 with the fixed script, against a stub with the title and SIGTERM behavior of pi 1.11.0. Own PID and no pkill -f executed: diff and entrypoint.test.ts assertion. Stale exit restarts and clean exit stops executed: same test file. shellcheck -S warning executed: exit 0. Typecheck executed: exit 0. A real pi and the live gateway were not run.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".devcontainer/client-slack-supervise.sh",
+        ".agro/scripts/__tests__/slack-supervise-watcher.test.ts",
+        ".agro/scripts/__tests__/entrypoint.test.ts",
+        "CHANGELOG.md",
+        ".agro/tasks/slack-watcher-leak/evidence/manual-review.md"
+      ]
     }
   ],
   "pr": 1884

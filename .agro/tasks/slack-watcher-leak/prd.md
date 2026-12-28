@@ -19,7 +19,21 @@ The operator approved this fix before the plan existed.
 - [ ] `CHANGELOG.md` has one new entry under `## [Unreleased]` § Fixed.
 - [ ] Typecheck passes.
 
+### US-002: Restart the bridge after a stale-ctx exit of pi 1.11.0
+
+**Description:** As an operator, I want the supervisor to restart the real bridge after a stale-ctx line so that Slack stays online.
+
+**Acceptance Criteria:**
+
+- [ ] The D2 stub sets its process title to `pi` and exits 0 on SIGTERM. The D2 test fails on the script of commit 3bc52d1e and passes on the fixed script. `evidence/manual-review.md` records both runs.
+- [ ] The watcher signals the bridge by its own PID. The script contains no `pkill -f`.
+- [ ] A stale-triggered exit with status 0 restarts the bridge. A clean exit with status 0 and no stale-ctx line stops the supervisor.
+- [ ] `shellcheck -S warning .devcontainer/client-slack-supervise.sh` exits 0.
+- [ ] Typecheck passes.
+
 ## Summary
+
+The operator added US-002 after the code review. Pi 1.11.0 sets its process title to `pi`, so `pkill -f` does not match it. Pi exits 0 on SIGTERM, and the supervisor stops on exit status 0.
 
 The supervisor kills the watcher subshell, then runs `pkill -P "$WD"`. The subshell is dead at that point, so its children belong to PID 1 and `pkill -P` finds none. `tail -F` never exits on its own.
 
@@ -59,8 +73,6 @@ The worker makes the smallest change. The worker deletes cleanup code that has n
 ## Out of Scope
 
 - The heartbeat `sleep` child has the same kill order. Each orphan ends after `GATEWAY_HEARTBEAT_INTERVAL` seconds, so the count stays bounded.
-- The scope of the `pkill -f` pattern stays unchanged.
-
 ## Open Questions
 
 None
