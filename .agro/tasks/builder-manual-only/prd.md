@@ -31,8 +31,8 @@ During the run, the operator replaced the scope (YAGNI): `builder` is for skills
 
 **Acceptance Criteria:**
 
-- [ ] `evidence/samples.md` records the sample task, the `builder` revision, and the brief of the worker.
-- [ ] The skill of a fresh worker with `builder` at `9b3f288c` has no `disable-model-invocation: true`, and the worker ran before a commit changed `builder`.
+- [x] `evidence/samples.md` records the sample task, the `builder` revision, and the brief of the worker.
+- [x] The skill of a fresh worker with `builder` at `9b3f288c` has no `disable-model-invocation: true`, and the worker ran before a commit changed `builder`.
 
 ### US-002: Reduce `builder` to skills with one manual-only rule
 

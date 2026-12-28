@@ -14,12 +14,13 @@
         "The skill of a fresh worker with `builder` at `9b3f288c` has no `disable-model-invocation: true`, and the worker ran before a commit changed `builder`."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed: evidence/samples.md records the task, the revision, and the brief. grep for disable-model-invocation in the sample 1 skill exits 1, so the rule is missing. git log origin/development.. -- .agro/skills/builder was empty after the sample ran. The supervisor changed the scope after the plan commit: builder is for skills only.",
       "dependsOn": [],
       "files": [
         ".agro/tasks/builder-manual-only/evidence/"
-      ]
+      ],
+      "commit": "3a0fd340"
     },
     {
       "id": "US-002",
