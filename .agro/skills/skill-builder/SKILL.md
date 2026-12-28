@@ -50,11 +50,13 @@ because a skill loads only when its description matches.
 A side effect is a step that changes state beyond the project files that belong to the
 task in progress. Examples are a delete from a shared registry, a write to a data
 store, a new branch, a push, a deploy, and a post to a service. A command that changes a
-shared registry or a data store is a side effect also when the project holds its file.
-The following are not side effects: a read-only command, a local test run, a scratch
-file, a local cache, a local change that the same run undoes, a convention for code that
-the operator asked for, and an edit to project files that belongs to the task, such as
-the docs or the changelog entry that a convention requires with a code change.
+shared registry or a data store is a side effect also when the project holds its file. A
+command that deletes files or discards uncommitted work is a side effect also inside the
+project, unless the same run created those files or changes. The following are not side
+effects: a read-only command, a local test run, a scratch file, a local cache, a local
+change that the same run undoes, a convention for code that the operator asked for, and an
+edit to the content of project files that belongs to the task, such as removed code lines,
+or the docs or the changelog entry that a convention requires with a code change.
 
 **A skill with one side effect or more sets `disable-model-invocation: true`. A skill
 without a side effect does not set the field.** Nothing else changes this result: not a
@@ -63,12 +65,13 @@ the field, the model can load the skill and start the side effect with no operat
 request. If the guidance also needs automatic loading, report a split into two skills as
 an open decision.
 
-For an existing skill, apply the rule when the edit adds a side effect. Otherwise keep the
-current mode, or set the mode that the operator requests. Before you change an existing
-skill to manual-only, search for each skill or agent that invokes the skill, and report
-each caller as an open decision, because the model can then no longer load the skill for
-that caller. Report each change of mode. If the final mode lets the model start a side
-effect, name the side effect as an open decision, not as a failed check.
+For an existing skill, apply the rule when the edit adds a side effect or removes the last
+one. Otherwise keep the current mode, or set the mode that the operator requests. Before
+you change an existing skill to manual-only, search for each skill or agent that invokes
+the skill, and report each caller as an open decision, because the model can then no
+longer load the skill for that caller. Report each change of mode. If the final mode lets
+the model start a side effect, name the side effect as an open decision, not as a failed
+check.
 
 ## Protocol
 
