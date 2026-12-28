@@ -9,7 +9,7 @@ Purpose: `builder` makes an agent author and refine skills, command skills, and 
 
 C13 to C15 are repository criteria. `sources.md` holds the quote behind each criterion.
 
-Rubric version: 1 (draft 2).
+Rubric version: 1 (draft 3).
 
 ## How to score
 
@@ -163,7 +163,7 @@ Calculate the deduction in this order:
 
 1. A contradicted item earns -1 in each route that reads the text. Both routes read `SKILL.md`.
 2. The item value is the mean of the two routes.
-3. A contradiction that only `references/rule.md` contains subtracts 0.5 one time from the item sum.
+3. For each item that only `references/rule.md` contradicts, subtract 0.5 one time from the item sum.
 4. The lowest criterion score is 0.
 
 - **1:** All 7 items are taught, with no contradiction.
@@ -214,7 +214,7 @@ Overlap: C8 owns the removal of general knowledge from the text. C9 owns the got
 
 ### C8 — Teaches context economy and scope (0.07)
 
-Source: [Best practices § Spending context wisely](https://agentskills.io/skill-creation/best-practices#spending-context-wisely), [§ Design coherent units](https://agentskills.io/skill-creation/best-practices#design-coherent-units), [§ Aim for moderate detail](https://agentskills.io/skill-creation/best-practices#aim-for-moderate-detail), [Specification § Progressive disclosure](https://agentskills.io/specification#progressive-disclosure), [§ File references](https://agentskills.io/specification#file-references), [Using scripts § Referencing scripts from `SKILL.md`](https://agentskills.io/skill-creation/using-scripts#referencing-scripts-from-skill-md)
+Source: [Best practices § Spending context wisely](https://agentskills.io/skill-creation/best-practices#spending-context-wisely), [§ Design coherent units](https://agentskills.io/skill-creation/best-practices#design-coherent-units), [§ Aim for moderate detail](https://agentskills.io/skill-creation/best-practices#aim-for-moderate-detail), [§ Structure large skills with progressive disclosure](https://agentskills.io/skill-creation/best-practices#structure-large-skills-with-progressive-disclosure), [Specification § Progressive disclosure](https://agentskills.io/specification#progressive-disclosure), [§ File references](https://agentskills.io/specification#file-references), [Using scripts § Referencing scripts from `SKILL.md`](https://agentskills.io/skill-creation/using-scripts#referencing-scripts-from-skill-md)
 
 Inspect: `SKILL.md`, `references/skill.md`, and `references/command.md`. All items are SHOULD items.
 

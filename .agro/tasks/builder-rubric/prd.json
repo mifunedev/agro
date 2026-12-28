@@ -71,6 +71,5 @@
         ".agro/tasks/builder-rubric/prd.md"
       ]
     }
-  ],
-  "blocked": "Supervisor context directive: idle at a safe stop until the supervisor re-grounds the advisor"
+  ]
 }

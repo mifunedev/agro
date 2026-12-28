@@ -52,6 +52,7 @@ The repository sources are root `AGENTS.md`, `.agro/skills/builder/SKILL.md`, an
 | C8 | BP § Add what the agent lacks, omit what it knows | `Would the agent get this wrong without this instruction?` |
 | C8 | BP § Aim for moderate detail | `Overly comprehensive skills can hurt more than they help` |
 | C8 | BP § Structure large skills with progressive disclosure | `under 500 lines and 5,000 tokens` |
+| C8 | BP § Structure large skills with progressive disclosure | `The key is telling the agent *when* to load each file.` |
 | C8 | SPEC § File references | `use relative paths from the skill root` |
 | C8 | SCRIPT § Referencing scripts from `SKILL.md` | `Use **relative paths from the skill directory root** to reference bundled files.` |
 | C9 | BP § Patterns for effective instructions | `Not every skill needs all of them` |

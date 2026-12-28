@@ -67,6 +67,13 @@ C1, C2, C4, C5, and C14 had a majority objection.
 | C11 | Add human review and timing data. | Seven reviewers named one or both omissions (G1, G2, G3, G4, G6, G8, G10). All seven called the omission acceptable or not blocking. |
 | C12 (c) | G9: 0.5 for "enforce" with no stated fix. | "Enforce" names no fix, so item rule 2 gives 0. G4 asked for 0. |
 
+### Draft 3
+
+The advisor made two changes after draft 2 and before round 2:
+
+- C5, calculation step 3, deducts 0.5 for each item that only `references/rule.md` contradicts. The step in draft 2 was ambiguous for two contradicted items.
+- C8 has one more source link, for item (g).
+
 ## Round 2
 
 Pending.
