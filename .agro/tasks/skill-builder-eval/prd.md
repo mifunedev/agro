@@ -93,6 +93,8 @@ The advisor fixed these decisions before the first grader ran.
 5. **Blind graders.** The brief gives a path and a SHA. The brief does not say which revision is current, older, or defective.
 6. **Council shape.** Each round has 4 Claude graders and 1 Codex grader in slot G5, so each round has the same model mix.
 7. **Majority.** A majority objection is 3 or more of 5 reviewers. After round 3, a criterion with a majority objection leaves the rubric, and its weight goes to the other criteria in proportion.
+8. **Basis of the side-effect criterion.** The approved task brief names the section "Side-effect rule" of `.agro/skills/skill-builder/SKILL.md` as the basis. The operator decision in `.agro/tasks/builder-manual-only/prd.md` covers new skills only. The items on a definition, an edit, and callers come from the section, so they favor a subject that has the section.
+9. **Three gaps.** `grades.md` reports the gap with the side-effect criterion, without it, and with only its three items on new skills. The gate rule of decision 2 does not change. If the gate passes only with the full criterion, the PR says so and does not claim general discrimination.
 
 ## Test Plan (TDD)
 
@@ -131,3 +133,6 @@ None.
 - [ ] D4: the PR maps D1 to D3 to evidence, with Lessons and proposed fixes, and is ready on green CI. The operator merges.
 
 ## Lessons
+
+- **A reviewer read a forbidden file.** In council round 1, reviewer G1 printed the sections "Decisions" and "Lessons" of `.agro/tasks/builder-manual-only/prd.md` before its vote. The brief forbade other task folders. G1 disclosed the read. The advisor rejected the report before it saw the votes of G2 and G3, and a fresh reviewer, G1b, replaced G1 with the same brief. The votes of G1 do not count. Its findings were input for draft 2. The rubric names that file as a source, and the name can invite the read.
+- **A tool list can break a message boundary.** The first runner of the real tasks left the message, notification, and schedule tools active in the nested sessions. The worker found this before a measured session, and the runner now blocks these tools.
