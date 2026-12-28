@@ -36,8 +36,8 @@
         "`rubric.md` has the line `Rubric version: 1.`, and its commit precedes the baseline round."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Part 1 accepted by the advisor at 7d39aeb7 (draft 2). Executed: reviews/v1 identical to the source copies; weight sum n=15 sum=1.00; tally matches consensus.md; no .agro/skills change. Open: round 2 vote and freeze. Round 2 vote on draft 3 (c5b79961): 10/10 reports; objections C14 8, C7 7, C4 2, item_rules 2, all others 0. C14 failed twice, so the contract stops the task before the freeze. Supervisor direction: run round 3 on draft 4; remove a criterion that keeps a majority objection after round 3 and spread its weight in proportion; no round 4.",
+      "passes": true,
+      "notes": "Executed by the advisor: 30/30 review reports in the record; tally per round matches consensus.md; round 3 on draft 4 (78b66b20): C7 8/10 objections and removed under the supervisor rule, C4 3, C8 1, all others 0. rubric.md at d611b950: n=14 sum=1.00, headings match the table, diff to draft 4 only removes C7 and rescales weights. Limit: no reviewer voted on the rescaled weights.",
       "dependsOn": [
         "US-001"
       ],
@@ -47,7 +47,8 @@
         ".agro/tasks/builder-rubric/consensus.md",
         ".agro/tasks/builder-rubric/sources.md",
         ".agro/tasks/builder-rubric/reviews/"
-      ]
+      ],
+      "commit": "d611b950"
     },
     {
       "id": "US-003",
@@ -60,8 +61,8 @@
         "`git diff --name-only origin/development...HEAD -- .agro/skills` prints nothing."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed by the advisor: 10/10 reports identical to the grader output; reports.mjs exit 0; stats.mjs mean 0.518, min 0.505, max 0.523, sd 0.006; no outlier; no .agro/skills change in origin/development...HEAD. Findings 1 and 2 of grades.md read at eae6f0bf by the advisor; grades.md is complete by reading.",
       "dependsOn": [
         "US-002"
       ],
@@ -69,7 +70,9 @@
         ".agro/tasks/builder-rubric/grades.md",
         ".agro/tasks/builder-rubric/reports/",
         ".agro/tasks/builder-rubric/prd.md"
-      ]
+      ],
+      "commit": "6a45ca31"
     }
-  ]
+  ],
+  "blocked": "Supervisor context directive: idle after D3. Do not push or open the PR until the supervisor re-grounds the advisor."
 }
