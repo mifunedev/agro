@@ -14,7 +14,7 @@
         "D2: a test writes one `ctx is stale` line to the log, and asserts that the stale file exists, that the bridge process ends, and that the supervisor starts the bridge again.",
         "No test signals a process that the test did not start.",
         "`shellcheck -S warning .devcontainer/client-slack-supervise.sh` exits 0.",
-        "`CHANGELOG.md` has one new entry under `## [Unreleased]` \u00a7 Fixed.",
+        "`CHANGELOG.md` has one new entry under `## [Unreleased]` § Fixed.",
         "Typecheck passes."
       ],
       "priority": 1,
@@ -42,7 +42,7 @@
         "Typecheck passes."
       ],
       "priority": 2,
-      "passes": true,
+      "passes": false,
       "commit": "699f09f37711374bcf3759cb6dc66a75f0953acc",
       "notes": "D2 executed: the D2 test exits 1 with the script of 3bc52d1e and exits 0 with the fixed script, against a stub with the title and SIGTERM behavior of pi 1.11.0. Own PID and no pkill -f executed: diff and entrypoint.test.ts assertion. Stale exit restarts and clean exit stops executed: same test file. shellcheck -S warning executed: exit 0. Typecheck executed: exit 0. A real pi and the live gateway were not run.",
       "dependsOn": [
@@ -54,7 +54,8 @@
         ".agro/scripts/__tests__/entrypoint.test.ts",
         "CHANGELOG.md",
         ".agro/tasks/slack-watcher-leak/evidence/manual-review.md"
-      ]
+      ],
+      "rounds": 1
     }
   ],
   "pr": 1884
