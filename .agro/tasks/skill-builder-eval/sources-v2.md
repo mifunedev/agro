@@ -74,6 +74,8 @@ The rubric marks both items as inferences.
 
 S8 is also an inference. The page gives a default with an alternative, and S8 asks which of the two wins on request.
 
+C17 is not in the frozen rubric, `rubric-v2.md`. The council removed C17 after round 3. The C17 rows in the two quote tables and the note on S8 belong to the draft only. In the row "C17, C18", the source still applies to C18.
+
 ## Repository quotes
 
 These criteria have the label "Repository criterion" in the rubric.
