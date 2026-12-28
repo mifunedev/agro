@@ -37,7 +37,7 @@
       ],
       "priority": 2,
       "passes": false,
-      "notes": "",
+      "notes": "Part 1 accepted by the advisor at 7d39aeb7 (draft 2). Executed: reviews/v1 identical to the source copies; weight sum n=15 sum=1.00; tally matches consensus.md; no .agro/skills change. Open: round 2 vote and freeze.",
       "dependsOn": [
         "US-001"
       ],
@@ -71,5 +71,6 @@
         ".agro/tasks/builder-rubric/prd.md"
       ]
     }
-  ]
+  ],
+  "blocked": "Supervisor context directive: idle at a safe stop until the supervisor re-grounds the advisor"
 }
