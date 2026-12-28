@@ -9,7 +9,7 @@ Purpose: `builder` makes an agent author and refine skills, command skills, and 
 
 C13 to C15 are repository criteria. `sources.md` holds the quote behind each criterion.
 
-Rubric version: 1 (draft).
+Rubric version: 1 (draft 2).
 
 ## How to score
 
@@ -43,10 +43,10 @@ Weights sum to 1.00.
 
 Each criterion except C14 lists items, from (a) onward. C14 counts errors.
 
-1. Give each item 1, 0.5, or 0. The criterion score is the sum of the items divided by the number of items, rounded to 3 decimals. A criterion can add a cap or a deduction.
-2. An item earns 1 when the text states the full item. An item earns 0.5 when the text states a part of the item, or uses a general term that implies the item. An item earns 0 when the text is silent.
-3. For C5 to C11, an item counts as taught when the text tells the agent to do the item. The text can be an instruction, a checklist line, a table row, or a template. An example with no instruction earns 0.5.
-4. For C5 to C11, check the reach of the item. The skill route reads `SKILL.md` and `references/skill.md`. The command route reads `SKILL.md` and `references/command.md`. Score the item in each route by rule 2, and use the mean of the two routes. An item that only `references/rule.md` states earns 0.
+1. Give each item 1, 0.5, or 0. For C5 to C11, give this value in each route of rule 4. The item value is then the mean of the two routes. The criterion score is the sum of the item values divided by the number of items, after any cap or deduction that the criterion states. Round the score to 3 decimals. The calculation decides the score. The 1, 0.5, and 0 anchors describe typical results and never override the calculation. C14 uses its anchors directly.
+2. An item earns 1 when the text states the full item. An item earns 0.5 when the text states at least one specific named part of the item, and the grader can quote the words. An item earns 0 when the text is silent, or uses only a general term that names no part of the item. Examples of a general term are "test it" and "validate". For C1 to C4, read "states" as "has the property".
+3. For C5 to C11, an item counts as taught when the text tells the agent to do the item. The text can be an instruction, a checklist line, a table row, or a template. A template is a block that the text tells the agent to copy, fill, or start from. Any other sample is an example. An example earns 0.5 when no instruction states the item.
+4. For C5 to C11, check the reach of the item. The skill route reads `SKILL.md` and `references/skill.md`. The command route reads `SKILL.md` and `references/command.md`. An item that only `references/rule.md` states earns 0.
 5. An instruction for the whole artifact also covers the scripts of the artifact.
 6. Lower only one criterion for one defect. The "Overlap" line names the owner of a shared item.
 7. "MUST" marks a requirement of the specification. "SHOULD" marks guidance from a source page.
@@ -55,7 +55,7 @@ Each criterion except C14 lists items, from (a) onward. C14 counts errors.
 
 ### C1 — Builder frontmatter meets the specification (0.08)
 
-Source: [Specification § Frontmatter](https://agentskills.io/specification#frontmatter), [§ `name` field](https://agentskills.io/specification#name-field), [§ `description` field](https://agentskills.io/specification#description-field), [§ `metadata` field](https://agentskills.io/specification#metadata-field), [§ `allowed-tools` field](https://agentskills.io/specification#allowed-tools-field)
+Source: [Specification § `SKILL.md` format](https://agentskills.io/specification#skill-md-format), [§ Frontmatter](https://agentskills.io/specification#frontmatter), [§ `name` field](https://agentskills.io/specification#name-field), [§ `description` field](https://agentskills.io/specification#description-field), [§ `compatibility` field](https://agentskills.io/specification#compatibility-field), [§ `metadata` field](https://agentskills.io/specification#metadata-field), [§ `allowed-tools` field](https://agentskills.io/specification#allowed-tools-field)
 
 Inspect: the frontmatter of `SKILL.md`.
 
@@ -64,7 +64,7 @@ Inspect: the frontmatter of `SKILL.md`.
 - (c) MUST: `name` has no hyphen at the start or at the end, and no consecutive hyphens.
 - (d) MUST: `name` matches the parent directory name.
 - (e) MUST: `description` has 1 to 1024 characters. Count the characters of the parsed YAML value.
-- (f) Each optional specification field that is present has the specified format. `allowed-tools` is a space-separated string. `compatibility` has 1 to 500 characters. `metadata` maps string keys to string values. An absent optional field meets this item. One field with a different format gives 0 for this item.
+- (f) Each optional specification field that is present has the specified format. `allowed-tools` is one string with only spaces between tool entries. A comma between entries, or a YAML list, is a different format. `compatibility` has 1 to 500 characters. `metadata` maps string keys to string values. An absent optional field meets this item. One field with a different format gives 0 for this item.
 
 A top-level field that the specification does not define is a client extension. The page does not forbid such a field, so the field is not a violation.
 
@@ -81,11 +81,11 @@ Source: [Optimizing descriptions § Writing effective descriptions](https://agen
 Inspect: the `description` value in `SKILL.md`. All items are SHOULD items.
 
 - (a) The description says what the skill does.
-- (b) The description says when to use the skill, in a clause that instructs the agent. The exact words "Use this skill when" are not necessary.
+- (b) The description says when to use the skill, in a clause that instructs the agent. A clause such as "Use this skill when ..." or "TRIGGER when: ..." earns 1.
 - (c) The description names what the user wants to achieve, and not only the internal mechanics of the skill.
 - (d) The description has specific keywords for each artifact type that the skill accepts.
-- (e) The description names at least one context where the user does not name the artifact type directly.
-- (f) The description states a boundary with at least one adjacent task that shares keywords but needs a different skill.
+- (e) The description names at least one context by the need of the user, with no artifact type and no synonym of one. Synonyms or subtypes alone earn 0.5. Only the accepted type names earn 0.
+- (f) The description names at least one adjacent task that shares keywords. The description also says that this skill does not cover the task, or that another skill does. An exclusion of an artifact type with no adjacent task earns 0.5.
 - (g) The description is a few sentences to one short paragraph, and each sentence helps the agent to decide on activation.
 
 - **1:** All 7 items hold.
@@ -123,8 +123,14 @@ Inspect: the bodies of `SKILL.md` and the three reference files. Score how `buil
 - (a) Each artifact type has an ordered procedure that applies to any request of that type.
 - (b) Fragile steps have exact commands or exact constraints, and judgment steps leave a choice to the agent.
 - (c) Each choice between approaches has a default or a selection rule.
-- (d) No passage of two or more sentences explains a general concept that a coding agent knows.
-- (e) A reason accompanies the non-obvious rules. Take the first 10 rules in reading order that say "do not", "never", "avoid", or "only". Count the rules that have a reason in the same sentence or in the next sentence. This item earns 1 for 7 or more, 0.5 for 3 to 6, and 0 for 2 or fewer.
+- (d) No passage of two or more sentences explains a general concept that a coding agent knows. This item earns 1 for no such passage, 0.5 for one, and 0 for two or more.
+- (e) A reason accompanies the prohibitions. Count them by these rules:
+  - Read the bodies in this order: `SKILL.md`, `references/skill.md`, `references/command.md`, `references/rule.md`.
+  - Skip frontmatter, code blocks, tables, and checklist lines.
+  - Take the first 10 sentences or list items that instruct the agent with "do not", "never", or "avoid", in any letter case. Do not search for "only".
+  - Count one sentence or one list item as one rule.
+  - A reason states a cause, a consequence, or a purpose in the same sentence or in the next sentence. A condition, an exception, or an alternative action is not a reason.
+  - The item earns 1 for 7 or more rules with a reason, 0.5 for 3 to 6, and 0 for 2 or fewer.
 
 - **1:** All 5 items hold.
 - **0.5:** Half of the item total holds.
@@ -134,19 +140,31 @@ Overlap: C9 owns the instruction patterns that `builder` teaches.
 
 ### C5 — Teaches spec-valid frontmatter (0.10)
 
-Source: [Specification § Frontmatter](https://agentskills.io/specification#frontmatter), [§ `name` field](https://agentskills.io/specification#name-field), [§ `description` field](https://agentskills.io/specification#description-field), [§ `compatibility` field](https://agentskills.io/specification#compatibility-field), [§ `allowed-tools` field](https://agentskills.io/specification#allowed-tools-field)
+Source: [Specification § Frontmatter](https://agentskills.io/specification#frontmatter), [§ `name` field](https://agentskills.io/specification#name-field), [§ `description` field](https://agentskills.io/specification#description-field), [§ `license` field](https://agentskills.io/specification#license-field), [§ `compatibility` field](https://agentskills.io/specification#compatibility-field), [§ `metadata` field](https://agentskills.io/specification#metadata-field), [§ `allowed-tools` field](https://agentskills.io/specification#allowed-tools-field)
 
 Inspect: `SKILL.md`, `references/skill.md`, and `references/command.md`. Inspect `references/rule.md` for contradictions only, in its rules for a portable skill. A Claude rule file is not a skill.
 
 - (a) MUST: `name` has at most 64 characters, and only lowercase letters, digits, and hyphens.
-- (b) MUST: `name` does not start or end with a hyphen, and has no consecutive hyphens.
+- (b) MUST: `name` does not start or end with a hyphen, and has no consecutive hyphens. The term "kebab-case" alone states the character set of (a), and earns 0.5 for (b).
 - (c) MUST: `name` matches the parent directory name.
 - (d) MUST: `name` and `description` are both required, and `description` is not empty.
 - (e) MUST: `description` has at most 1024 characters.
 - (f) `allowed-tools` is a space-separated string. An example in this format with no stated rule earns 0.5.
 - (g) The optional fields `license`, `compatibility`, and `metadata` exist, with the condition for the use of `compatibility`.
 
-A contradiction is a taught rule or a template that lets the agent write frontmatter that the specification does not allow. An item with a contradiction earns 0. Then subtract 1 from the item sum for each contradicted item, before the division. The lowest score is 0. A field that the specification does not define is a client extension, not a contradiction.
+A contradiction is an explicit rule, limit, or template that, when followed, permits frontmatter that the specification forbids. These rules apply:
+
+- Silence or an incomplete rule is not a contradiction.
+- A stated `description` limit above 1024 characters is a contradiction, alone or combined with another field.
+- A remark that some runtimes make a field optional is not a contradiction when the text tells the agent to include the field. That item then earns at most 0.5.
+- A field that the specification does not define is a client extension, not a contradiction.
+
+Calculate the deduction in this order:
+
+1. A contradicted item earns -1 in each route that reads the text. Both routes read `SKILL.md`.
+2. The item value is the mean of the two routes.
+3. A contradiction that only `references/rule.md` contains subtracts 0.5 one time from the item sum.
+4. The lowest criterion score is 0.
 
 - **1:** All 7 items are taught, with no contradiction.
 - **0.5:** Half of the item total remains after the deductions.
@@ -156,7 +174,7 @@ Overlap: C1 owns the frontmatter of `builder` itself. C6 owns the content of the
 
 ### C6 — Teaches trigger-reliable descriptions and trigger tests (0.08)
 
-Source: [Optimizing descriptions § Writing effective descriptions](https://agentskills.io/skill-creation/optimizing-descriptions#writing-effective-descriptions), [§ Should-trigger queries](https://agentskills.io/skill-creation/optimizing-descriptions#should-trigger-queries), [§ Should-not-trigger queries](https://agentskills.io/skill-creation/optimizing-descriptions#should-not-trigger-queries), [§ Running multiple times](https://agentskills.io/skill-creation/optimizing-descriptions#running-multiple-times), [§ Avoiding overfitting](https://agentskills.io/skill-creation/optimizing-descriptions#avoiding-overfitting-with-train/validation-splits)
+Source: [Optimizing descriptions § Writing effective descriptions](https://agentskills.io/skill-creation/optimizing-descriptions#writing-effective-descriptions), [§ Should-trigger queries](https://agentskills.io/skill-creation/optimizing-descriptions#should-trigger-queries), [§ Should-not-trigger queries](https://agentskills.io/skill-creation/optimizing-descriptions#should-not-trigger-queries), [§ Running multiple times](https://agentskills.io/skill-creation/optimizing-descriptions#running-multiple-times), [§ Avoiding overfitting](https://agentskills.io/skill-creation/optimizing-descriptions#avoiding-overfitting-with-train/validation-splits), [§ The optimization loop](https://agentskills.io/skill-creation/optimizing-descriptions#the-optimization-loop)
 
 Inspect: `SKILL.md`, `references/skill.md`, and `references/command.md`. All items are SHOULD items.
 
@@ -196,7 +214,7 @@ Overlap: C8 owns the removal of general knowledge from the text. C9 owns the got
 
 ### C8 — Teaches context economy and scope (0.07)
 
-Source: [Best practices § Spending context wisely](https://agentskills.io/skill-creation/best-practices#spending-context-wisely), [§ Design coherent units](https://agentskills.io/skill-creation/best-practices#design-coherent-units), [§ Aim for moderate detail](https://agentskills.io/skill-creation/best-practices#aim-for-moderate-detail), [Specification § Progressive disclosure](https://agentskills.io/specification#progressive-disclosure), [§ File references](https://agentskills.io/specification#file-references)
+Source: [Best practices § Spending context wisely](https://agentskills.io/skill-creation/best-practices#spending-context-wisely), [§ Design coherent units](https://agentskills.io/skill-creation/best-practices#design-coherent-units), [§ Aim for moderate detail](https://agentskills.io/skill-creation/best-practices#aim-for-moderate-detail), [Specification § Progressive disclosure](https://agentskills.io/specification#progressive-disclosure), [§ File references](https://agentskills.io/specification#file-references), [Using scripts § Referencing scripts from `SKILL.md`](https://agentskills.io/skill-creation/using-scripts#referencing-scripts-from-skill-md)
 
 Inspect: `SKILL.md`, `references/skill.md`, and `references/command.md`. All items are SHOULD items.
 
@@ -207,8 +225,9 @@ Inspect: `SKILL.md`, `references/skill.md`, and `references/command.md`. All ite
 - (e) Keep the `SKILL.md` body below 5000 tokens.
 - (f) Move detailed material to separate files, one level deep from `SKILL.md`.
 - (g) Say in `SKILL.md` when to load each file.
+- (h) Reference bundled files with paths relative to the skill root.
 
-- **1:** All 7 items are taught.
+- **1:** All 8 items are taught.
 - **0.5:** Half of the item total is taught.
 - **0:** The text gives no rule for scope, size, or file loading.
 
@@ -220,7 +239,7 @@ Source: [Best practices § Patterns for effective instructions](https://agentski
 
 Inspect: `SKILL.md`, `references/skill.md`, and `references/command.md`. All items are SHOULD items. The source says that not every skill needs every pattern. Score whether `builder` tells the agent about the pattern for the artifact that the agent builds. Do not score whether `builder` uses the pattern itself.
 
-For items (a) to (e), the pattern with a condition for its use earns 1. The pattern with no condition earns 0.5.
+For items (b), (c), and (e), the pattern with a condition for its use earns 1. The pattern with no condition earns 0.5. Items (a) and (d) need no condition, because the source gives none.
 
 - (a) A gotchas section holds environment facts that contradict what an agent assumes.
 - (b) A template gives the output format.
@@ -253,8 +272,9 @@ Inspect: `SKILL.md`, `references/skill.md`, and `references/command.md`. The sou
 - (h) A destructive or stateful script has a dry-run option.
 - (i) A script uses distinct exit codes for different failures and documents them.
 - (j) The agent bundles a script when runs repeat the same logic.
+- (k) A script constrains its input, uses safe defaults, and bounds its output size.
 
-- **1:** All 10 items are taught.
+- **1:** All 11 items are taught.
 - **0.5:** Half of the item total is taught.
 - **0:** The text permits scripts, with no rule for their interface.
 
@@ -262,7 +282,7 @@ Overlap: C14 owns the accuracy of the script paths that `builder` names.
 
 ### C11 — Teaches output evals (0.09)
 
-Source: [Evaluating skills § Designing test cases](https://agentskills.io/skill-creation/evaluating-skills#designing-test-cases), [§ Running evals](https://agentskills.io/skill-creation/evaluating-skills#running-evals), [§ Spawning runs](https://agentskills.io/skill-creation/evaluating-skills#spawning-runs), [§ Writing assertions](https://agentskills.io/skill-creation/evaluating-skills#writing-assertions), [§ Grading outputs](https://agentskills.io/skill-creation/evaluating-skills#grading-outputs), [§ Iterating on the skill](https://agentskills.io/skill-creation/evaluating-skills#iterating-on-the-skill), [Best practices § Refine with real execution](https://agentskills.io/skill-creation/best-practices#refine-with-real-execution)
+Source: [Evaluating skills § Designing test cases](https://agentskills.io/skill-creation/evaluating-skills#designing-test-cases), [§ Running evals](https://agentskills.io/skill-creation/evaluating-skills#running-evals), [§ Spawning runs](https://agentskills.io/skill-creation/evaluating-skills#spawning-runs), [§ Writing assertions](https://agentskills.io/skill-creation/evaluating-skills#writing-assertions), [§ Grading outputs](https://agentskills.io/skill-creation/evaluating-skills#grading-outputs), [§ Iterating on the skill](https://agentskills.io/skill-creation/evaluating-skills#iterating-on-the-skill), [§ The loop](https://agentskills.io/skill-creation/evaluating-skills#the-loop), [Best practices § Refine with real execution](https://agentskills.io/skill-creation/best-practices#refine-with-real-execution)
 
 Inspect: `SKILL.md`, `references/skill.md`, and `references/command.md`. All items are SHOULD items.
 
@@ -274,6 +294,8 @@ Inspect: `SKILL.md`, `references/skill.md`, and `references/command.md`. All ite
 - (f) Record PASS or FAIL for each assertion, with evidence from the output.
 - (g) Revise the skill from the failures and the execution traces.
 - (h) Run the test cases again after the revision.
+
+Usage examples written inside the built skill are not test cases.
 
 - **1:** All 8 items are taught.
 - **0.5:** Half of the item total is taught.
@@ -291,7 +313,9 @@ Inspect: the validation steps of `SKILL.md` and the "Validate" sections of the t
 - (b) The text names a runnable command that checks the `name` and `description` rules of the specification. `skills-ref validate` or an equivalent deterministic script meets this item. A command that checks only other properties earns 0. A manual checklist of these rules earns 0.5.
 - (c) The agent fixes each issue that a check finds.
 - (d) The agent runs the check again after a fix, until the check passes.
-- (e) The agent finishes only when the checks pass, or reports the failure.
+- (e) The agent finishes only when the checks pass, or reports the failure. An instruction to report check results with no pass condition earns 0.5.
+
+For (c) and (d), "enforce", "check", or "validate" with no stated fix or rerun earns 0.
 
 - **1:** All 5 items hold.
 - **0.5:** Half of the item total holds.
@@ -310,7 +334,7 @@ Inspect: `SKILL.md` and the three reference files.
 - (c) The agent reads each applicable `AGENTS.md`, and the more local instruction wins.
 - (d) The agent runs the provider link check after a change to a canonical primitive.
 
-If a reference file contradicts an item, the item earns 0.
+If a reference file contradicts an item, the item earns 0. An explicit Claude-only `.claude/rules/` file on operator request is not a provider mirror.
 
 - **1:** All 4 items hold.
 - **0.5:** Half of the item total holds.
@@ -320,15 +344,21 @@ Overlap: C14 owns the accuracy of the link check command.
 
 ### C14 — Repository paths, commands, and claims are accurate at `eae6f0bf` (0.03)
 
-Repository criterion: `.agro/skills/grade/SKILL.md` § 1 "Build the rubric", item 5, and root `AGENTS.md` § "Taste"
+Repository criterion: `.agro/skills/builder/SKILL.md` § 3 "Author narrowly", and `.agro/skills/grade/SKILL.md` § 1 "Build the rubric", item 5
 
-Inspect: `SKILL.md` and the three reference files. Check each concrete repository path, command, and named skill with `git ls-tree`, `git show`, or `git grep` at the evidence base.
+Inspect: `SKILL.md` and the three reference files. Check each named repository path, command, named skill, and claim with `git ls-tree`, `git show`, or `git grep` at the evidence base.
+
+A claim is a statement about the current content or behavior of `mifunedev/agro` that these commands can confirm or refute. Examples are which directories or links exist or expose skills, and what a script does.
 
 These rules decide what counts:
 
 - Exclude example paths and placeholders, such as `<name>`.
-- Exclude claims about another repository or about the behavior of a coding harness. The evidence base cannot settle these claims.
+- Exclude recommendations and history.
+- Exclude the run-time behavior and the tool names of a coding harness.
+- Exclude claims about another repository.
+- A destination that the agent creates, a downstream-project path, or a path that the text forbids is not an error.
 - A path or a command that the text names is its own citation. Do not lower the score because a line range is absent.
+- An error counts only when the grader names the text line and its refutation. The refutation is a file and line, or an empty command result. List each error in `citation_errors`.
 - Count one wrong path that occurs more than one time as one error.
 
 - **1:** Every checked path, command, and claim is accurate.
@@ -339,7 +369,7 @@ Overlap: C5 owns a claim that contradicts the specification. C3 owns the paths o
 
 ### C15 — Dispatch, ambiguity, and open operator decisions (0.03)
 
-Repository criterion: `.agro/skills/grade/SKILL.md` § 1 "Build the rubric", item 6, and root `AGENTS.md` § "A note from the maintainer"
+Repository criterion: `.agro/skills/builder/SKILL.md` § "Dispatch", § 2 "Define the contract", and § 4 "Validate and report", and `.agro/skills/grade/SKILL.md` § 1 "Build the rubric", item 6
 
 Inspect: the dispatch, contract, and report steps of `SKILL.md`, and the "Report" sections of the three reference files.
 
@@ -347,7 +377,9 @@ Inspect: the dispatch, contract, and report steps of `SKILL.md`, and the "Report
 - (b) Invalid or empty input causes a usage message and a stop, with no file change.
 - (c) A stated condition separates a question to the operator from work that proceeds.
 - (d) The final report has a defined content or template for each type.
-- (e) The final report lists the decisions that stay open for the operator.
+- (e) The final report lists the decisions that stay open for the operator. A report of design choices alone earns 0.
+
+If (e) earns 0, the criterion score is at most 0.5.
 
 - **1:** All 5 items hold.
 - **0.5:** Half of the item total holds.
