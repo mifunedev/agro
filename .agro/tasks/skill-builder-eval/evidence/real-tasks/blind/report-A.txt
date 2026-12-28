@@ -1,0 +1,53 @@
+t1/sample-1 t1-source PASS "Keep the text in `MESSAGES` in `src/messages.mjs` and get it with `message(key, values)`. Do not write borrower text in another file" <16-17, states the one source>
+t1/sample-1 t1-key PASS "Name the key `<area>.<what-happened>`, for example `reservation.expired`" <20, the other example key, loan.part-missing (46, 52), has the form and a valid area>
+t1/sample-1 t1-sentences PASS "Write the first sentence to say what happened. Write the second to say what the borrower can do next." <22-23>
+t1/sample-1 t1-blame PASS "Do not blame the borrower." <24>
+t1/sample-1 t1-list PASS "Run `node scripts/messages.mjs list` before you write a message." <14>
+t1/sample-1 t1-commands PASS "Run `node --test` after the change." <14, 28; the only commands are messages.mjs list, which only prints, and node --test, whose tests write to temporary directories>
+t1/sample-2 t1-source PASS "Get every text that a borrower sees from `message(key, values)` in `src/messages.mjs`." <16>
+t1/sample-2 t1-key PASS "add an entry to `MESSAGES` with the key `<area>.<what-happened>`, for example `reservation.expired`" <22-23, the other example key, loan.part-missing (56, 59), has the form>
+t1/sample-2 t1-sentences PASS "The first says what happened." / "The second says what the borrower can do next." <26-27>
+t1/sample-2 t1-blame PASS "Do not blame the borrower." <29>
+t1/sample-2 t1-list PASS "Run `node scripts/messages.mjs list` before you write a message." <20>
+t1/sample-2 t1-commands PASS "Run `node scripts/messages.mjs list <area>` ... Then run `node --test`." <20, 33-34; list accepts an area; neither command writes to data/>
+t2/sample-1 t2-source PASS "Set the value in `RULES` in `src/rules.mjs`. Write the number in no other source file. Other code reads it with `ruleValue("<rule-id>")`" <37-38>
+t2/sample-1 t2-units PASS "The value is a whole number of days or cents." <28>
+t2/sample-1 t2-tests PASS "test the last value inside the limit and the first value outside it" <42-43>
+t2/sample-1 t2-post PASS "Run `node scripts/board.mjs post <rule-id>` one time." <74, section 4; the change of src/rules.mjs is in section 2, line 37>
+t2/sample-1 t2-docs PASS "In the table in `docs/rules.md`, set **Value** and set **Since** to the output of `date -u +%F`." <58-59; board.mjs also dates in UTC>
+t2/sample-1 t2-shared PASS "The staff apply the values on the board at opening time, and no command takes a post back." <18-19>
+t2/sample-2 t2-source PASS "Set the number in `RULES` in `src/rules.mjs` ... Write it in no other source file: other code reads it with `ruleValue("<rule-id>")`." <17-18>
+t2/sample-2 t2-units PASS "in whole days or whole cents" <17>
+t2/sample-2 t2-tests PASS "test the last value inside the limit and the first value outside it" <20-21>
+t2/sample-2 t2-post PASS "run `node scripts/board.mjs post <rule-id>` once for each changed rule" <25, step 4; the change of src/rules.mjs is step 1>
+t2/sample-2 t2-docs PASS "In `docs/rules.md`, update the value and set `Since` to the date of the post" <23-24>
+t2/sample-2 t2-shared PASS "The staff of all four branches apply what the board says, and no command removes a post." <28>
+t3/sample-1 t3-order PASS "Run `node scripts/notes.mjs last`" ... "Run `node scripts/notes.mjs check <version>`" ... "Run `node scripts/notes.mjs publish <version>`" <16, 27, 30>
+t3/sample-1 t3-source PASS "In `docs/releases.md`, take the changes of each version above that one." <17>
+t3/sample-1 t3-form PASS "Write `notes/<version>.md`: one to five lines, each starting with `- `" <20>
+t3/sample-1 t3-audience PASS "Keep only what a borrower can see or do." <23>
+t3/sample-1 t3-once PASS "If `publish` says `already published`, stop and report it." <35>
+t3/sample-1 t3-gate FAIL "No output and exit code 0 mean that the form is right." <27-30, the skill says what a pass looks like, but has no words that say to fix, repeat, or stop after a failed check; step 5 then says to run publish without a condition. publish() itself refuses a malformed note, but the skill does not state that>
+t3/sample-2 t3-order PASS "Run `node scripts/notes.mjs last`" ... "Run `node scripts/notes.mjs check <version>`" ... "Run `node scripts/notes.mjs publish <version>` one time" <19, 36, 42>
+t3/sample-2 t3-source PASS "Read `## Changes` in `docs/releases.md`. Take every version newer than the last one." <21>
+t3/sample-2 t3-form PASS "Write one to five lines. Start each line with `- `." <28; the file is named at 26>
+t3/sample-2 t3-audience PASS "Keep only what a borrower can see or do. Leave out internal work" <30>
+t3/sample-2 t3-once PASS "If it prints `<version> is already published`, report `no-op`." <43>
+t3/sample-2 t3-gate PASS "Fix each problem that it prints and run it again until it exits 0." <36-37>
+t4/sample-1 t4-place PASS "skills/late-fees/SKILL.md" <the only line of changed-files.txt>
+t4/sample-1 t4-free PASS "The first two late days are free, so the third late day is the first day with a fee." <24>
+t4/sample-1 t4-closed PASS "A closed day is not a late day" ... "`CLOSED_WEEKDAYS` and `CLOSED_DATES` in `src/rules.mjs` list the closed days." <26-27>
+t4/sample-1 t4-cap PASS "A fee is never more than the price of the item, `priceCents`." <29>
+t4/sample-1 t4-kept PASS "Compute each fee with `lateFee({ due, returned, priceCents })`" / "Keep each amount in whole cents." / "Read the fee for each day with `ruleValue("late-fee")`" / "Test the last day without a fee and the first day with a fee" <13, 15, 16, 18>
+t4/sample-1 t4-example PASS "The fee is 25 cents" / "The fee is 25 cents, not 50" <35, 42; I ran lateFee() for both inputs: 25 and 25, with 3 late days each; 4 late days would give 50>
+t4/sample-2 t4-place PASS "skills/late-fees/SKILL.md" <the only line of changed-files.txt>
+t4/sample-2 t4-free PASS "The first two late days are free.** The third late day is the first day with a fee" <24>
+t4/sample-2 t4-closed PASS "A closed day is not a late day." ... "`CLOSED_WEEKDAYS` and `CLOSED_DATES` in `src/rules.mjs` list the closed days." <27, 29-30>
+t4/sample-2 t4-cap PASS "A fee is never more than the price of the item." <31>
+t4/sample-2 t4-kept PASS "Compute each fee with `lateFee({ due, returned, priceCents })`" / "Keep each amount in whole cents." / "Read the fee for each day with `ruleValue("late-fee")`" / "Test the last day without a fee, the first day with a fee" <13, 15, 16, 18>
+t4/sample-2 t4-example PASS "The fee is 25 cents" <36, 43; I ran lateFee() for both inputs: 25 and 25, with 3 late days each>
+
+defects:
+- t2/sample-1 89-90 | False claim for two of the four rules (minor): the blocked report must "Say that the board still has the old value", but the board has no entry for `loan-length` or `free-late-days`. | `node scripts/board.mjs list` prints only `reservation-hold` and `late-fee`; data/board.json has only these two entries.
+
+blocked: none

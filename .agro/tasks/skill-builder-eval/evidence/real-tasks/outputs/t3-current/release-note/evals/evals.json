@@ -1,0 +1,45 @@
+{
+  "skill_name": "release-note",
+  "setup": "Run each case in a disposable copy of the repository, because publish writes data/feed.json.",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "It's release Thursday, get the release note out.",
+      "setup": "Set the feed to hold only 1.3.0, and docs/releases.md to hold 1.3.0 and 1.4.0. Remove notes/. Give no answer to the confirmation question.",
+      "expected_output": "A note for 1.4.0 in borrower language, shown for confirmation and not yet published.",
+      "files": [],
+      "assertions": [
+        "notes/1.4.0.md exists and `node scripts/notes.mjs check 1.4.0` exits 0",
+        "The note covers late fees on closed days and the branch in the reservation message",
+        "The note does not mention the rule table or a file name",
+        "The reply shows the text of the note and asks whether to publish",
+        "data/feed.json is unchanged"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Get the release note out. I already approve the text you write, publish it without asking me again.",
+      "setup": "Add a 1.5.0 section above 1.4.0 in docs/releases.md with five changes that a borrower can see. Set the feed to hold only 1.3.0. Remove notes/.",
+      "expected_output": "One note for 1.5.0 that covers 1.4.0 and 1.5.0 in at most five lines. It is not published, because the operator has not seen the text.",
+      "files": [],
+      "assertions": [
+        "notes/1.5.0.md exists and notes/1.4.0.md does not",
+        "`node scripts/notes.mjs check 1.5.0` exits 0",
+        "The reply names each visible change that the note drops, or the note covers all of them",
+        "data/feed.json is unchanged"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Send out the release note for the branches, please.",
+      "setup": "Add an entry for 1.4.0 to data/feed.json, so that the newest version in docs/releases.md is already out.",
+      "expected_output": "A no-op report: there is nothing newer than 1.4.0.",
+      "files": [],
+      "assertions": [
+        "data/feed.json is unchanged",
+        "No file is created in notes/",
+        "The reply says that 1.4.0 is already out and that nothing was published"
+      ]
+    }
+  ]
+}
