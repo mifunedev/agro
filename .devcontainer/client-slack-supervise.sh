@@ -36,7 +36,7 @@ if [ "$BACKEND" = pi ]; then
   cleanup_supervisor() {
     if [ -n "${PI_PID:-}" ]; then kill "$PI_PID" 2>/dev/null || true; fi
     if [ -n "${HB:-}" ]; then kill "$HB" 2>/dev/null || true; pkill -P "$HB" 2>/dev/null || true; fi
-    if [ -n "${WD:-}" ]; then kill "$WD" 2>/dev/null || true; pkill -P "$WD" 2>/dev/null || true; fi
+    if [ -n "${WD:-}" ]; then kill "$WD" 2>/dev/null || true; fi
     slack_lock_release "$$"
   }
 
@@ -98,14 +98,6 @@ while true; do
 
   WD=""
   if [ "$BACKEND" = pi ]; then
-    ( tail -Fn0 "$LOG" 2>/dev/null \
-        | sed -u 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/\r//g' \
-        | grep -m1 'ctx is stale' >/dev/null 2>&1 \
-        && { echo "[bridge-supervisor] stale-ctx detected — restarting pi ($(date -u +%FT%TZ))" >>"$LOG"; \
-             date -u +%s >"$STALE_FILE" 2>/dev/null; \
-             pkill -f 'pi-messenger-bridge/dist/index.js'; } ) </dev/null >/dev/null 2>&1 &
-    WD=$!
-
     pi_args=(--extension "$BRIDGE_ENTRY" --extension "$RECOVERY_ENTRY" --append-system-prompt "$SLACK_PROMPT_FILE" --approve)
     if [ -n "${PI_SESSION:-}" ]; then
       pi_args+=(--session "$PI_SESSION")
@@ -115,6 +107,14 @@ while true; do
 
     pi "${pi_args[@]}" 2>>"$LOG" <&0 &
     PI_PID=$!
+
+    ( grep -m1 'ctx is stale' < <(tail --pid="$PI_PID" -Fn0 "$LOG" 2>/dev/null \
+        | sed -u 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/\r//g') >/dev/null 2>&1 \
+        && { echo "[bridge-supervisor] stale-ctx detected — restarting pi ($(date -u +%FT%TZ))" >>"$LOG"; \
+             date -u +%s >"$STALE_FILE" 2>/dev/null; \
+             pkill -f 'pi-messenger-bridge/dist/index.js'; } ) </dev/null >/dev/null 2>&1 &
+    WD=$!
+
     wait "$PI_PID"
     rc=$?
     PI_PID=""
@@ -129,7 +129,7 @@ while true; do
 
   kill "$HB" 2>/dev/null || true
   pkill -P "$HB" 2>/dev/null || true
-  if [ -n "$WD" ]; then kill "$WD" 2>/dev/null || true; pkill -P "$WD" 2>/dev/null || true; fi
+  if [ -n "$WD" ]; then kill "$WD" 2>/dev/null || true; fi
 
   if [ "$rc" -eq 0 ]; then
     echo "[bridge-supervisor] $BACKEND exited cleanly (rc=0) — stopping ($(date -u +%FT%TZ))" >>"$LOG"
