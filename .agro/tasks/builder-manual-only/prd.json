@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "project": "agro",
   "branchName": "bug/1877-builder-manual-only",
-  "description": "Make each builder skill with a side effect manual-only",
+  "description": "builder makes skills only, with one manual-only rule",
   "review": true,
   "userStories": [
     {
@@ -10,8 +10,8 @@
       "title": "Show the failure with the old `builder`",
       "description": "As an operator, I want a failing sample before the fix so that I know that the gap is real.",
       "acceptanceCriteria": [
-        "`evidence/samples.md` records the sample task, the `builder` revision, and the brief of the worker before a commit changes `builder`.",
-        "The skill of a fresh worker with `builder` at `9b3f288c` has no `disable-model-invocation: true`."
+        "`evidence/samples.md` records the sample task, the `builder` revision, and the brief of the worker.",
+        "The skill of a fresh worker with `builder` at `9b3f288c` has no `disable-model-invocation: true`, and the worker ran before a commit changed `builder`."
       ],
       "priority": 1,
       "passes": false,
@@ -23,15 +23,16 @@
     },
     {
       "id": "US-002",
-      "title": "Apply the rule to each side-effect step",
-      "description": "As an operator, I want one side-effect step to be enough for the manual-only rule so that a model cannot start that step without my request.",
+      "title": "Reduce `builder` to skills with one manual-only rule",
+      "description": "As an operator, I want one artifact type and one side-effect rule so that a model cannot start a side effect without my request.",
       "acceptanceCriteria": [
-        "Dispatch in `SKILL.md` applies the manual-only rule to a skill with one side-effect step, for each typed type.",
-        "No text in `references/` contradicts the rule.",
-        "The typed type wins, and `builder` advises one time.",
+        "`references/rule.md` does not exist, and no text in `.agro/skills/builder/` offers a rule type or a command type.",
+        "One rule sets `disable-model-invocation: true` for a skill with one side-effect step or more, and only for such a skill. No text in `.agro/skills/builder/` contradicts the rule.",
+        "The description and the usage text match the single type.",
+        "`git grep` finds no reference to `/builder command`, `/builder rule`, or `references/rule.md` outside `.agro/tasks/` and released changelog sections.",
         "`cat .agro/skills/builder/SKILL.md .agro/skills/builder/references/*.md | wc -w` prints a number below 5400.",
         "`bash .agro/scripts/link-providers.sh --check` exits 0.",
-        "`CHANGELOG.md` has an entry under `### Fixed`.",
+        "The `[Unreleased]` section of `CHANGELOG.md` describes the change and does not describe the removed routing.",
         "`/simplify` and `/code-review` leave no finding to repair."
       ],
       "priority": 2,
@@ -69,7 +70,7 @@
       "title": "Show no regression",
       "description": "As an operator, I want the rubric score and the gates of the fixed `builder` so that I know that the fix breaks nothing.",
       "acceptanceCriteria": [
-        "`grades.md` records one round with 3 accepted graders against rubric v1. No criterion mean is below 1.000 without a recorded reason.",
+        "`grades.md` records one round with 3 accepted graders against rubric v1. Each criterion mean below 1.000 and each part that is not applicable has a recorded reason.",
         "`evidence/gates.md` records lint, typecheck, test, build, and the link check. The only failure is `antigravity-statusline`.",
         "`evidence/manual-review.md` has a command transcript for the PR."
       ],

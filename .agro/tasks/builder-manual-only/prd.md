@@ -1,21 +1,25 @@
-# PRD: Make each `builder` skill with a side effect manual-only
+# PRD: `builder` makes skills only, with one manual-only rule
 
 Issue: #1877. Branch: `bug/1877-builder-manual-only`. Base: `development` at `9b3f288c`.
 
 ## Summary
 
-PR #1876 left a gap. If the operator types `/builder skill` for guidance with one mutating step, `builder` can classify the request as reference content. The new skill then has no `disable-model-invocation: true`. The cause is the condition "the request is a procedure with side effects" in Dispatch step 4 of `.agro/skills/builder/SKILL.md`. The fix makes one side-effect step the condition, for each typed type.
+PR #1876 left a gap. If the operator types `/builder skill` for guidance with one mutating step, `builder` can classify the request as reference content. The new skill then has no `disable-model-invocation: true`. The cause is the condition "the request is a procedure with side effects" in Dispatch step 4 of `.agro/skills/builder/SKILL.md`.
+
+During the run, the operator replaced the scope (YAGNI): `builder` is for skills only. The rule type and the command type go away. One rule replaces the type routing.
 
 ## Contract
 
-- **D1:** `builder` makes a skill with one side-effect step or more carry the manual-only rule, for each typed type. A side effect is mutating, destructive, or outward-facing. The typed type wins, and `builder` advises one time.
+- **S1:** `builder` has no path-scoped rule type. `references/rule.md` and each route, trigger, and description text about rules are gone.
+- **S2:** `builder` has no command type. A command is a skill with a side effect. A skill sets `disable-model-invocation: true` when its procedure has a mutating, destructive, or outward-facing step, also for a single step. Other skills do not set the field. The typed-type-wins text is gone.
+- **S3:** The description and the triggers match S1 and S2. No tracked document or skill refers to `/builder command`, `/builder rule`, or `references/rule.md`. Task records and released changelog sections are history and stay as they are.
 - **D2:** A fresh worker with the old `builder` makes a skill without the rule. A second fresh worker with the fixed `builder` makes a skill with the rule, on the same task. A read-only task does not get the rule from the fixed `builder`.
-- **D3:** One `/grade` round against `.agro/tasks/builder-rubric/rubric.md` v1 with the default council has no criterion below 1.000 without a recorded reason. `builder` has fewer than 5400 words. The gates pass, except the known `antigravity-statusline` failure. CI is green.
-- **D4:** `/simplify` and `/code-review` run on the diff. The PR maps D1 to D4 to evidence and is ready on green CI. The operator merges.
+- **D3:** One `/grade` round runs against `.agro/tasks/builder-rubric/rubric.md` v1 with the default council. No criterion is below 1.000 without a recorded reason. A criterion part that measures only the rule route or the command route is not applicable, and `grades.md` records the reason. `builder` has fewer than 5400 words. The gates pass, except the known `antigravity-statusline` failure. CI is green.
+- **D4:** `/simplify` and `/code-review` run on the diff. The PR maps the contract to evidence and is ready on green CI. The operator merges.
 
 ## Scope limits
 
-- The task edits only `.agro/skills/builder/`, `CHANGELOG.md`, and this task folder.
+- The task edits only `.agro/skills/builder/`, `CHANGELOG.md`, this task folder, and each document that refers to a removed type.
 - A needed rubric change, a decision outside this contract, or a criterion or gate that fails two times stops the task as `blocked`.
 - No session of this task sends a Herdr or Slack message to the supervisor. The state is in `prd.json` and the PR body.
 
@@ -27,21 +31,22 @@ PR #1876 left a gap. If the operator types `/builder skill` for guidance with on
 
 **Acceptance Criteria:**
 
-- [ ] `evidence/samples.md` records the sample task, the `builder` revision, and the brief of the worker before a commit changes `builder`.
-- [ ] The skill of a fresh worker with `builder` at `9b3f288c` has no `disable-model-invocation: true`.
+- [ ] `evidence/samples.md` records the sample task, the `builder` revision, and the brief of the worker.
+- [ ] The skill of a fresh worker with `builder` at `9b3f288c` has no `disable-model-invocation: true`, and the worker ran before a commit changed `builder`.
 
-### US-002: Apply the rule to each side-effect step
+### US-002: Reduce `builder` to skills with one manual-only rule
 
-**Description:** As an operator, I want one side-effect step to be enough for the manual-only rule so that a model cannot start that step without my request.
+**Description:** As an operator, I want one artifact type and one side-effect rule so that a model cannot start a side effect without my request.
 
 **Acceptance Criteria:**
 
-- [ ] Dispatch in `SKILL.md` applies the manual-only rule to a skill with one side-effect step, for each typed type.
-- [ ] No text in `references/` contradicts the rule.
-- [ ] The typed type wins, and `builder` advises one time.
+- [ ] `references/rule.md` does not exist, and no text in `.agro/skills/builder/` offers a rule type or a command type.
+- [ ] One rule sets `disable-model-invocation: true` for a skill with one side-effect step or more, and only for such a skill. No text in `.agro/skills/builder/` contradicts the rule.
+- [ ] The description and the usage text match the single type.
+- [ ] `git grep` finds no reference to `/builder command`, `/builder rule`, or `references/rule.md` outside `.agro/tasks/` and released changelog sections.
 - [ ] `cat .agro/skills/builder/SKILL.md .agro/skills/builder/references/*.md | wc -w` prints a number below 5400.
 - [ ] `bash .agro/scripts/link-providers.sh --check` exits 0.
-- [ ] `CHANGELOG.md` has an entry under `### Fixed`.
+- [ ] The `[Unreleased]` section of `CHANGELOG.md` describes the change and does not describe the removed routing.
 - [ ] `/simplify` and `/code-review` leave no finding to repair.
 
 ### US-003: Prove the fix with fresh workers
@@ -60,7 +65,7 @@ PR #1876 left a gap. If the operator types `/builder skill` for guidance with on
 
 **Acceptance Criteria:**
 
-- [ ] `grades.md` records one round with 3 accepted graders against rubric v1. No criterion mean is below 1.000 without a recorded reason.
+- [ ] `grades.md` records one round with 3 accepted graders against rubric v1. Each criterion mean below 1.000 and each part that is not applicable has a recorded reason.
 - [ ] `evidence/gates.md` records lint, typecheck, test, build, and the link check. The only failure is `antigravity-statusline`.
 - [ ] `evidence/manual-review.md` has a command transcript for the PR.
 
