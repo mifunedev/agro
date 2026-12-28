@@ -11,6 +11,7 @@ The task improves `.agro/skills/builder/` in measured `/grade` rounds. The rubri
 - **D1:** `.agro/tasks/builder-hillclimb/` records each round: the scores, the mean, the spread, the outliers, and the gaps addressed.
 - **D2:** The run stops on `/grade` convergence. The record compares the final mean with 0.518 for each criterion.
 - **D3:** No criterion mean is below its baseline without a recorded reason. The repository gates pass. CI passes.
+- **D5:** A fresh worker with no rubric access writes one sample skill with the revised `builder`. The record has the validation result against the agentskills.io specification. The supervisor added this check after round 1, because a gain from 0.518 to 0.997 in one round can mean that the edits only fit the rubric.
 - **D4:** The PR stacks on #1874. The PR is ready when CI is green. The operator merges.
 
 ## Scope limits
@@ -31,6 +32,16 @@ The task improves `.agro/skills/builder/` in measured `/grade` rounds. The rubri
 - [ ] `stats.mjs` prints `decision: stop` for the last improvement round.
 - [ ] `bash .agro/scripts/link-providers.sh --check` exits 0 after each edit of `builder`.
 
+### US-003: Check the `builder` on a real task
+
+**Description:** As an operator, I want a sample skill that a worker writes with the revised `builder` so that I know that the edits help on a task, and do not only fit the rubric.
+
+**Acceptance Criteria:**
+
+- [ ] A fresh worker with no rubric access writes one sample skill with the revised `builder`, in a scratch directory outside the repository.
+- [ ] The validation against the agentskills.io specification fails on a broken copy and is recorded for the sample skill: frontmatter fields, name and description limits, and directory layout.
+- [ ] `evidence/real-task.md` records the task, the result, and the issues. No sample skill is in `.agro/skills/`.
+
 ### US-002: Compare the result with the baseline
 
 **Description:** As an operator, I want a comparison for each criterion so that I can see each gain and each regression.
@@ -40,4 +51,4 @@ The task improves `.agro/skills/builder/` in measured `/grade` rounds. The rubri
 - [ ] `grades.md` compares the final mean with the baseline for each criterion.
 - [ ] No criterion mean is below its baseline, or `grades.md` records the reason.
 - [ ] `CHANGELOG.md` has an entry for the change.
-- [ ] The repository test, typecheck, and build commands exit 0, or each failure is in the baseline.
+- [ ] The repository lint, test, typecheck, build, and link check commands exit 0, or each failure also occurs on `task/1873-builder-rubric` without the edits of this task.

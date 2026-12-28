@@ -23,14 +23,13 @@
       ]
     },
     {
-      "id": "US-002",
-      "title": "Compare the result with the baseline",
-      "description": "As an operator, I want a comparison for each criterion so that I can see each gain and each regression.",
+      "id": "US-003",
+      "title": "Check the builder on a real task",
+      "description": "As an operator, I want a sample skill that a worker writes with the revised `builder` so that I know that the edits help on a task, and do not only fit the rubric.",
       "acceptanceCriteria": [
-        "`grades.md` compares the final mean with the baseline for each criterion.",
-        "No criterion mean is below its baseline, or `grades.md` records the reason.",
-        "`CHANGELOG.md` has an entry for the change.",
-        "The repository test, typecheck, and build commands exit 0, or each failure is in the baseline."
+        "A fresh worker with no rubric access writes one sample skill with the revised `builder`, in a scratch directory outside the repository.",
+        "The validation against the agentskills.io specification fails on a broken copy and is recorded for the sample skill: frontmatter fields, name and description limits, and directory layout.",
+        "`evidence/real-task.md` records the task, the result, and the issues. No sample skill is in `.agro/skills/`."
       ],
       "priority": 2,
       "passes": false,
@@ -39,10 +38,30 @@
         "US-001"
       ],
       "files": [
+        ".agro/tasks/builder-hillclimb/evidence/"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "Compare the result with the baseline",
+      "description": "As an operator, I want a comparison for each criterion so that I can see each gain and each regression.",
+      "acceptanceCriteria": [
+        "`grades.md` compares the final mean with the baseline for each criterion.",
+        "No criterion mean is below its baseline, or `grades.md` records the reason.",
+        "`CHANGELOG.md` has an entry for the change.",
+        "The repository lint, test, typecheck, build, and link check commands exit 0, or each failure also occurs on `task/1873-builder-rubric` without the edits of this task."
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001",
+        "US-003"
+      ],
+      "files": [
         "CHANGELOG.md",
         ".agro/tasks/builder-hillclimb/grades.md"
       ]
     }
-  ],
-  "blocked": "Paused by supervisor directive after round 1, for a context reset. Waits for the supervisor to re-ground the advisor. No decision is open."
+  ]
 }

@@ -85,3 +85,8 @@ Rejected findings: none. Citation errors: none.
 Isolation: a scan of the tool calls of the 10 graders found no read of another report, of `grades.md`, or of a web page. Each grader had its own directory.
 Limit: a mean of 0.997 shows that the text states the rubric items. No grader ran `builder` on a task.
 Decision: continue. The delta 0.479 is more than the spread 0.006.
+
+Fix brief, round 2: rubric v1. Targets: C4.
+Verified findings, at `02cf66da`: findings 1 to 3 of Round 1.
+Owned write path: `.agro/skills/builder/SKILL.md` and `.agro/skills/builder/references/command.md`.
+Growth allowed: none. State a default in place of each open choice.
