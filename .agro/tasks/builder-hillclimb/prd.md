@@ -52,3 +52,16 @@ The task improves `.agro/skills/builder/` in measured `/grade` rounds. The rubri
 - [x] No criterion mean is below its baseline, or `grades.md` records the reason.
 - [x] `CHANGELOG.md` has an entry for the change.
 - [x] The repository lint, test, typecheck, build, and link check commands exit 0, or each failure also occurs on `task/1873-builder-rubric` without the edits of this task.
+
+## Lessons
+
+- **A rubric score is not proof of a better skill.** The score went from 0.518 to 0.999. Evidence: the control sample from the baseline `builder` was also valid and correct (`evidence/real-task.md`). Outcome: dropped, because one task for each revision cannot measure quality. The PR body states the limit.
+- **Use and review found defects that the graders did not name.** Evidence: the real task found 3 contradictions, and the code review found 4 defects in the test and validation steps. Outcome: fixed in this PR (`9c77db18`, `39370e90`).
+- **Code review: a baseline run can load the new skill from the same checkout.** Evidence: `.claude/skills` and `.agents/skills` link to `.agro/skills/`. Outcome: fixed in this PR (`39370e90`).
+- **Code review: a skill run can read its expected output in `evals/`.** Evidence: step 6 gave the run the path of the skill directory. Outcome: fixed in this PR (`39370e90`).
+- **Code review: the validator exception failed an update of a skill with an existing client field.** Evidence: `builder` itself has `argument-hint`. Outcome: fixed in this PR (`39370e90`).
+- **Code review: a trigger test of a skill with `paths:` needs a matching file.** Evidence: step 5 gave only queries. Outcome: fixed in this PR (`39370e90`).
+- **Guard workaround, disclosed.** A sample worker got a denial from the secret-exposure guard, because the advisor chose a task about an environment example file. The worker then wrote two of the planned files with the Write tool. Evidence: `evidence/real-task.md`, "First attempt, discarded". Outcome: fixed in this PR. The advisor stopped the worker, discarded the files, chose a new task, and gave the new workers an explicit stop rule. No secret was read or written.
+- **Two other denials had no workaround.** The permission system denied a command of the first control worker, and that worker stopped as `BLOCKED`. The safety hook denied an optional `git rm` in a temporary repository of the fix worker, and the worker dropped that step. Outcome: dropped, because each worker followed the rule.
+- **`gh pr checks --watch` can exit 0 before CI registers its jobs.** Evidence: the first watch returned only the skipped "Proof" check while two jobs were still queued. Outcome: dropped, because it is tooling friction. The advisor waited for the named jobs instead.
+- **The file mode test fails under umask 002.** Evidence: `antigravity-statusline.test.ts` fails on `task/1873-builder-rubric` with no edits of this task, and passes in CI. Outcome: dropped, because the cause is the sandbox umask and not a defect of this change.
