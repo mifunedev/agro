@@ -90,3 +90,65 @@ Fix brief, round 2: rubric v1. Targets: C4.
 Verified findings, at `02cf66da`: findings 1 to 3 of Round 1.
 Owned write path: `.agro/skills/builder/SKILL.md` and `.agro/skills/builder/references/command.md`.
 Growth allowed: none. State a default in place of each open choice.
+Result: findings 1 to 3 hold at the source and are fixed. No finding was skipped.
+Words: 5388 → 5410. ste-check exit: 0. The pinned validator names only `argument-hint`.
+Fix commit: `fec507d7`. `link-providers.sh --check` exits 0.
+
+## Round 2 (rubric v1)
+
+Artifact: `.agro/skills/builder@fec507d7fa4608ba4b61d52a2b493e3bf7cdb469`. Rubric: v1 at `d611b9506b27baac1a8f1eca8cb13954fc6cddca`.
+Personas: none
+Edits since the previous round: fix brief, round 2 (C4).
+Graders so far: 30 (10 of the baseline in `builder-rubric`, 20 of this task)
+
+| Grader | Batch | Total |
+| --- | --- | ---: |
+| R2-G1 | 1 | 0.993 |
+| R2-G2 | 1 | 0.993 |
+| R2-G3 | 1 | 0.993 |
+| R2-G4 | 1 | 1.000 |
+| R2-G5 | 1 | 0.993 |
+| R2-G6 | 2 | 1.000 |
+| R2-G7 | 2 | 0.993 |
+| R2-G8 | 2 | 1.000 |
+| R2-G9 | 2 | 1.000 |
+| R2-G10 | 2 | 1.000 |
+
+Output of `stats.mjs`:
+
+```text
+n: 10
+mean: 0.997
+min: 0.993
+max: 1.000
+sd: 0.004
+mean_prev: 0.997
+sd_prev: 0.004
+spread: 0.004
+delta: 0.000
+decision: stop
+```
+
+Arithmetic check: all ok. `reports.mjs` exits 0.
+Mean per criterion: C4 0.950 · each other criterion 1.000
+Outliers: none. The median total is 0.997. The largest distance is 0.004, and the limit is 0.050.
+First-gap counts: C4 5/10 (G1, G2, G3, G5, G7). The other 5 graders name no gap.
+Top gaps: C4 (0.07 × (1 − 0.950) = 0.004)
+Verified findings, at `fec507d7`:
+
+1. `references/skill.md:93-95` describes `$ARGUMENTS`, `$0`, `$1`, and named arguments with no default. `references/command.md:109-111` has the rule, but the skill route does not read that file.
+
+Rejected findings: none. Citation errors: none.
+Isolation: a scan of the tool calls of the 10 graders found no read of another report, of `grades.md`, or of a web page. Each grader had its own directory and wrote its own report file.
+C4 went from 0.960 to 0.950 although the fix closed the three findings. Five graders named a place that no round 1 grader named. The change is inside the grader noise.
+Decision: `STOP-CONVERGED`. The delta 0.000 is not more than the spread 0.004.
+
+Correctness fix after `STOP-CONVERGED`: rubric v1. The real-task check of US-003 found these defects (`evidence/real-task.md`).
+Verified findings, at `fec507d7`:
+
+1. `SKILL.md:211` tells the agent to run `git diff --check`. The command ignores untracked files, so it checks nothing in a new artifact.
+2. `references/skill.md:131` fixes the report path at `.agro/skills/<name>/SKILL.md`. `SKILL.md:69-70` permits another canonical path outside an AGRO layout.
+3. `references/skill.md:118` asks for a description that front-loads its triggers. `SKILL.md:136-137` puts what the skill does first.
+
+Owned write path: `.agro/skills/builder/`.
+Growth allowed: finding 1 needs a few words. None for findings 2 and 3.
