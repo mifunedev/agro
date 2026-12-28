@@ -65,7 +65,7 @@ During the run, the operator replaced the scope (YAGNI): `builder` is for skills
 
 **Acceptance Criteria:**
 
-- [ ] `grades.md` records one round with 3 accepted graders against rubric v1. Each criterion mean below 1.000 and each part that is not applicable has a recorded reason.
+- [ ] `grades.md` records one round with 3 accepted graders against rubric v1. `grades.md` gives a reason for each criterion mean below 1.000 and for each part that is not applicable.
 - [ ] `evidence/gates.md` records lint, typecheck, test, build, and the link check. The only failure is `antigravity-statusline`.
 - [ ] `evidence/manual-review.md` has a command transcript for the PR.
 
