@@ -1,0 +1,30 @@
+reviewer: V2-G7
+C1: AGREE — The items match the specification, and MUST is used correctly. The cap and the all-or-nothing rule for (f) are deterministic. Client-extension fields are handled correctly.
+C2: AGREE — Every item traces to DESC § Writing effective descriptions, DESC § The optimization loop, or SPEC § `description` field. The partial values for (e) and (f) are explicit.
+C3: AGREE — The limits and the token estimate can be reproduced. SHOULD is correct.
+C4: AGREE — The counting procedure for (e) gives graders one bounded sample. I applied it to test it, and the count was not near a threshold.
+C5: AGREE — The MUST items are correct. The contradiction order and the per-route deduction are computable. Minor: (g) omits the 500-character limit of `compatibility`, which is a MUST when the field is present.
+C6: AGREE — All 9 items are supported. The writing items and the test items are distinct. The 1024-character limit is correctly left to C5.
+C7: AGREE — The items are supported. Minor: a report line that names the motivating issues is not an instruction to use history as a source for (b). Item rule 3 already implies this.
+C8: AGREE — The items are supported and distinct from C3 and C7.
+C9: AGREE — The conditions for (b), (c), and (e) match the source, and the "not every skill needs all" caveat is kept. The boundary between (d) and C12 is clear.
+C10: AGREE — Only (a) is marked as a hard requirement, which matches SCRIPT § Avoid interactive prompts. Item (k) bundles three parts, but item rule 2 gives a determinate 0.5 for a partial statement.
+C11: AGREE — The items are supported. The exclusions for usage examples and direct script runs prevent false credit.
+C12: AGREE — Item (b) separates a command from a manual checklist. Items (c) and (d) have an explicit zero rule. The boundary with C9(d) is clear.
+C13: AGREE — `AGENTS.md` § 2 and § Ways to hurt yourself support the items. The weight is suitable for a repository criterion.
+C14: OBJECT — One disputed claim moves this criterion by 0.5, and two move it by 1.0. The counting rules leave two kinds of builder sentence undecided:
+- **A claim that covers several paths.** `SKILL.md` says provider directories "such as `.claude/`, `.codex/`, and `.pi/`" expose canonical skills through generated files or symlinks. At `eae6f0bf`, `git ls-tree` shows a skills link in `.claude/` and `.agents/`, and none in `.codex/` or `.pi/`. One grader can count an error, and another can accept the general sense.
+- **A policy that reads like a fact.** `references/rule.md` says "The only remaining rule surface is `.claude/rules/`". That directory does not exist at `eae6f0bf`. One grader can count an error, and another can read the sentence as placement policy.
+
+change → replace the line "- Exclude recommendations and history." with these exact lines:
+"- Exclude recommendations and history. A sentence that says where a kind of artifact belongs, or which surface is allowed for it, is a recommendation. The absence of that directory at `eae6f0bf` is not an error.
+- A claim that names several paths is wrong when it is false for at least one named path. Count that claim as one error."
+C15: AGREE — The /grade requirement for open operator decisions is met. The 0.5 cap makes (e) matter and is deterministic.
+item_rules: AGREE — The calculation, the partial-credit rule, the template and example distinction, and the two-route mean are clear and consistent with the fixed "How to score" text. Minor: rule 1 could say whether C14 allows values between its anchors.
+weights: AGREE — The weights sum to 1.00, and each is a multiple of 0.01. Group A has 0.30, Group B has 0.60, and the repository criteria have 0.10. The highest weight is on specification-valid frontmatter, which holds most of the MUST rules. No weight is wrong by 0.02 or more.
+missing: None of these blocks the freeze.
+- Teaching the agent to explain why in the built skill (evaluating-skills § Iterating on the skill, "Explain the why"; best-practices § Match specificity to fragility). C4(e) tests this only for builder itself.
+- Human review of outputs (evaluating-skills § Reviewing results with a human).
+- Token and time cost against the baseline (evaluating-skills § Capturing timing data).
+- Listing the available scripts in `SKILL.md` (using-scripts § Referencing scripts from `SKILL.md`), and stating prerequisites there (§ One-off commands).
+source_errors: none. A script found each quote in `sources.md` in its named source, and each agentskills.io section heading on its page.

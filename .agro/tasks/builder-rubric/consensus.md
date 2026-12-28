@@ -76,4 +76,61 @@ The advisor made two changes after draft 2 and before round 2:
 
 ## Round 2
 
-Pending.
+Ten fresh reviewers in 2 batches of 5 reviewed draft 3 at `c5b79961`. The brief was the brief of round 1 with the new round number and the new SHA. `reviews/v2/` holds the ten reports.
+
+| Subject | Agree | Object | Objectors |
+| --- | ---: | ---: | --- |
+| C1 | 10 | 0 | none |
+| C2 | 10 | 0 | none |
+| C3 | 10 | 0 | none |
+| C4 | 8 | 2 | G1, G8 |
+| C5 | 10 | 0 | none |
+| C6 | 10 | 0 | none |
+| C7 | 3 | 7 | G1, G2, G3, G5, G8, G9, G10 |
+| C8 | 10 | 0 | none |
+| C9 | 10 | 0 | none |
+| C10 | 10 | 0 | none |
+| C11 | 10 | 0 | none |
+| C12 | 10 | 0 | none |
+| C13 | 10 | 0 | none |
+| C14 | 2 | 8 | G1, G2, G3, G4, G6, G7, G8, G10 |
+| C15 | 10 | 0 | none |
+| item_rules | 8 | 2 | G1, G10 |
+| weights | 10 | 0 | none |
+
+### Round 2 objections
+
+| Subject | Objection | Reviewers |
+| --- | --- | --- |
+| C14 | One sentence that names two or more paths has no error unit. A grader can count one error or two. | G1, G2, G3, G4, G6, G7, G8, G10 |
+| C14 | The merge rule covers a repeated path, but not a repeated false claim. | G1, G2, G3, G4, G6, G8, G10 |
+| C14 | An absent directory does not refute a statement about where an artifact type belongs. | G3, G7 |
+| C14 | An absent directory is not an error when the text states a condition for creating a file in it. | G8 |
+| C14 | Each error moves the score by 0.5. The proposal is 0.25 for each error. | G1 |
+| C14 | A command result that depends on another repository has no exclusion. | G4 |
+| C7 (a) | An instruction to read only instruction files or neighboring skills has no fixed value. | G3 |
+| C7 (b) | A report line that names an issue or a lesson can earn 0 or 0.5. All seven objectors ask for 0. | G1, G2, G3, G5, G8, G9, G10 |
+| C7 (d) | "Failure modes" with no corrections and no resolutions has no fixed value. All three ask for 0.5. | G3, G8, G9 |
+| C7 (e) | An instruction to ground content in inspected files can earn 0, 0.5, or 1. | G1, G2, G3, G5, G8, G9, G10 |
+| C4 (e) | The hard thresholds turn one disputed reason into a change of 0.1. A list item with more than one sentence has no counting rule. | G1 |
+| C4 (b), (c) | The items cover each fragile step and each choice, with no rule for counting exceptions. | G8 |
+| item_rules, rule 2 | The rule does not say whether a "such as" list must be complete for the full item. | G1 |
+| item_rules, rule 3 | A filled sample with "Start from" fits both "template" and "example". | G10 |
+
+### Round 2 result
+
+- C14 has a majority objection for the second time: 10 of 10 in round 1, and 8 of 10 in round 2.
+- C7 has its first majority objection: 7 of 10.
+- The contract says to stop when a criterion fails twice. The task stops as blocked.
+- The rubric is not frozen, and no baseline ran.
+
+### Proposed draft 4 (not applied)
+
+The supervisor decides on this text.
+
+- **C14**, replace the counting rule for repeated paths: "Count errors by sentence, list item, or table row. One such unit with one or more false parts is one error. The same wrong path, command, or claim in another place is not a new error. A statement about where a kind of artifact belongs is a recommendation, and an absent directory does not make the statement an error."
+- **C7 (b)**, add: "The text must tell the agent to read the history before or during the writing. A report line that only names an issue or a lesson earns 0."
+- **C7 (d)**, add: "An instruction to capture failure modes, with no corrections and no resolutions, earns 0.5."
+- **C7 (e)**, add: "An instruction to ground repository-specific content in inspected files earns 1. An instruction only to remove general text earns 0, because C8 owns it."
+
+The reviewers split on the value 1 in C7 (e). G2, G3, G5, and G8 propose 1 for an instruction to ground the content in inspected files. G1, G9, and G10 propose 0.5.

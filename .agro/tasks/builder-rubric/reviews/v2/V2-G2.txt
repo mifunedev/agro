@@ -1,0 +1,28 @@
+reviewer: V2-G2
+C1: AGREE — The MUST items match Specification § `name`, § `description` and § `SKILL.md` format. Item (f) is mechanical, and the cap is clear.
+C2: AGREE — Each item is supported. The 0.5 rules in (d), (e) and (f) settle the likely disputes.
+C3: AGREE — Supported and mostly mechanical. The token estimate is reproducible.
+C4: AGREE — The source supports giving reasons, and the count in (e) is bounded. Minor note: a borderline "reason" near the 2/3 threshold can still move (e) by 0.5.
+C5: AGREE — MUST and SHOULD are correct. The contradiction arithmetic is explicit, and the -1 is justified because a wrong limit produces an invalid skill.
+C6: AGREE — All 9 items are on the page. (h) and (i) are compound, but rule 2 gives 0.5 for one named part.
+C7: OBJECT — With 5 items, one half-step on one item moves the criterion by 0.1. Two items lack a decision rule.
+- (b): a report line that names the issues behind a change can be read as "history as a source" (0.5) or as reporting only (0).
+- (e): "repository-specific behavior must be grounded in inspected files" and "remove generic prose" can each be read as 0, 0.5 or 1.
+- Change (b) → "(b) Use history as a source, such as review comments, issues, patches, or version control history. The text must tell the agent to read the history before or during the writing. A report line that names an issue or a lesson earns 0."
+- Change (e) → "(e) Do not write the skill from general model knowledge alone. An instruction that the specific content of the skill must come from inspected sources or from the operator earns 1. An instruction only to remove or omit generic text earns 0, because C8 (a) owns it."
+C8: AGREE — Supported; the 500-line and 5000-token limits are correctly SHOULD. Minor note: a runtime variable for the skill directory is not a "path relative to the skill root". With 8 items, the effect is below 0.1.
+C9: AGREE — Supported. The rule for patterns with a condition follows "use the ones that fit your task". The C4, C10 and C12 boundaries are clear.
+C10: AGREE — (a) is correctly the only hard requirement. (k) is compound, but its effect is below 0.1.
+C11: AGREE — Supported. The exclusions for usage examples and direct script runs prevent the main misreadings.
+C12: AGREE — The rules for (b) to (e) give clear values. The loop inside the built artifact is correctly left to C9.
+C13: AGREE — Labeled as a repository criterion, supported by `AGENTS.md`, and binary in practice.
+C14: OBJECT — The anchors jump by 0.5 per error, but the text does not define one error when a single sentence names several paths or directories. One grader counts one error (0.5), and another counts two (0). The current rule covers only the same path repeated.
+- Change "Count one wrong path that occurs more than one time as one error." → "Count at most one error for each sentence, list item, or table row, even when it names more than one wrong path. Count the same wrong path or the same wrong claim in more than one place as one error."
+C15: AGREE — `/grade` requires (e). The cap and the "design choices alone earns 0" rule make it decidable.
+item_rules: AGREE — The calculation, the two routes, the example/template distinction and the single-owner rule are clear. Minor note: rule 1 fixes item values at 1, 0.5 or 0, so "How to score" rule 1 interpolation applies only to C14. That is acceptable because the calculation decides.
+weights: AGREE — The weights sum to 1.00 and are multiples of 0.01. Specification and eval criteria carry the most weight, and repository criteria total 0.10. I find no mis-weighting of 0.02 or more.
+missing: No blocking gap. Minor omissions, acceptable without change:
+- human review of outputs (Evaluating skills § Reviewing results with a human)
+- token and time cost against the baseline (Evaluating skills § Capturing timing data)
+- listing available scripts in `SKILL.md` (Using scripts § Referencing scripts from `SKILL.md`)
+source_errors: none. All 77 quotes in `sources.md` match the saved pages or the repository files at `eae6f0bf`.

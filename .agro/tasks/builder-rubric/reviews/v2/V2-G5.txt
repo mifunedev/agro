@@ -1,0 +1,26 @@
+reviewer: V2-G5
+C1: AGREE — Items (a) to (e) are MUST rules in the Specification. Item (f) correctly separates format from presence. The cap is explicit.
+C2: AGREE — Each item is supported by Optimizing descriptions or by the `description` field section. The 0.5 conditions for (e) and (f) settle the likely disputes.
+C3: AGREE — The limits, depth, and load conditions are supported as SHOULD. The bytes/4 estimate makes (b) reproducible.
+C4: AGREE — The counting procedure for (e) is long but reproducible, and its thresholds are wide. Minor: (b) and (c) need judgment, but both are supported.
+C5: AGREE — The MUST items match the Specification. The contradiction rules and the deduction order give one calculation. The highest weight is justified because these are the only hard format requirements.
+C6: AGREE — All 9 items are supported as SHOULD. The boundary with C5 and C11 is clear.
+C7: OBJECT — The criterion has 5 items, so a half-step on one item moves the score by 0.1 when both routes read the text. Two items allow such a split.
+- Item (b): a report line that names the issues behind a change can read as "use history as a source" (0.5) or as a record only (0).
+- Item (e): an instruction to ground content in inspected files can read as the full item, stated positively (1), as a part (0.5), or as item (a) only (0).
+
+Change → replace items (b) and (e) with:
+"- (b) Use history as a source, such as review comments, issues, patches, or version control history. The text must tell the agent to read the history before or during writing. A report line that only names the issue or the lesson behind a change earns 0.
+- (e) Do not write the skill from general model knowledge alone. An instruction that the project-specific content must come from inspected files or from another named project source states this item in full and earns 1. An instruction only to read files, with no link to the content of the skill, counts for (a) and earns 0 here. An instruction only to omit general knowledge belongs to C8 and earns 0 here."
+C8: AGREE — Every item is supported. (d) and (e) are separate limits in the source. A half-step on one item moves the score by about 0.06 at most.
+C9: AGREE — The condition rule for (b), (c), and (e) follows the source statement that not every skill needs every pattern. The boundary with C12 is stated.
+C10: AGREE — Item (a) is correctly marked as a hard requirement, and the rest as SHOULD. Minor: (k) combines three considerations, but the 0.5 rule handles a partial match.
+C11: AGREE — The items follow the evaluation loop in order. The notes on usage examples and direct script runs prevent false credit.
+C12: AGREE — Item (b) separates a real validator from a checklist. The rule for (c) and (d) blocks credit for "enforce" alone. Minor: the criterion does not say how to score an item that only one type reference states.
+C13: AGREE — `AGENTS.md` § 2 and § "Ways to hurt yourself" demand all four items.
+C14: AGREE — The exclusions and the refutation requirement limit variance. A missed error can move the criterion by 0.5, but only 0.015 of the total.
+C15: AGREE — `/grade` requires the open-decisions item, and the cap gives it effect. The Dispatch, contract, and report sections of `builder` support the other items.
+item_rules: AGREE — The calculation has priority over the anchors, the 0.5 rule needs a quotation, and the two-route mean is defined. Minor: rule 4 does not cover C12, C13, and C15, where partial reach across type references stays a grader decision.
+weights: AGREE — The weights are multiples of 0.01 and sum to 1.00. Group A has 0.30, Group B has 0.60, and the repository criteria have 0.10. This matches the purpose of a skill that teaches authoring. No weight is wrong by 0.02 or more.
+missing: none that blocks the freeze. Two SHOULD practices are not covered: human review of outputs (Evaluating skills § Reviewing results with a human), and comparison of token and time cost (§ Capturing timing data). Both are secondary to the C11 items.
+source_errors: none

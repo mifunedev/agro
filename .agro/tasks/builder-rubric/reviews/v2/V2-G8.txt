@@ -1,0 +1,26 @@
+reviewer: V2-G8
+C1: AGREE — The MUST items match the Specification. The `allowed-tools` format rule and the failed-MUST cap are deterministic. The client-extension note is correct.
+C2: AGREE — Every item has source support, and (e) and (f) have explicit partial-credit rules.
+C3: AGREE — Items are supported and checkable. The token estimate is reproducible.
+C4: OBJECT — (b) and (c) are universal claims ("Fragile steps have...", "Each choice...") with no counting rule, unlike (d) and (e). One grader gives 1 on overall impression. Another finds one exception and gives 0.5. With 5 items, each such split moves the criterion by 0.1, and both together move it by 0.2. Change (b) and (c) → exact replacement:
+"- (b) Fragile steps have exact commands or exact constraints, and judgment steps leave a choice to the agent. A fragile step is a step that is destructive, changes shared state, or must run in one exact form. This item earns 1 when the grader can quote no exception, 0.5 for one or two quoted exceptions, and 0 for three or more.
+- (c) Each choice between approaches has a default or a selection rule. A choice exists only when the text offers two or more approaches for the same step. This item earns 1 when the grader can quote no choice without a default or a rule, 0.5 for one or two, and 0 for three or more."
+C5: AGREE — MUST and SHOULD are correct, and the contradiction arithmetic is explicit. Minor: in (f), a sample that the text tells the agent to start from is a template under item rule 3 (1), but (f) can be read as giving 0.5. The effect is at most 0.071.
+C6: AGREE — Supported. Items (h) and (i) are compound, but item rule 2 covers partial credit.
+C7: OBJECT — There are only 5 items, so each half-step is 0.1, and three items have unclear partial credit. (b): does naming an issue in a final report count as using history as a source? (d): does "failure modes" earn 0 or 0.5? (e): does grounding only the repository-specific content earn 0.5 or 1? Change (b), (d), and (e) → exact replacement:
+"- (b) Use history as a source for the content, such as review comments, issues, patches, or version control history. An instruction that only names an issue or a plan in the final report earns 0.
+- (d) Capture corrections and real failure cases with their resolutions. An instruction to capture failure modes, with no real case or resolution as the source, earns 0.5.
+- (e) Do not write the skill from general model knowledge alone. An instruction to ground the content in inspected files or repository evidence earns 1. An instruction that only removes general knowledge from the text earns 0, because C8 owns it."
+C8: AGREE — All items are supported, with no double count against C3.
+C9: AGREE — The condition rule for (b), (c), and (e) follows the source. The rubric states that not every skill needs every pattern.
+C10: AGREE — Supported, and the "hard requirement" label is correct. Equal item weight understates (a), but this is not a blocker.
+C11: AGREE — Supported, and the exclusions for usage examples and script runs prevent false credit.
+C12: AGREE — Partial credit is explicit for (b) to (e). The boundaries with C5, C9, and C13 are clear.
+C13: AGREE — `AGENTS.md` demands all four items.
+C14: OBJECT — One error moves the score by 0.5, but the merge rule covers only a repeated wrong path. Two cases stay open. First, one sentence can make a false claim about several directories (one error or several). Second, one false fact can appear in two files. Graders with the same findings can score 0.5 or 0. Change "Count one wrong path that occurs more than one time as one error." → exact replacement:
+"Count errors by sentence, table row, or list item. One such unit with several wrong paths or claims is one error. The same wrong path or the same false fact in more than one place is one error. A named directory that is absent at the evidence base is not an error when the text states a condition for creating a file in it."
+C15: AGREE — Items are observable. /grade requires the open-decisions criterion, and the cap for (e) is explicit.
+item_rules: AGREE — Routes, partial credit, and calculation precedence are clear. Minor: rule 3 could say that a block introduced by "Use" is a template.
+weights: AGREE — The sum is 1.00. Group B at 0.60 fits the purpose of the artifact, and the repository criteria at 0.10 are proportionate.
+missing: No blocker. Not covered: human review of outputs (Evaluating skills § Reviewing results with a human), token and time cost against the baseline (§ Capturing timing data), and graceful edge-case handling in scripts (Specification § `scripts/`).
+source_errors: none
