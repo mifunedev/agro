@@ -11,7 +11,7 @@
       "description": "As an operator, I want the stale-ctx watcher to end with its bridge process so that bridge restarts do not consume the PID limit.",
       "acceptanceCriteria": [
         "D1: a test drives three or more bridge restarts. The test asserts at most one watcher pipeline afterward and none after supervisor exit. The test fails on the `development` script and passes on the fixed script. `evidence/manual-review.md` records both runs.",
-        "D2: a test writes one `ctx is stale` line to the log, and asserts that the stale file exists, that the bridge process ends, and that the supervisor starts the bridge again.",
+        "D2: a test writes one `ctx is stale` line to the stderr of the stub `pi`, and asserts that the stale file exists, that the bridge process ends, and that the supervisor starts the bridge again.",
         "No test signals a process that the test did not start.",
         "`shellcheck -S warning .devcontainer/client-slack-supervise.sh` exits 0.",
         "`CHANGELOG.md` has one new entry under `## [Unreleased]` § Fixed.",
@@ -36,6 +36,9 @@
       "description": "As an operator, I want the supervisor to restart the real bridge after a stale-ctx line so that Slack stays online.",
       "acceptanceCriteria": [
         "The D2 stub sets its process title to `pi` and exits 0 on SIGTERM. The D2 test fails on the script of commit 3bc52d1e and passes on the fixed script. `evidence/manual-review.md` records both runs.",
+        "The watcher reads a separate file that holds only the stderr of pi. The D2 test writes the stale-ctx error to that file through the stderr of the stub. The log still receives the stderr of pi.",
+        "A test writes chat text that quotes the full stale-ctx error to the log, and asserts that the bridge does not restart. The test fails on the script of commit 250ddfc6 and passes on the fixed script.",
+        "The signal test in slack-lock.test.ts waits for the removal of msg-bridge.lock before its assertions and its signal.",
         "The watcher signals the bridge by its own PID. The script contains no `pkill -f`.",
         "A stale-triggered exit with status 0 restarts the bridge. A clean exit with status 0 and no stale-ctx line stops the supervisor.",
         "`shellcheck -S warning .devcontainer/client-slack-supervise.sh` exits 0.",
@@ -53,11 +56,11 @@
         ".agro/scripts/__tests__/slack-supervise-watcher.test.ts",
         ".agro/scripts/__tests__/entrypoint.test.ts",
         "CHANGELOG.md",
-        ".agro/tasks/slack-watcher-leak/evidence/manual-review.md"
+        ".agro/tasks/slack-watcher-leak/evidence/manual-review.md",
+        ".agro/scripts/__tests__/slack-lock.test.ts"
       ],
-      "rounds": 1
+      "rounds": 2
     }
   ],
-  "pr": 1884,
-  "blocked": "The full test gate failed twice, each time in slack-lock.test.ts, in the case that records the supervisor PID and releases slack.owner.lock. Failure 1: timeout on SIGTERM while other checks ran. Failure 2: the assertion at line 410 on SIGINT, before the test sends the signal. The test waits for the lock meta file, but the supervisor sets its traps and removes msg-bridge.lock after it writes that file. This PR does not change those lines. A comparison of 1000 runs gave 10 hangs on the development script and 10 on the fixed script. CI is green on 250ddfc6. Need: approval to let a worker make this test wait for the removal of msg-bridge.lock before the assertion and the signal, or direction to accept the gate on green CI. Decision 2, from the third review: chat text that quotes the full error, with --continue or --session, can restart the bridge in a loop. The repair is to watch a separate file that receives only the stderr of pi. Criterion D2 says that the test writes to the log, so the repair changes D2. Need: approval for the stderr file, or acceptance of the residual."
+  "pr": 1884
 }

@@ -13,7 +13,7 @@ The operator approved this fix before the plan existed.
 **Acceptance Criteria:**
 
 - [ ] D1: a test drives three or more bridge restarts. The test asserts at most one watcher pipeline afterward and none after supervisor exit. The test fails on the `development` script and passes on the fixed script. `evidence/manual-review.md` records both runs.
-- [ ] D2: a test writes one `ctx is stale` line to the log, and asserts that the stale file exists, that the bridge process ends, and that the supervisor starts the bridge again.
+- [ ] D2: a test writes one `ctx is stale` line to the stderr of the stub `pi`, and asserts that the stale file exists, that the bridge process ends, and that the supervisor starts the bridge again.
 - [ ] No test signals a process that the test did not start.
 - [ ] `shellcheck -S warning .devcontainer/client-slack-supervise.sh` exits 0.
 - [ ] `CHANGELOG.md` has one new entry under `## [Unreleased]` § Fixed.
@@ -26,6 +26,9 @@ The operator approved this fix before the plan existed.
 **Acceptance Criteria:**
 
 - [ ] The D2 stub sets its process title to `pi` and exits 0 on SIGTERM. The D2 test fails on the script of commit 3bc52d1e and passes on the fixed script. `evidence/manual-review.md` records both runs.
+- [ ] The watcher reads a separate file that holds only the stderr of pi. The D2 test writes the stale-ctx error to that file through the stderr of the stub. The log still receives the stderr of pi.
+- [ ] A test writes chat text that quotes the full stale-ctx error to the log, and asserts that the bridge does not restart. The test fails on the script of commit 250ddfc6 and passes on the fixed script.
+- [ ] The signal test in `slack-lock.test.ts` waits for the removal of `msg-bridge.lock` before its assertions and its signal.
 - [ ] The watcher signals the bridge by its own PID. The script contains no `pkill -f`.
 - [ ] A stale-triggered exit with status 0 restarts the bridge. A clean exit with status 0 and no stale-ctx line stops the supervisor.
 - [ ] `shellcheck -S warning .devcontainer/client-slack-supervise.sh` exits 0.
@@ -39,7 +42,7 @@ The supervisor kills the watcher subshell, then runs `pkill -P "$WD"`. The subsh
 
 A probe also showed that one `ctx is stale` line does not start the restart path. Bash waits for the full pipeline, and `tail` ends only after later log lines break the pipe.
 
-Selected approach: start `pi` first, then start the watcher with `tail --pid="$PI_PID"`. GNU `tail` exits when that process ends. `grep` reads the `tail | sed` output through process substitution, so a match acts immediately.
+Selected approach: start `pi` first with its stderr in a separate file. Start the watcher with `tail --pid="$PI_PID"` on that file. GNU `tail` exits when that process ends. `tee` copies the stderr to the log. `grep` reads the output through process substitution, so a match acts immediately. Chat text reaches only the log, so it does not restart the bridge. An error that pi only draws on the screen does not restart the bridge.
 
 ## Key Integration Points
 
@@ -54,7 +57,7 @@ N/A. The change alters no command, flag, or file format.
 
 ## Storage
 
-N/A. The change adds no state.
+The supervisor writes the stderr of pi to `$LOG.stderr`. Each launch empties the file, and the heartbeat empties it above `GATEWAY_LOG_MAX_BYTES`.
 
 ## Architectural Decisions
 
