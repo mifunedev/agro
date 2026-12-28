@@ -40,7 +40,7 @@
       ],
       "priority": 2,
       "passes": false,
-      "notes": "Open. Executed at 8fd6665f: link-providers.sh --check exit 0, 4124 words, ste-check exit 0, validator names only argument-hint. Repairs: 18bf7efc, 226e28b2, 8fd6665f (the third, approved by the operator). The approved review confirms that findings A and B are repaired, and reports 2 new findings in the side-effect rule and 1 low-severity finding in protocol step 5. Not repaired, by direction of the supervisor. The operator decided: one rule with no exceptions.",
+      "notes": "Open. Executed at 8fd6665f: link-providers.sh --check exit 0, 4124 words, ste-check exit 0, validator names only argument-hint. Repairs: 18bf7efc, 226e28b2, 8fd6665f (the third, approved by the operator). The approved review confirms that findings A and B are repaired, and reports 2 new findings in the side-effect rule and 1 low-severity finding in protocol step 5. Not repaired, by direction of the supervisor. The operator decided: one rule with no exceptions. The operator approved a fourth repair of all 3 findings and one check of those edits. A defect that this check finds goes to the PR, with no more repair.",
       "dependsOn": [
         "US-001"
       ],
@@ -52,7 +52,7 @@
         ".agro/manifest.json",
         "CHANGELOG.md"
       ],
-      "rounds": 3
+      "rounds": 4
     },
     {
       "id": "US-003",
@@ -93,6 +93,5 @@
       ]
     }
   ],
-  "pr": 1878,
-  "blocked": "The one approved review of repair 8fd6665f found defects in the side-effect rule, so the run stops by direction of the supervisor. Finding 1, SKILL.md:53-55 against :98, :299, and :301: skill-builder can delete a skill on request, deletion is now a side effect, and skill-builder does not set disable-model-invocation, so it breaks its own rule. Finding 2, SKILL.md:53-57: deletion of a cache or scratch file from an earlier run is a side effect in one sentence and exempt in the next. Decision needed: allow a repair of both, or accept the text at 8fd6665f with the two findings recorded."
+  "pr": 1878
 }
