@@ -1,0 +1,170 @@
+[
+  {
+    "id": "s01",
+    "group": "should",
+    "kind": "explicit-new-skill",
+    "query": "I want a new skill called weekly-digest. It reads the merged PR titles and .agro/tasks for the last 7 days and drafts a half-page summary I can paste into my notes. It should only print text.",
+    "expected_owner": "skill-builder"
+  },
+  {
+    "id": "s02",
+    "group": "should",
+    "kind": "explicit-edit",
+    "query": ".agro/skills/cloudflared/SKILL.md never says what to do when the port already has a tunnel running. add that case and tighten the descrption while youre in there",
+    "expected_owner": "skill-builder"
+  },
+  {
+    "id": "s03",
+    "group": "should",
+    "kind": "explicit-conversion",
+    "query": "Turn docs/contributing.md into a SKILL.md so agents pick it up when they prepare a contribution. Keep the doc itself where it is.",
+    "expected_owner": "skill-builder"
+  },
+  {
+    "id": "s04",
+    "group": "should",
+    "kind": "explicit-review",
+    "query": "can you look over .agro/skills/health-check/SKILL.md and tell me if the frontmatter and the instructions are any good? just that one, and dont change it yet",
+    "expected_owner": "skill-builder"
+  },
+  {
+    "id": "s05",
+    "group": "should",
+    "kind": "explicit-slash-command",
+    "query": "need a /triage-logs command: takes a path, groups the error lines by message, prints the top five with counts",
+    "expected_owner": "skill-builder"
+  },
+  {
+    "id": "s06",
+    "group": "should",
+    "kind": "explicit-description-fix",
+    "query": "The spec skill keeps firing when all I asked for was a plain plan. Fix its description so it stays out of the way in that case.",
+    "expected_owner": "skill-builder"
+  },
+  {
+    "id": "s07",
+    "group": "should",
+    "kind": "implicit-repeated-mistake",
+    "query": "Whenever an agent writes tests here it mocks the filesystem, I ask for a real temp dir instead, and it rewrites everything. I've had that conversation four times this week. Can you make it stick for whoever writes the next test?",
+    "expected_owner": "skill-builder"
+  },
+  {
+    "id": "s08",
+    "group": "should",
+    "kind": "implicit-convention",
+    "query": "Error messages in .agro/cli should say what failed, what was expected, and what to try next. I end up pointing that out in almost every PR. Sort it so the next agent that touches the cli already knows.",
+    "expected_owner": "skill-builder"
+  },
+  {
+    "id": "s09",
+    "group": "should",
+    "kind": "implicit-recurring-job",
+    "query": "every monday i paste the same twelve lines to get an agent to compare the verbs in docs/lifecycle-commands.md with what the cli really supports. id rather type one short thing and have it know the rest",
+    "expected_owner": "skill-builder"
+  },
+  {
+    "id": "s10",
+    "group": "should",
+    "kind": "implicit-convention",
+    "query": "When agents add a page under docs/integrations they forget the link in docs/README.md, or they leave out the prerequisites section. How do we get them to do both from now on? Set it up please.",
+    "expected_owner": "skill-builder"
+  },
+  {
+    "id": "s11",
+    "group": "should",
+    "kind": "implicit-captured-knowledge",
+    "query": "It took us two hours to work out how to debug a sandbox that won't boot: read the entrypoint output first, then the bootstrap log, then check the volume owner, and ignore the systemd warning because it's harmless. Write that down somewhere a fresh agent will find it and use it when the next sandbox hangs.",
+    "expected_owner": "skill-builder"
+  },
+  {
+    "id": "s12",
+    "group": "should",
+    "kind": "implicit-output-format",
+    "query": "I ask for a postmortem and get a different layout from every agent. I want impact, timeline, cause, fix, follow-up, in that order, for good.",
+    "expected_owner": "skill-builder"
+  },
+  {
+    "id": "n01",
+    "group": "should-not",
+    "kind": "stale-skill-audit",
+    "query": "which of the skills under .agro/skills are out of date? i think a few still mention the retired oh alias or files that moved",
+    "expected_owner": "audit"
+  },
+  {
+    "id": "n02",
+    "group": "should-not",
+    "kind": "feature-plan",
+    "query": "Before anyone touches code, write up a plan for a --json flag on `agro node list`. I want stories and acceptance criteria, and it should cover the change to the command reference in docs/lifecycle-commands.md.",
+    "expected_owner": "prd"
+  },
+  {
+    "id": "n03",
+    "group": "should-not",
+    "kind": "rubric-score",
+    "query": "Score .agro/skills/ste/SKILL.md for completeness on a weighted rubric with three independent graders and give me the mean.",
+    "expected_owner": "grade"
+  },
+  {
+    "id": "n04",
+    "group": "should-not",
+    "kind": "run-existing-skill",
+    "query": "use the ste skill on docs/quickstart.md and show me the sentences you would rewrite",
+    "expected_owner": "ste"
+  },
+  {
+    "id": "n05",
+    "group": "should-not",
+    "kind": "question-about-skills",
+    "query": "how does claude code decide which skill to load when two descriptions overlap? just curious, nothing to change",
+    "expected_owner": "none"
+  },
+  {
+    "id": "n06",
+    "group": "should-not",
+    "kind": "application-code",
+    "query": "This should list a candidate's strongest skill first but it comes out last. What's wrong with it?\n\nexport const topSkills = (skills: Skill[]) =>\n  [...skills].sort((a, b) => a.level - b.level).slice(0, 3);",
+    "expected_owner": "none"
+  },
+  {
+    "id": "n07",
+    "group": "should-not",
+    "kind": "ci-workflow-file",
+    "query": "The publish job in .github/workflows/publish-cli.yml hits the 15 minute limit now and then. Update the workflow to allow 25 and turn on the npm cache in the setup-node step.",
+    "expected_owner": "none"
+  },
+  {
+    "id": "n08",
+    "group": "should-not",
+    "kind": "one-time-task",
+    "query": "one-off thing, no need to make it reusable: give me the numbered steps in docs/quickstart.md as a plain checklist here in the chat",
+    "expected_owner": "none"
+  },
+  {
+    "id": "n09",
+    "group": "should-not",
+    "kind": "measured-loop",
+    "query": "Run 4 measured loops on .agro/skills/git/SKILL.md. The metric is the finding count of the ste checker, lower is better, and the holdout is the link check. Keep an edit only when the count drops.",
+    "expected_owner": "rsi"
+  },
+  {
+    "id": "n10",
+    "group": "should-not",
+    "kind": "session-analysis",
+    "query": "Go through last week's agent sessions in Langfuse and tell me which mistakes come up again and again. I want categories with counts, not fixes.",
+    "expected_owner": "behavioral-training"
+  },
+  {
+    "id": "n11",
+    "group": "should-not",
+    "kind": "structural-decision",
+    "query": "Should skills and hooks move out of .agro into a versioned package that every project installs? I need the architecture settled before we plan any work on it.",
+    "expected_owner": "architect"
+  },
+  {
+    "id": "n12",
+    "group": "should-not",
+    "kind": "agent-in-other-pane",
+    "query": "the agent in the pane next to this one keeps stopping at the same step of its workflow. can you check what its waiting on?",
+    "expected_owner": "herdr"
+  }
+]
