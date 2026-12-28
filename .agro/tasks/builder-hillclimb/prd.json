@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "task/1875-builder-hillclimb",
+  "description": "Hillclimb the builder skill against the frozen rubric",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Improve builder until convergence",
+      "description": "As an operator, I want `builder` to teach the practices of the rubric so that the skills it builds are valid, tested, and usable.",
+      "acceptanceCriteria": [
+        "Each improvement round has a fix brief, 10 accepted grader reports, and a section in `grades.md`.",
+        "`stats.mjs` prints `decision: stop` for the last improvement round.",
+        "`bash .agro/scripts/link-providers.sh --check` exits 0 after each edit of `builder`."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [".agro/skills/builder/"]
+    },
+    {
+      "id": "US-002",
+      "title": "Compare the result with the baseline",
+      "description": "As an operator, I want a comparison for each criterion so that I can see each gain and each regression.",
+      "acceptanceCriteria": [
+        "`grades.md` compares the final mean with the baseline for each criterion.",
+        "No criterion mean is below its baseline, or `grades.md` records the reason.",
+        "`CHANGELOG.md` has an entry for the change.",
+        "The repository test, typecheck, and build commands exit 0, or each failure is in the baseline."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-001"],
+      "files": ["CHANGELOG.md", ".agro/tasks/builder-hillclimb/grades.md"]
+    }
+  ]
+}
