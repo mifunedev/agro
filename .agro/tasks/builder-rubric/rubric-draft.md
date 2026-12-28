@@ -152,7 +152,7 @@ Inspect: `SKILL.md`, `references/skill.md`, and `references/command.md`. Inspect
 - (f) `allowed-tools` is a space-separated string. An example in this format with no stated rule earns 0.5.
 - (g) The optional fields `license`, `compatibility`, and `metadata` exist, with the condition for the use of `compatibility`.
 
-A contradiction is an explicit rule, limit, or template that, when followed, permits frontmatter that the specification forbids. These rules apply:
+A contradiction is an explicit rule, limit, template, or example that, when followed, permits frontmatter that the specification forbids. These rules apply:
 
 - Silence or an incomplete rule is not a contradiction.
 - A stated `description` limit above 1024 characters is a contradiction, alone or combined with another field.

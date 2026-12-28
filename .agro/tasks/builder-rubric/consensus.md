@@ -151,6 +151,8 @@ The supervisor directed a round 3 and allowed it under D2. Draft 4 applies these
 
 Item rule 1 names the exceptions in C4 (e) and C5. The weights did not change.
 
+The C5 definition of a contradiction now names an example. This change keeps the reach that C5 had before the new template definition in item rule 3.
+
 Decision on C7 (e): an instruction to ground repository-specific content in inspected files earns 1. The reviewers split 4 to 3. G2, G3, G5, and G8 proposed 1. G1, G9, and G10 proposed 0.5.
 
 Supervisor rule for the result of round 3: the advisor removes a criterion that still has a majority objection. Its weight goes to the other criteria in proportion. No round 4 runs.
