@@ -16,9 +16,11 @@
       ],
       "priority": 1,
       "passes": false,
-      "notes": "",
+      "notes": "In progress. Round 1 executed: 10/10 reports accepted, reports.mjs exit 0, mean 0.997, sd 0.004, delta 0.479, decision continue. Builder at 02cf66da. link-providers.sh --check exit 0 after each builder commit. Next: fix brief of round 2 with the three C4 (c) findings in grades.md.",
       "dependsOn": [],
-      "files": [".agro/skills/builder/"]
+      "files": [
+        ".agro/skills/builder/"
+      ]
     },
     {
       "id": "US-002",
@@ -33,8 +35,14 @@
       "priority": 2,
       "passes": false,
       "notes": "",
-      "dependsOn": ["US-001"],
-      "files": ["CHANGELOG.md", ".agro/tasks/builder-hillclimb/grades.md"]
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        "CHANGELOG.md",
+        ".agro/tasks/builder-hillclimb/grades.md"
+      ]
     }
-  ]
+  ],
+  "blocked": "Paused by supervisor directive after round 1, for a context reset. Waits for the supervisor to re-ground the advisor. No decision is open."
 }

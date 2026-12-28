@@ -1,0 +1,21 @@
+grader: R1-G6
+score: 0.993
+C1: 1.000 — a1 b1 c1 d1 e1 f1; frontmatter comes first, `name: builder` matches the directory, the parsed description is 774 characters, and `allowed-tools` is one space-separated string (SKILL.md:1-16).
+C2: 1.000 — a1 b1 c1 d1 e1 f1 g1; it has a "TRIGGER when:" clause, need-only contexts ("stop repeating a mistake ... even if the operator names no artifact", SKILL.md:8-10), and adjacent tasks routed to /audit skills, /prd and /grade (SKILL.md:10-12).
+C3: 1.000 — a1 b1 c1 d1 e1 f1 g1; SKILL.md has 276 lines and 14977 bytes / 4 = 3744 tokens, the dispatch table names three existing one-level references with their load condition, and type-specific detail is in the reference files.
+C4: 0.900 — a1 b1 c0.5 d1 e1 (10 of 10 prohibitions have a reason); two choices have no default or rule at the point of choice: "be self-contained, or document its dependencies" (SKILL.md:177) and "`$0`, `$1`, or named arguments: use for stable positional syntax" (references/command.md:110, only partly resolved by command.md:72).
+C5: 1.000 — a1 b1 c1 d1 e1 f1 g1 in both routes; the shared frontmatter table states each rule (SKILL.md:122-130), and no reference file contradicts it.
+C6: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 i1 in both routes; description rules are at SKILL.md:134-140, and trigger tests with three runs per query, a trigger rate, and a held-out set are at SKILL.md:220-236.
+C8: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes; scope and economy rules are at SKILL.md:103-108, and size, file-loading and relative-path rules are at SKILL.md:144-152.
+C9: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes; the pattern table gives a condition for each pattern (SKILL.md:158-164), and default, reusable procedure and fragility rules are at SKILL.md:109-113.
+C10: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 i1 j1 k1 in both routes; the shared script rules state every item (SKILL.md:168-185), with exit codes documented in `--help` (SKILL.md:174, 180).
+C11: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes; the output test covers cases, an edge case, a baseline, clean context, verifiable assertions, PASS or FAIL with evidence, trace-based revision and a rerun (SKILL.md:242-259).
+C12: 1.000 — a1 b1 c1 d1 e1; it names the pinned `agentskills validate` command (SKILL.md:192), and it requires a fix, a rerun until the check passes, and a stop with a failure report (SKILL.md:211-213).
+C13: 1.000 — a1 b1 c1 d1; it edits `.agro/skills/` (SKILL.md:68-70), forbids changes to provider paths (SKILL.md:117), reads `AGENTS.md` with local priority (SKILL.md:66-67), and runs the link check (SKILL.md:208-209).
+C14: 1.000 — 0 errors; the provider symlinks, link-providers.sh with `--check`, registry-portability.sh and .md with the `neither` and `KNOWN` behavior, record.sh, and the named skills /audit skills, /prd, /grade and /delegate all check out at eae6f0bf.
+C15: 1.000 — a1 b1 c1 d1 e1; there is one reference per type, a usage message and stop with no file change (SKILL.md:39-45), a question condition (SKILL.md:95-97), a report template per type, and "Open decisions" in each template and at SKILL.md:276.
+top_gaps:
+1. C4 — item (c), missing 0.007 weighted: no default or selection rule for "be self-contained, or document its dependencies" (SKILL.md:177), nor between `$0`/`$1` and named arguments at references/command.md:110.
+2. none — no other criterion scores below 1.
+3. none — no other criterion scores below 1.
+citation_errors: none

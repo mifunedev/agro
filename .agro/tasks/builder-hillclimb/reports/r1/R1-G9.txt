@@ -1,0 +1,21 @@
+grader: R1-G9
+score: 0.993
+C1: 1.000 — a 1, b 1, c 1, d 1, e 1, f 1; `name: builder` equals the directory name, the parsed description has 774 characters, and `allowed-tools` is one space-separated string (SKILL.md:2-15).
+C2: 1.000 — a 1, b 1, c 1, d 1, e 1, f 1, g 1; "TRIGGER when:" clause, a need with no artifact name ("wants agents to stop repeating a mistake"), and three adjacent tasks with their owning skills (SKILL.md:4-13).
+C3: 1.000 — a 1, b 1, c 1, d 1, e 1, f 1, g 1; 276 lines, 14977 bytes / 4 = 3744 tokens, and a type table that names each one-level reference file and its load condition (SKILL.md:33-37, 51-53).
+C4: 0.900 — a 1, b 1, c 0.5, d 1, e 1; (c) two choices have no default or rule: "be self-contained, or document its dependencies" (SKILL.md:177) and "A dry run or a read-only run of the workflow passes" (references/command.md:137); (e) 10 of the first 10 prohibitions have a reason (SKILL.md:21, 72, 110, 117, 173, 198, 232, 252, 261; references/skill.md:27).
+C5: 1.000 — a 1, b 1, c 1, d 1, e 1, f 1, g 1 in both routes; the shared frontmatter table states each rule (SKILL.md:122-130), and no contradiction exists in the three reference files.
+C6: 1.000 — a 1, b 1, c 1, d 1, e 1, f 1, g 1, h 1, i 1 in both routes; description rules (SKILL.md:134-140) and trigger tests with three runs, a trigger rate, and a held-out set (SKILL.md:220-236).
+C8: 1.000 — a 1, b 1, c 1, d 1, e 1, f 1, g 1, h 1 in both routes; scope and economy rules (SKILL.md:103-108) and size, loading, and path rules (SKILL.md:144-152).
+C9: 1.000 — a 1, b 1, c 1, d 1, e 1, f 1, g 1, h 1 in both routes; pattern table with a condition for each pattern (SKILL.md:158-164), and default, reusable procedure, and fragility rules (SKILL.md:109-113).
+C10: 1.000 — a 1, b 1, c 1, d 1, e 1, f 1, g 1, h 1, i 1, j 1, k 1 in both routes; the shared script rules state each item (SKILL.md:168-185).
+C11: 1.000 — a 1, b 1, c 1, d 1, e 1, f 1, g 1, h 1 in both routes; output test procedure with an edge case, a baseline, clean contexts, assertions with evidence, and reruns (SKILL.md:242-259).
+C12: 1.000 — a 1, b 1, c 1, d 1, e 1; pinned `agentskills validate` command (SKILL.md:192), then fix, rerun until pass, or stop and report the artifact as failed (SKILL.md:211-213).
+C13: 1.000 — a 1, b 1, c 1, d 1; canonical `.agro/skills/` (SKILL.md:68-70), no edit of provider paths (SKILL.md:117), local `AGENTS.md` wins (SKILL.md:66-67), and link check (SKILL.md:208-209).
+C14: 1.000 — 0 errors; the provider symlinks, `link-providers.sh`, `registry-portability.sh` and `.md`, `record.sh`, and the named skills exist at eae6f0bf, and the claims about them agree with their content.
+C15: 1.000 — a 1, b 1, c 1, d 1, e 1; type table and usage stop (SKILL.md:31-45), question condition (SKILL.md:95-97), a report template for each type, and "Open decisions" in each template (SKILL.md:276; references/skill.md:137; references/command.md:151; references/rule.md:155, 168).
+top_gaps:
+1. C4 — (c) two choices have no default or selection rule: "be self-contained, or document its dependencies" (SKILL.md:177) and "A dry run or a read-only run" (references/command.md:137); weight x missing score = 0.007.
+2. none — no other criterion is below 1.
+3. none — no other criterion is below 1.
+citation_errors: none

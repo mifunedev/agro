@@ -1,0 +1,21 @@
+grader: R1-G2
+score: 1.000
+C1: 1.000 — a1 b1 c1 d1 e1 f1; `name: builder` matches its directory, the parsed description has 774 characters, `allowed-tools` is one space-separated string, and `argument-hint` is a permitted client extension.
+C2: 1.000 — a1 b1 c1 d1 e1 f1 g1; `TRIGGER when:` clause, keywords for each type, need-only contexts ("stop repeating a mistake", SKILL.md:8-10), and adjacent tasks routed to /audit skills, /prd, and /grade (SKILL.md:10-12), in one short paragraph.
+C3: 1.000 — a1 b1 c1 d1 e1 f1 g1; 276 lines, 14977 bytes / 4 = about 3744 tokens, three existing references one level deep, each loaded by its `TYPE` (SKILL.md:33-37, 51), and type-only detail in the type files.
+C4: 1.000 — a1 b1 c1 d1 e1.0 (10/10); ordered procedures for each type, no quotable exception for fragile steps, no choice without a default or rule, no general-concept passage. The first 10 prohibitions (SKILL.md:21, 72, 110, 117, 173, 198, 232, 252, 261; skill.md:27) each have a reason.
+C5: 1.000 — a1 b1 c1 d1 e1 f1 g1 in both routes; the table at SKILL.md:122-130 states every rule, including the condition for `compatibility`. No contradiction found in any file, rule.md included.
+C6: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 i1 in both routes; writing rules at SKILL.md:134-140, and trigger tests with near misses, three runs, a trigger rate, and a held-out set at SKILL.md:220-236.
+C8: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes; SKILL.md:103-108 and 144-152 state scope, economy, both size limits, one-level files, load conditions, and relative paths.
+C9: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes; the pattern table with conditions (SKILL.md:158-164) covers a to e, and SKILL.md:109-113 covers f to h.
+C10: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 i1 j1 k1 in both routes; SKILL.md:168-185 states every item, and exit codes are both distinct (line 180) and documented in `--help` (line 174).
+C11: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes; SKILL.md:242-259 states cases, an edge case, a baseline, clean context, verifiable assertions, PASS or FAIL with quoted evidence, trace-based revision, and a rerun.
+C12: 1.000 — a1 b1 c1 d1 e1; pinned `agentskills validate` command (SKILL.md:192), and fix, rerun until pass, or report as failed (SKILL.md:211-213). The command was not executed, because the read rule permits only git reads.
+C13: 1.000 — a1 b1 c1 d1; `.agro/skills/` is canonical (SKILL.md:68-70), no provider path edits (line 117), local `AGENTS.md` wins (lines 66-67), and the link check runs (lines 208-209).
+C14: 1.000 — 0 errors; the provider symlinks, `link-providers.sh --check`, `registry-portability.sh --registry` with its `neither` and `KNOWN` output, `registry-portability.md`, `record.sh`, and the four named skills (/audit, /prd, /grade, /delegate) all check out at eae6f0bf.
+C15: 1.000 — a1 b1 c1 d1 e1; one reference for each type, usage and stop with no file change (SKILL.md:39-45), a question condition (lines 95-97), report templates for each type, and open decisions listed (line 276 and each template).
+top_gaps:
+1. none — no criterion has a missing score
+2. none — no criterion has a missing score
+3. none — no criterion has a missing score
+citation_errors: none

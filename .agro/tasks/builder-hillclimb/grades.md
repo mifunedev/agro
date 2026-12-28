@@ -31,3 +31,57 @@ Verified findings, at `eae6f0bf`:
 
 Owned write path: `.agro/skills/builder/SKILL.md` and `.agro/skills/builder/references/`.
 Growth allowed: findings 1, 3, 4, 5, 6 need new sections, and findings 2, 7, 8, 10, 11, 13 need added sentences, because `builder` has no text on these topics. Keep the total below 5400 words.
+Result: all 13 findings hold at the source and are fixed. No finding was skipped. The worker also changed the YAML flow list in the `references/command.md` example, because the pinned validator rejects it. The advisor returned the fix one time: the snapshot command did not print the path of the copy.
+Words: 3687 → 5388. ste-check exit: 0 (25 findings before).
+Fix commits: `37158fb9` and `02cf66da`. `link-providers.sh --check` exits 0 after each commit.
+
+## Round 1 (rubric v1)
+
+Artifact: `.agro/skills/builder@02cf66da2b9fa2b675578f92d74caec14aac51ca`. Rubric: v1 at `d611b9506b27baac1a8f1eca8cb13954fc6cddca`.
+Personas: none
+Edits since the previous round: fix brief, round 1 (all 12 criteria below 1.000).
+Graders so far: 20 (10 of the baseline in `builder-rubric`, 10 of this task)
+
+| Grader | Batch | Total |
+| --- | --- | ---: |
+| R1-G1 | 1 | 0.993 |
+| R1-G2 | 1 | 1.000 |
+| R1-G3 | 1 | 1.000 |
+| R1-G4 | 1 | 1.000 |
+| R1-G5 | 1 | 0.993 |
+| R1-G6 | 2 | 0.993 |
+| R1-G7 | 2 | 1.000 |
+| R1-G8 | 2 | 1.000 |
+| R1-G9 | 2 | 0.993 |
+| R1-G10 | 2 | 1.000 |
+
+Output of `stats.mjs`:
+
+```text
+n: 10
+mean: 0.997
+min: 0.993
+max: 1.000
+sd: 0.004
+mean_prev: 0.518
+sd_prev: 0.006
+spread: 0.006
+delta: 0.479
+decision: continue
+```
+
+Arithmetic check: all ok. `reports.mjs` exits 0.
+Mean per criterion: C1 1.000 · C2 1.000 · C3 1.000 · C4 0.960 · C5 1.000 · C6 1.000 · C8 1.000 · C9 1.000 · C10 1.000 · C11 1.000 · C12 1.000 · C13 1.000 · C14 1.000 · C15 1.000
+Outliers: none. The median total is 1.000. The largest distance is 0.007, and the limit is 0.050.
+First-gap counts: C4 4/10 (G1, G5, G6, G9). The other 6 graders name no gap.
+Top gaps: C4 (0.07 × (1 − 0.960) = 0.003)
+Verified findings, at `02cf66da`:
+
+1. `SKILL.md:177` lets a script be self-contained or document its dependencies, with no default (G1, G6, G9).
+2. `references/command.md:137` offers a dry run or a read-only run, with no selection rule (G1, G5, G9).
+3. `references/command.md:110` offers `$0`, `$1`, or named arguments, with no default. `references/command.md:71-72` resolves the choice only in part (G6).
+
+Rejected findings: none. Citation errors: none.
+Isolation: a scan of the tool calls of the 10 graders found no read of another report, of `grades.md`, or of a web page. Each grader had its own directory.
+Limit: a mean of 0.997 shows that the text states the rubric items. No grader ran `builder` on a task.
+Decision: continue. The delta 0.479 is more than the spread 0.006.
