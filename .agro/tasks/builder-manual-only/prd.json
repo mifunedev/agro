@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "bug/1877-builder-manual-only",
+  "description": "builder becomes skill-builder, makes skills only, and has one manual-only rule",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Show the failure with the old `builder`",
+      "description": "As an operator, I want a failing sample before the fix so that I know that the gap is real.",
+      "acceptanceCriteria": [
+        "`evidence/samples.md` records the sample task, the `builder` revision, and the brief of the worker.",
+        "The skill of a fresh worker with `builder` at `9b3f288c` has no `disable-model-invocation: true`, and the worker ran before a commit changed `builder`."
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Executed: evidence/samples.md records the task, the revision, and the brief. grep for disable-model-invocation in the sample 1 skill exits 1, so the rule is missing. git log origin/development.. -- .agro/skills/builder was empty after the sample ran. The supervisor changed the scope after the plan commit: builder is for skills only.",
+      "dependsOn": [],
+      "files": [
+        ".agro/tasks/builder-manual-only/evidence/"
+      ],
+      "commit": "3a0fd340"
+    },
+    {
+      "id": "US-002",
+      "title": "Reduce `builder` to skills with one manual-only rule, and rename it",
+      "description": "As an operator, I want one artifact type and one side-effect rule so that a model cannot start a side effect without my request.",
+      "acceptanceCriteria": [
+        "`references/rule.md` does not exist, and no text in `.agro/skills/skill-builder/` offers a rule type or a command type.",
+        "One rule sets `disable-model-invocation: true` for a skill with one side-effect step or more, and only for such a skill. No text in `.agro/skills/skill-builder/` contradicts the rule.",
+        "The description and the usage text match the single type.",
+        "`git grep` finds no reference to `/builder command`, `/builder rule`, or `references/rule.md` outside `.agro/tasks/` and released changelog sections.",
+        "`.agro/skills/skill-builder/SKILL.md` has `name: skill-builder`, `.agro/skills/builder` does not exist, and `.agro/manifest.json` retires `skills/builder/**`.",
+        "`git grep` finds no reference to `/builder` or `skills/builder` outside `.agro/tasks/`, released changelog sections, the retire entry, and the changelog entry of the rename.",
+        "`cat .agro/skills/skill-builder/SKILL.md .agro/skills/skill-builder/references/*.md | wc -w` prints a number below 5400.",
+        "`bash .agro/scripts/link-providers.sh --check` exits 0.",
+        "The `[Unreleased]` section of `CHANGELOG.md` describes the change and does not describe the removed routing.",
+        "`/simplify` and `/code-review` leave no finding to repair."
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Executed at faab692e: link-providers.sh --check exit 0, 4140 words, ste-check exit 0, git diff --check exit 0, validator exit 1 naming only argument-hint, git grep finds only the retire entry, the rename entry, and released changelog sections. /simplify ran on ffdc5ec4. /code-review ran on ffdc5ec4 and on the renamed diff. Repairs: 18bf7efc, 226e28b2, 8fd6665f, faab692e. The operator approved the last two. The final check of faab692e has no finding. The operator decided: one rule, no exceptions.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/skills/builder/",
+        ".agro/skills/skill-builder/",
+        ".agro/skills/council/",
+        ".agro/scripts/registry-portability.md",
+        ".agro/manifest.json",
+        "CHANGELOG.md"
+      ],
+      "rounds": 4,
+      "commit": "faab692e"
+    },
+    {
+      "id": "US-003",
+      "title": "Prove the fix with fresh workers",
+      "description": "As an operator, I want samples from the fixed `builder` so that I know that the text changes the result.",
+      "acceptanceCriteria": [
+        "On the task of US-001, the skill of a fresh worker with the fixed `builder` has `disable-model-invocation: true`.",
+        "On a read-only task, the skill of a fresh worker with the fixed `builder` has no `disable-model-invocation: true`.",
+        "`evidence/samples.md` records both results."
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "Executed at faab692e: samples 4 and 5 (flag task) have disable-model-invocation: true, grep exit 0 each. Sample 6 (read-only control) has no field, grep exit 1. evidence/samples.md records the results.",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        ".agro/tasks/builder-manual-only/evidence/"
+      ],
+      "commit": "7953687b"
+    },
+    {
+      "id": "US-004",
+      "title": "Show no regression",
+      "description": "As an operator, I want the rubric score and the gates of the fixed `builder` so that I know that the fix breaks nothing.",
+      "acceptanceCriteria": [
+        "`grades.md` records one round with 3 accepted graders against rubric v1. The file gives a reason for each criterion mean below 1.000 and for each not-applicable part.",
+        "`evidence/gates.md` records lint, typecheck, test, build, and the link check. The only failure is `antigravity-statusline`.",
+        "`evidence/manual-review.md` has a command transcript for the PR."
+      ],
+      "priority": 4,
+      "passes": true,
+      "notes": "Executed at faab692e: 3 of 3 graders accepted, mean 1.000, reports.mjs exit 0. grades.md gives the reason for each not-applicable part. Lint, typecheck, build, and link check exit 0. Test exit 1 with only antigravity-statusline: 5807 passed, 8 skipped, 1 failed. evidence/manual-review.md has the transcript.",
+      "dependsOn": [
+        "US-003"
+      ],
+      "files": [
+        ".agro/tasks/builder-manual-only/evidence/"
+      ],
+      "commit": "7953687b"
+    }
+  ],
+  "pr": 1878,
+  "reviewed": "faab692e4101111cf8102f91b456545a61d86453"
+}

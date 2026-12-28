@@ -1,0 +1,21 @@
+grader: R1-G2
+score: 1.000
+C1: 1.000 — 6/6: frontmatter parses, name "skill-builder" is valid and equals the directory, description is about 675 characters, allowed-tools is one space-separated string.
+C2: 1.000 — 7/7: action, "TRIGGER when:", user intent, type keywords, need-only contexts ("stop repeating a mistake"), and adjacent tasks with their owners (/audit skills, /prd, /grade).
+C3: 1.000 — 7/7: 312 lines, 17506 bytes / 4 = 4377 tokens, both references named with load conditions and one level deep; with one accepted type, no detail of another type sits in SKILL.md.
+C4: 1.000 — 5/5: ordered seven-step protocol, exact commands for fragile steps, a default or rule for each choice, no general-concept passage, and 10 of the first 10 prohibitions carry a reason.
+C5: 1.000 — 7/7: the frontmatter table states every name, description, allowed-tools, license, compatibility, and metadata rule; no contradiction found.
+C6: 1.000 — 9/9: five description rules, must-trigger and near-miss queries, three runs per query with a trigger rate, revision by general category, and a held-out set.
+C8: 1.000 — 8/8: omit known content, one coherent unit, moderate detail, 500-line and 5000-token limits, one-level files, load conditions, and skill-root paths.
+C9: 1.000 — 8/8: the pattern table gives gotchas, template, checklist, validation loop, and plan-validate-execute with conditions; step 3 states default, reusable procedure, and fragility.
+C10: 1.000 — 11/11: the script list covers no prompts, --help, errors, structured stdout, stderr, pinned dependencies, idempotency, --dry-run, documented exit codes, bundling, and bounded safe input and output.
+C11: 1.000 — 8/8: step 6 covers prompts with expected output, an edge case, baseline, clean context, verifiable assertions, PASS or FAIL with quoted evidence, trace-based revision, and rerun.
+C12: 1.000 — 5/5: pinned "agentskills validate" command before the report, fix each issue, rerun until it passes, and stop and report the skill as failed otherwise.
+C13: 1.000 — 4/4: edits .agro/skills/, does not modify provider paths, more local AGENTS.md wins, and runs link-providers.sh --check.
+C14: 1.000 — 0 errors: provider symlinks, link-providers.sh scope and --check, registry-portability.sh --registry and its .md, and /audit skills, /prd, /grade, /agent-browser all resolve at eae6f0bf.
+C15: 1.000 — 5/5: one type with one protocol, usage message and stop on empty input with no file change, stated condition for a question, report template, and an "Open decisions" line.
+top_gaps:
+1. C3 — no score lost; the conditional script rules stay in SKILL.md, so a run for a skill without scripts also loads them.
+2. C12 — no score lost; the validator exits 1 for a permitted client extension field, so the agent must interpret the error text to decide on a pass.
+3. C15 — no score lost; the text defines the usage stop only for an empty or whitespace request, not for a malformed name or path.
+citation_errors: none

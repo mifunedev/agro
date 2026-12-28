@@ -143,7 +143,7 @@ Existing skills keep their contracts; this skill does not migrate their workflow
 | [`/audit`](../audit/SKILL.md) | Audit verdicts. |
 | [`/prd`](../prd/SKILL.md) | Plans. |
 | [`/supervisor`](../supervisor/SKILL.md) | External session supervision. |
-| [`/builder`](../builder/SKILL.md) | Skill authoring. |
+| [`/skill-builder`](../skill-builder/SKILL.md) | Skill authoring. |
 | [`/ste`](../ste/SKILL.md) | Artifact prose. |
 
 ## Validation examples
