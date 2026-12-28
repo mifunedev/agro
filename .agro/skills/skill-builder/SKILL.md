@@ -53,10 +53,11 @@ store, a new branch, a push, a deploy, and a post to a service. A command that c
 shared registry or a data store is a side effect also when the project holds its file. A
 command that deletes files or discards uncommitted work is a side effect also inside the
 project, unless the same run created those files or changes. The following are not side
-effects: a read-only command, a local test run, a scratch file, a local cache, a local
-change that the same run undoes, a convention for code that the operator asked for, and an
-edit to the content of project files that belongs to the task, such as removed code lines,
-or the docs or the changelog entry that a convention requires with a code change.
+effects: a read-only command, a local test run, a scratch file or a local cache that the
+same run writes, a local change that the same run undoes, a convention for code that the
+operator asked for, and an edit to the content of project files that belongs to the task,
+such as removed code lines, or the docs or the changelog entry that a convention requires
+with a code change.
 
 **A skill with one side effect or more sets `disable-model-invocation: true`. A skill
 without a side effect does not set the field.** Nothing else changes this result: not a
@@ -92,11 +93,11 @@ steps 4 to 7 in order.
   over a neighbor that breaks them.
 - Search for an existing skill with the same purpose. By default, update the existing
   skill. Consolidate only when two or more existing skills own the same purpose.
+- Leave each superseded skill or source file in place and report its deletion as an open
+  decision, because `skill-builder` deletes only files that the same run created.
 - Before you edit an existing skill, run
   `d="$(mktemp -d)" && cp -r <skill-dir> "$d" && ls -d "$d"/*`. The command prints the
   path of the copy. Keep the path, because step 6 uses the copy as the baseline.
-- Delete a skill only when the request names the deletion and a repository search finds no
-  remaining reference to the skill.
 
 ### 2. Define the contract
 
@@ -235,7 +236,8 @@ Each bundled script must:
 
 ### 5. Test the trigger
 
-Do this step for a new or changed `description`. Skip the step for a skill with
+Do this step for a new or changed `description`, or when the edit removes
+`disable-model-invocation`. Skip the step for a skill with
 `disable-model-invocation: true`, because the model cannot select that skill.
 
 1. Write 8 to 10 realistic must-trigger queries. Vary the phrasing and
@@ -296,9 +298,9 @@ assertions or tests.
 Fill this template. Report only the checks that you ran.
 
 ```markdown
-## Skill <Created, Updated, Reviewed, or Removed>: <name>
+## Skill <Created, Updated, or Reviewed>: <name>
 
-**Files**: <each file created, updated, or removed>
+**Files**: <each file created or updated>
 **Invocation**: `/<name> <arguments, if any>`; <automatic, with triggers and any `paths:`, or manual-only>
 **Side effects**: <each side effect with its class, confirmation policy, and rollback, or none>
 **Resources**: <references, scripts, and assets, or none>
