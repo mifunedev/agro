@@ -40,7 +40,7 @@
       ],
       "priority": 2,
       "passes": false,
-      "notes": "In progress. Executed at 18bf7efc: 3997 words, link-providers.sh --check exit 0, ste-check exit 0, git diff --check exit 0. /simplify (4 reviewers) and /code-review (7 findings) ran on ffdc5ec4. 18bf7efc repairs all accepted findings. Two code-review findings are rejected, because each adds an exception to the one rule of the operator. Open: the rename to skill-builder, which the operator approved, then a review of the final diff.",
+      "notes": "Open. Executed at 226e28b2: rename done (6aeb1f6a), link-providers.sh --check exit 0, 4086 words, ste-check exit 0, build, lint, and typecheck exit 0, test exit 1 with only antigravity-statusline. Review 1 (7 findings) led to repair 18bf7efc. Review 2 of the renamed diff (6 findings) led to repair 226e28b2. Review 3 of that repair has 2 findings, not repaired. The rejected findings ask for an operator choice of mode for a new skill.",
       "dependsOn": [
         "US-001"
       ],
@@ -52,7 +52,7 @@
         ".agro/manifest.json",
         "CHANGELOG.md"
       ],
-      "rounds": 1
+      "rounds": 3
     },
     {
       "id": "US-003",
@@ -93,5 +93,6 @@
       ]
     }
   ],
-  "pr": 1878
+  "pr": 1878,
+  "blocked": "US-002 needs a third repair round, and the cap is 2. Finding A, SKILL.md:50-57: the side-effect definition from repair 226e28b2 lets a command that deletes or discards project files (git clean, rm -rf) escape the manual-only rule. Finding B, SKILL.md:66-67: an edit that removes the last side effect keeps the skill manual-only. Decision needed: allow one more bounded repair of these two sentences, followed by one review of the repair."
 }
