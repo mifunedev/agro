@@ -95,6 +95,7 @@ The advisor fixed these decisions before the first grader ran.
 7. **Majority.** A majority objection is 3 or more of 5 reviewers. After round 3, a criterion with a majority objection leaves the rubric, and its weight goes to the other criteria in proportion.
 8. **Basis of the side-effect criterion.** The approved task brief names the section "Side-effect rule" of `.agro/skills/skill-builder/SKILL.md` as the basis. The operator decision in `.agro/tasks/builder-manual-only/prd.md` covers new skills only. The items on a definition, an edit, and callers come from the section, so they favor a subject that has the section.
 9. **Three gaps.** `grades.md` reports the gap with the side-effect criterion, without it, and with only its three items on new skills. The gate rule of decision 2 does not change. If the gate passes only with the full criterion, the PR says so and does not claim general discrimination.
+10. **Both criteria fail in round 3.** The supervisor gave this direction before the round 3 votes. If C17 and C18 both keep a majority objection, they become one binary criterion with weight 0.22. Five reviewers vote one more time, on that criterion only. If it keeps a majority objection, the task is blocked. If only one of the two fails, item 7 applies.
 
 ## Test Plan (TDD)
 
