@@ -227,3 +227,14 @@ Isolation: the scan of the tool calls found no read of another report, of `grade
 Reason for C3 below its baseline: one grader of 10 scored 0.929 for `SKILL.md:206`. The line did not change between Round 1 and Round 3, and the 20 graders of Rounds 1 and 2 scored C3 at 1.000. The difference is grader noise on a duplicated line, not an effect of the correctness fix.
 
 The score measures the text against the rubric. `evidence/real-task.md` has the check on a real task, and its result is more modest.
+
+Correctness fix after the code review of PR #1876: rubric v1. No grader named these defects.
+Verified findings, at `9c77db18`:
+
+1. `SKILL.md` step 6: a baseline run in the same checkout can load the new skill through `.claude/skills` or `.agents/skills`, because the artifact is already in `.agro/skills/`. Both runs then use the skill.
+2. `SKILL.md` step 6: `evals/evals.json` is in the skill directory that a skill run gets, so the run can read the expected output.
+3. `SKILL.md` step 4: the validator exception covers only extension fields "that you added deliberately". An update of a skill that already has `argument-hint` then fails.
+4. `SKILL.md` step 5: a skill with `paths:` can need a matching file to load. The step gives only queries, so a correct description can fail.
+
+Owned write path: `.agro/skills/builder/SKILL.md`.
+Growth allowed: findings 1, 2, and 4 need one sentence each. Finding 3 needs none.
