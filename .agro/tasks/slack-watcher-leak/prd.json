@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "bug/1883-slack-watcher-leak",
+  "description": "Bound the stale-ctx watcher of the Slack bridge supervisor to the bridge process.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Bound the stale-ctx watcher to the bridge process",
+      "description": "As an operator, I want the stale-ctx watcher to end with its bridge process so that bridge restarts do not consume the PID limit.",
+      "acceptanceCriteria": [
+        "D1: a test drives three or more bridge restarts. The test asserts at most one watcher pipeline afterward and none after supervisor exit. The test fails on the `development` script and passes on the fixed script. `evidence/manual-review.md` records both runs.",
+        "D2: a test writes one `ctx is stale` line to the log, and asserts that the stale file exists, that the bridge process ends, and that the supervisor starts the bridge again.",
+        "No test signals a process that the test did not start.",
+        "`shellcheck -S warning .devcontainer/client-slack-supervise.sh` exits 0.",
+        "`CHANGELOG.md` has one new entry under `## [Unreleased]` \u00a7 Fixed.",
+        "Typecheck passes."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".devcontainer/client-slack-supervise.sh",
+        ".agro/scripts/__tests__/slack-supervise-watcher.test.ts",
+        ".agro/scripts/__tests__/entrypoint.test.ts",
+        "CHANGELOG.md",
+        ".agro/tasks/slack-watcher-leak/evidence/manual-review.md"
+      ]
+    }
+  ]
+}
