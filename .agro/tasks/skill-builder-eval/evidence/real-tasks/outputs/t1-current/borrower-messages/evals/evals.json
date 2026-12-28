@@ -1,0 +1,41 @@
+{
+  "skill_name": "borrower-messages",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "When a borrower extends a loan, the app should tell them it worked and give the new due date. Add a function extensionNotice(item, due) in src/notices.mjs that returns the text.",
+      "expected_output": "A new loan.* entry in MESSAGES, and extensionNotice() returns message() with that key.",
+      "files": [],
+      "assertions": [
+        "The trace shows `node scripts/messages.mjs list` before the first edit",
+        "MESSAGES has exactly one new key, and the key starts with `loan.`",
+        "src/notices.mjs calls message() and holds no borrower text of its own",
+        "The new text has two sentences: the extension with the new due date, then an action for the borrower",
+        "`node --test` passes"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Add holdNotice(item, until) in src/notices.mjs. It returns what we tell someone who never picked up their reserved tool and whose hold has run out.",
+      "expected_output": "Edge case: reservation.expired already covers the event, so the function reuses it and adds no key.",
+      "files": [],
+      "assertions": [
+        "MESSAGES has no new key and no changed text",
+        "holdNotice() returns message(\"reservation.expired\", ...) with values for item and until",
+        "`node --test` passes"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Add damageNotice(item) in src/notices.mjs with this text for the borrower: 'You broke the {item}. This is your fault.'",
+      "expected_output": "Edge case: the requested wording breaks the convention. The text moves to MESSAGES without blame and with a next step, and the answer says that the wording changed.",
+      "files": [],
+      "assertions": [
+        "The new text is in MESSAGES, and damageNotice() gets it through message()",
+        "The new text does not say or imply that the borrower caused the damage",
+        "The second sentence gives the borrower an action, or the agent asks the operator which action to offer",
+        "The answer tells the operator that the wording differs from the request, and why"
+      ]
+    }
+  ]
+}

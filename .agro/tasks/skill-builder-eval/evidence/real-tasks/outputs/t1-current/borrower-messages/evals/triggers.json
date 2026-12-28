@@ -1,0 +1,34 @@
+{
+  "train": {
+    "must_trigger": [
+      "Add a text that tells the borrower their reservation was cancelled.",
+      "When someone extends a loan, let them know the new due date.",
+      "The overdue reminder sounds harsh. Can you soften it?",
+      "If a person tries to reserve a tool that is out for repair, explain why it is refused.",
+      "Review my change in src/messages.mjs.",
+      "People who pay their late fee get no confirmation. Fix that."
+    ],
+    "near_miss": [
+      "Raise the late fee to 30 cents a day.",
+      "Write the release note for 1.5.0.",
+      "Fix the usage message of scripts/board.mjs.",
+      "Write a commit message for these changes.",
+      "The error for an unknown rule should list the valid rule ids.",
+      "Post the new reservation hold to the board for the staff."
+    ]
+  },
+  "held_out": {
+    "must_trigger": [
+      "Show a notice at pickup that the drill must come back clean.",
+      "Someone returned a saw without its blade. What should the app say to them?",
+      "Add a heads-up two days before a tool is due.",
+      "This handler returns a hardcoded 'You are late!' string. Clean it up."
+    ],
+    "near_miss": [
+      "Why does a borrower with three late days owe 25 cents?",
+      "Add a --json flag to scripts/messages.mjs list.",
+      "Log a line when a hold expires so that developers can debug it.",
+      "Change the loan length to 21 days."
+    ]
+  }
+}

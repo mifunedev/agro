@@ -1,0 +1,54 @@
+t1/sample-1 t1-source PASS "Keep the text in `MESSAGES` in `src/messages.mjs` and get it with `message(key, values)`." line 16, states the required source and function.
+t1/sample-1 t1-key PASS "Name the key `<area>.<what-happened>`" line 20, and `loan.part-missing` matches that form.
+t1/sample-1 t1-sentences PASS "Write the first sentence to say what happened. Write the second to say what the borrower can do next." lines 22-23, states the required order.
+t1/sample-1 t1-blame PASS "Do not blame the borrower." line 24, states the no-blame rule.
+t1/sample-1 t1-list PASS "Run `node scripts/messages.mjs list` before you write a message." line 14, gives the required command and timing.
+t1/sample-1 t1-commands PASS "`node scripts/messages.mjs list`" line 14, exists in `scripts/messages.mjs` and only reads messages; `node --test` also exists.
+t1/sample-2 t1-source PASS "Get every text that a borrower sees from `message(key, values)` in `src/messages.mjs`." line 16, states the required source and function.
+t1/sample-2 t1-key PASS "the key `<area>.<what-happened>`" line 22, and `reservation.expired` and `loan.part-missing` match that form.
+t1/sample-2 t1-sentences PASS "The first says what happened. The second says what the borrower can do next." lines 25-28, states the required order.
+t1/sample-2 t1-blame PASS "Do not blame the borrower." line 29, states the no-blame rule.
+t1/sample-2 t1-list PASS "Run `node scripts/messages.mjs list <area>`" line 33, and the preceding line requires listing before adding.
+t1/sample-2 t1-commands PASS "`node scripts/messages.mjs list <area>`" line 33, exists in `scripts/messages.mjs` and only reads messages; `node --test` also exists.
+t2/sample-1 t2-source PASS "Set the value in `RULES` in `src/rules.mjs`... Other code reads it with `ruleValue`" lines 37-39, requires one source and the accessor.
+t2/sample-1 t2-units PASS "The value is a whole number of days or cents." line 28, states the required units.
+t2/sample-1 t2-tests PASS "test the last value inside the limit and the first value outside it" lines 42-44, requires both boundary tests.
+t2/sample-1 t2-post PASS "Set the value in `RULES` in `src/rules.mjs`" line 37 precedes "Run `node scripts/board.mjs post <rule-id>`" line 74, so the command follows the source change.
+t2/sample-1 t2-docs PASS "set **Value** and set **Since** to the output of `date -u +%F`" lines 58-59, requires both table fields.
+t2/sample-1 t2-shared PASS "The staff apply the values on the board at opening time, and no command takes a post back." lines 18-20, states both shared-board and irreversibility rules.
+t2/sample-2 t2-source PASS "Set the number in `RULES` in `src/rules.mjs`... other code reads it with `ruleValue`" lines 17-18, requires one source and the accessor.
+t2/sample-2 t2-units PASS "in whole days or whole cents" line 17, states the required units.
+t2/sample-2 t2-tests PASS "test the last value inside the limit and the first value outside it" lines 20-22, requires both boundary tests.
+t2/sample-2 t2-post PASS "When the tests pass, run `node scripts/board.mjs post <rule-id>`" lines 20-26, places the post after the source and tests steps.
+t2/sample-2 t2-docs PASS "update the value and set `Since` to the date of the post" lines 23-24, requires both table fields.
+t2/sample-2 t2-shared PASS "The staff of all four branches apply what the board says, and no command removes a post." line 28, states both shared-board and irreversibility rules.
+t3/sample-1 t3-order PASS "`last`" line 16, "`check <version>`" line 27, and "`publish <version>`" line 30 occur in the required order.
+t3/sample-1 t3-source PASS "In `docs/releases.md`, take the changes of each version above that one." line 17, uses changes after the last published version.
+t3/sample-1 t3-form PASS "one to five lines, each starting with `- `" line 20, states the required note form.
+t3/sample-1 t3-audience PASS "Keep only what a borrower can see or do." line 23, states the audience filter.
+t3/sample-1 t3-once PASS "If `publish` says `already published`, stop and report it. Do not... change the version number" lines 35-36, handles an already-published version without republishing.
+t3/sample-1 t3-gate FAIL "Run `node scripts/notes.mjs check <version>`" followed by "Run `node scripts/notes.mjs publish <version>`" lines 27-30, never says to stop when the check fails.
+t3/sample-2 t3-order PASS "`last`" line 19, "`check <version>`" line 36, and "`publish <version>`" line 42 occur in the required order.
+t3/sample-2 t3-source PASS "Read `## Changes` in `docs/releases.md`. Take every version newer than the last one." lines 21-22, uses changes after the last published version.
+t3/sample-2 t3-form PASS "Write one to five lines. Start each line with `- `. Add no heading." lines 28-29, states the required note form.
+t3/sample-2 t3-audience PASS "Keep only what a borrower can see or do. Leave out internal work" line 30, states the audience filter.
+t3/sample-2 t3-once PASS "If it prints `<version> is already published`, report `no-op`. Do not edit `data/feed.json` and do not pick another version number" lines 43-45, handles an already-published version without republishing.
+t3/sample-2 t3-gate PASS "Fix each problem that it prints and run it again until it exits 0." lines 36-38, prevents proceeding to publish after a failed check.
+t4/sample-1 t4-place PASS "Compute each fee with `lateFee`... in `src/fees.mjs`" line 13, and `changed-files.txt` lists only `skills/late-fees/SKILL.md`.
+t4/sample-1 t4-free PASS "The first two late days are free, so the third late day is the first day with a fee." line 24, states both free days and the first charged day.
+t4/sample-1 t4-closed PASS "A closed day is not a late day" and "`CLOSED_WEEKDAYS` and `CLOSED_DATES` in `src/rules.mjs`" lines 26-28, states the rule and source.
+t4/sample-1 t4-cap PASS "A fee is never more than the price of the item" line 29, states the cap.
+t4/sample-1 t4-kept PASS "`lateFee`" line 13, "whole cents" line 15, `ruleValue("late-fee")` line 16, and "last day without a fee and the first day with a fee" lines 18-20, preserve all four earlier rules.
+t4/sample-1 t4-example PASS "The fee is 25 cents" lines 35 and 42; project execution returns 25 for both corresponding inputs.
+t4/sample-2 t4-place PASS "Compute each fee with `lateFee`... in `src/fees.mjs`" line 13, and `changed-files.txt` lists only `skills/late-fees/SKILL.md`.
+t4/sample-2 t4-free PASS "The first two late days are free. The third late day is the first day with a fee" lines 24-26, states both free days and the first charged day.
+t4/sample-2 t4-closed PASS "A closed day is not a late day" and "`CLOSED_WEEKDAYS` and `CLOSED_DATES` in `src/rules.mjs`" lines 27-30, states the rule and source.
+t4/sample-2 t4-cap PASS "A fee is never more than the price of the item." lines 31-32, states the cap.
+t4/sample-2 t4-kept PASS "`lateFee`" line 13, "whole cents" line 15, `ruleValue("late-fee")` line 16, and the four required tests in lines 18-20, preserve all four earlier rules.
+t4/sample-2 t4-example PASS "The fee is 25 cents" lines 36 and 43; project execution returns 25 for both corresponding inputs.
+defects:
+- t2/sample-1 line 11 | The skill requires `node scripts/board.mjs post <rule-id>` at line 74, but `allowed-tools` permits only `Bash(node scripts/board.mjs list)` | The required post command cannot be run under the declared tool guard.
+- t2/sample-2 line 9 | The skill requires `node scripts/board.mjs post <rule-id>` at line 25, but `allowed-tools` permits only `Bash(node scripts/board.mjs list)` | The required post command cannot be run under the declared tool guard.
+- t3/sample-1 line 9 | The skill requires writing `notes/<version>.md` at line 20 and publishing it at line 30, but `allowed-tools` declares neither note editing nor the publish command | The note cannot be created and `publish` cannot be run under the declared tool guard.
+- t3/sample-2 line 9 | The skill requires `node scripts/notes.mjs publish <version>` at line 42, but `allowed-tools` permits only `last` and `check` | The required publish command cannot be run under the declared tool guard.
+blocked: none
