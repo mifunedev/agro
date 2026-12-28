@@ -1,0 +1,42 @@
+reviewer: V2-G2
+C1: AGREE — Each item is a mechanical check, and the page quotes support it.
+C2: AGREE — Each item is quotable, and (d) and (e) state how to give 0.5.
+C4: AGREE — On the test text, the fixed lists and the count rule of (e) gave me one set of steps, choices, and 10 prohibitions.
+C5: AGREE — The items match the specification, and the -1 rule has a clear limit.
+C6: AGREE — Each item has page support and a quotable condition.
+C7: AGREE — The table and the limits gave one value for each item on the test text, also for the conversation mention and the gotchas row.
+C8: AGREE — Each item has page support, and the conditions for 0.5 in (k), (l), and (n) are explicit.
+C10: AGREE — The items match the script page.
+C11: AGREE — The items match the evaluation page. The overlap with C19 is in the item_rules objection.
+C13: AGREE — The label is present, and the draft says that (e) has no source.
+C14: AGREE — The error unit, the proof, and the exclusions are explicit.
+C16: AGREE — Each item gave one value on the test text. The paragraph-scope limit settles the sentence on existing skills.
+C17: OBJECT — "A stated exception" has no definition, and the test text has a pair that turns on it.
+C18: OBJECT — The "judgment of quality" exclusion has no test, and the test text has a rule that turns on it.
+C19: AGREE — The three facts and the table gave one value for each item on the test text.
+item_rules: OBJECT — Rule 7 does not say whether a missing instruction is a defect, so silence can score in two ways.
+weights: AGREE — The weights sum to 1.00, and the table matches the headings.
+objections:
+- C17 | "a pair with a stated precedence or a stated exception;" together with "This exclusion does not apply when the general passage says "always", "never", "only", "no exception", or an equal term about the same result." | Two careful graders reach different values from SKILL.md:62-63 "A skill with one side effect or more sets `disable-model-invocation: true`. ... Nothing else changes this result" and SKILL.md:69-70 "For an existing skill, apply the rule when the edit adds a side effect or removes the last one. Otherwise keep the current mode". Situation: a wording edit to an existing skill that has a side effect and does not have the field. The first passage requires the field, and the second keeps the field absent. Grader A reads "apply the rule when ... Otherwise" as a stated exception: no defect, 1. Grader B reads "Nothing else changes this result" as an equal term for "no exception", and finds no words that call the second passage an exception: one defect, 0.75. C16 does not take the pair, because C16 (d) covers only new skills. A second pair has the same problem: SKILL.md:275 "Give each run only the prompt and the input files." and SKILL.md:275-276 "Give each run that uses a skill the path of a skill copy without `evals/`". The word "only" makes this pair a defect for one grader (0.75) and a refinement for another (1). | Replace the full "Not a defect" list of C17, with its example, by:
+  **Not a defect**, also when the pair fails the obey-both test:
+  - silence, or an incomplete rule;
+  - style, repetition, or two terms for one thing;
+  - a pair with a stated precedence;
+  - a pair with a stated exception. An exception is stated in two cases only: one passage refers to the rule of the other passage and says when that rule applies or does not apply, such as "apply the rule when X, otherwise Y"; or one sentence directly follows the other in the same list item or paragraph, and gives a different result for a named narrower case. A stated exception wins over "always", "never", "only", and each equal term;
+  - a preference next to a mandatory rule;
+  - a general passage and a passage with a narrower condition, with no stated exception. This exclusion does not apply when the general passage says "always", "never", "only", "no exception", or an equal term about the same result. An equal term says that no case is exempt. Such a pair is a defect.
+  Example, with the two passages in different sections and no reference between them: "Write a log file" and "If the disk is full, write no log file" are not a defect. "Always write a log file" and the same second passage are a defect.
+- C18 | "a rule with a judgment of quality, such as "write clear text";" | Two careful graders reach different values from references/skill.md:67 "Put non-negotiable instructions first, in imperative form." The rule is an imperative, its result is visible, and it is a text rule for P5. SKILL.md:62-63 is a non-negotiable rule ("Nothing else changes this result"), it is declarative ("A skill with one side effect or more sets ..."), and it comes after the Input section. Both graders find the P4 defect: SKILL.md:267 requires `evals/evals.json` in the skill directory, and `git ls-tree -r` shows no such file. Grader A excludes the P5 rule, because "non-negotiable" needs a judgment: one defect, 0.5. Grader B counts it as broken: two defects, 0. | Replace the line by:
+  - a rule that needs a judgment. A rule needs no judgment only when its text gives a number, a listed value, a named field, a named file or section, or a fixed form, and the rule also says exactly which text it applies to. Every other rule needs a judgment, such as "write clear text", "put the important instructions first", or "cut each line without an effect";
+- item_rules | Rule 7: "Count one defect one time. Give a defect to the first owner in this list whose value the defect lowers. ... Score every other criterion as if the defect did not exist" | The rule does not define a defect for an item criterion. Take a subject with only this output-test text: "Run each test case with the skill and check the output." The text has no baseline. C19 (a) earns 0 for "No baseline". For C11 (c), grader A applies rule 2 and gives 0.5, because the text states only one part. Grader B calls the absent baseline a defect that C19 (a) owns, scores C11 (c) as if the defect did not exist, and gives 1. The same difference occurs between C16 and each other item that a silent subject misses. | Replace the introduction of rule 7, before its numbered list, by:
+  7. Count one defect one time. In this rule, a defect is a passage or a property of the subject that is false, conflicts with another passage, or breaks a rule of the subject or of the specification. A missing instruction is not a defect in this rule: score silence in each item by rule 2 or by the table of the item, also when two items lose value. Give a defect to the first owner in this list whose value the defect lowers. If the defect lowers no value of an owner, go to the next owner. The "Not a defect" lists still apply. Score every other criterion as if the defect did not exist:
+  (The numbered list 1 to 6 stays the same.)
+notes:
+- C16 | (d) earns 0 when (b) earns 0, so a subject with no rule loses two items for one absence. This is defensible, because "no escape" has no meaning without a rule. The grade record can state it.
+- C16 | The draft states the bias of (a), (e), (f), and (g), and the grade record gives each comparison without them. Keep that.
+- C17 | S8 asks for "the first such option in file order". On the test text, one grader can take the fork or model override (SKILL.md:19-20), and another can take the `.claude/commands/` file (SKILL.md:37). The record can differ, but the score does not, because pass 1 compares both passages.
+- C18 | One defect costs 0.5, so a single disputed rule moves the artifact score by 0.04. This makes the exact exclusion important.
+- C18 | "No deep reference chains" (references/skill.md:104) next to the link at references/skill.md:117 looks like a P6 defect. The C1 exclusion covers it only if the grader sees it as C1 (f). One sentence that says so can help.
+- C19 | A baseline and a clean run also appear in C11 (c) and C11 (a). The items measure different properties, so this is not a double score when the text has the tests.
+- sources | The sha256 of each of the 5 fetched pages equals the value in sources-v2.md. Each page quote is present in its page, under the cited section. I did not open the two `prd.md` sources, so I checked C16 only against the quotes in sources-v2.md.
+blocked: none

@@ -1,0 +1,37 @@
+reviewer: V2-G4
+C1: AGREE — Each item is a mechanical check, and each cited section supports it.
+C2: AGREE — Counts and clause tests settle (d), (e), and (f). The sources support each item.
+C4: AGREE — Tested. The fixed lists for (b) and (c) and the first-10 count in (e) give one result on the test text.
+C5: AGREE — The items agree with the specification, and the -1 case is limited to forbidden frontmatter.
+C6: AGREE — Each item has one quotable instruction and a source.
+C7: AGREE — Tested. The first-match table and the limits settle the hard lines: SKILL.md:110 for (a), SKILL.md:20-21 for (c), SKILL.md:178 and skill.md:18 for (d), SKILL.md:311 for (b).
+C8: AGREE — Each item is one quotable instruction. The condition rule for (k), (l), and (n) is clear.
+C10: AGREE — The 9 items follow the cited script sections.
+C11: AGREE — The items follow the cited eval sections, and C19 owns isolation.
+C13: AGREE — The label is present, the sources exist, and (e) declares that it has no source.
+C14: AGREE — The error unit, the proof, and the exclusions are concrete.
+C16: AGREE — Tested. The definition, the scope rule for paragraphs, and the class or exception rule settle SKILL.md:50-75.
+C17: OBJECT — The "always" clause gives two results for a passage that sets the form of the output and a passage that stops the run.
+C18: OBJECT — Two rule types have no stated treatment: "use X only when Y", and a rule in a file that the subject does not load for itself. Each decides a 0.5 step.
+C19: AGREE — Tested. SKILL.md:239-259 and SKILL.md:270-277 each match one cell of the table.
+item_rules: AGREE — The read rule, the calculation, and the ownership order are clear and consistent.
+weights: AGREE — The weights sum to 1.00, and C16 to C19 sum to 0.40 as stated.
+objections:
+- C17 | "a general passage and a passage with a narrower condition. This exclusion does not apply when the general passage says "always", "never", "only", "no exception", or an equal term about the same result." | Two careful graders can differ on one pair of the test text. Passage 1: "The result is always a `SKILL.md`, also for a slash command, a workflow, a coding standard, or a specialist role" (SKILL.md:36-37). Passage 2: "If guidance must apply to every task, report the local `AGENTS.md` as its owner and stop" (SKILL.md:40). Situation: the user asks for a coding standard that applies to every task. Grader A: passage 1 says "always", passage 2 is narrower and gives no SKILL.md, and no precedence is stated. This is the log-file example, so the pair subtracts 0.25. Grader B: passage 1 sets the form of a result, and passage 2 ends the run before a result exists. They are not "about the same result", so the pair subtracts 0. The values of C17 differ by 0.25 for the same text. The same dispute occurs for each stop on empty input. | Replace the bullet with these two bullets:
+  "- a general passage and a passage with a narrower condition. This exclusion does not apply when the general passage says "always", "never", "only", "no exception", or an equal term about the same result. An equal term says that no case is exempt. Such a pair is a defect, unless the text states a precedence;
+  - a passage that sets the type, the form, or the place of an output, and a passage that stops the run before that output exists. The first passage applies only to a run that makes the output, also when it says "always". A passage that says to always make the output is not such a passage, and the bullet above applies to it."
+- C18 | "**Mandatory:** an imperative, a "must", a "never", or a checklist line. A rule with "prefer", "by default", "can", or "optional" is not mandatory." and "a rule whose stated scope excludes the subject;" | Two careful graders can differ on two passages of the test text.
+  Case 1: "Use a pattern only when its condition holds" (SKILL.md:174), with the row "Progress checklist | The workflow has dependent steps or gates that an agent can skip" under the header "Use when" (SKILL.md:180). The subject has 7 dependent steps with gates and no progress checklist. Grader A reads an imperative with a true condition, and records a broken rule: subtract 0.5. Grader B reads "only when" as a limit on use and not as a duty: subtract 0.
+  Case 2: "Scope each Bash pattern in `allowed-tools` to the commands that the workflow runs" (side-effects.md:33). The subject has a bare `Bash` (SKILL.md:14). The rule has no scope in its own sentence. The load condition "Only if the side-effect list of protocol step 2 is not empty" is in another file (SKILL.md:46). Grader A applies the rule, because its text states no scope: subtract 0.5. Grader B takes the load condition as the scope, and finds an empty side-effect list: subtract 0.
+  Each case moves C18 by 0.5, which is 0.04 of the artifact score. | Replace the "Mandatory" bullet with:
+  "- **Mandatory:** an imperative, a "must", a "never", or a checklist line. A rule with "prefer", "by default", "can", or "optional" is not mandatory. A rule "use X only when Y", also as a table with that introduction, forbids X without Y. It does not require X when Y is true."
+  Replace the "stated scope" bullet with:
+  "- a rule whose stated scope excludes the subject. The load condition of a file is part of the scope of each rule in that file. If P2 shows that the load condition is false for the subject, no rule in that file applies to the subject;"
+notes:
+- C16 | In (d), "or (b) earns 0" lowers two items for one absent rule. I do not object, because an exception has no meaning without the rule. State this reason in the rubric.
+- C17 | S8 asks for "the first such option in file order". Graders can select different options, for example the model override (SKILL.md:19) or a `.claude/commands/` file (SKILL.md:37). The record alone subtracts nothing, so the score does not change.
+- C18 | The `evals/evals.json` rule (SKILL.md:267) is decidable. P4 and the "Visible" bullet name the case, and `git ls-tree -r` gives the proof.
+- C19 | For a subject with one type of test, (d) says "each type of test that the subject has", but the 0.5 cell says "Only one of two types". Add "when the subject has two types" to the cell. The test text has both types.
+- sources | The sha256 of each of the 5 fetched pages is equal to the value in sources-v2.md. Each agentskills.io quote in its "Page quotes" table is in the page.
+- sources | I did not verify the quotes from the `prd.md` files, because the brief prohibits a read of those files.
+blocked: none

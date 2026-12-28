@@ -122,3 +122,73 @@ No item value and no weight changed.
 - Draft 2 applies the changes above. The weights did not change.
 - Draft 2 is not frozen. Round 2 reviews it.
 - The change for C16 (e) to (g) states a bias, but the bias remains. The gap without C16 is thus a necessary part of the result.
+
+## Round 2
+
+The draft is draft 2 at `dcbd05bfc28de9463a326482e95925cd7b97eca6`. Five fresh reviewers reviewed it: G1 to G4 are Claude reviewers, and G5 is a Codex reviewer (`gpt-5.6-luna`). All five reports are valid. `reviews/v2/` holds the reports.
+
+The brief has one new rule against round 1. From any task folder, a reviewer opens only the rubric and `sources-v2.md`. A reviewer does not open or search a `prd.md` file. The round number, the reviewer names, and the draft SHA also changed.
+
+### Votes
+
+| Subject | Agree | Object | Objectors |
+| --- | ---: | ---: | --- |
+| C1 | 5 | 0 | none |
+| C2 | 5 | 0 | none |
+| C4 | 5 | 0 | none |
+| C5 | 5 | 0 | none |
+| C6 | 5 | 0 | none |
+| C7 | 5 | 0 | none |
+| C8 | 5 | 0 | none |
+| C10 | 5 | 0 | none |
+| C11 | 5 | 0 | none |
+| C13 | 5 | 0 | none |
+| C14 | 5 | 0 | none |
+| C16 | 5 | 0 | none |
+| C17 | 1 | 4 | G1, G2, G3, G4 |
+| C18 | 2 | 3 | G2, G3, G4 |
+| C19 | 5 | 0 | none |
+| item_rules | 4 | 1 | G2 |
+| weights | 5 | 0 | none |
+
+C17 and C18 have a majority objection. Both also had one in round 1. C16 and C19 had a majority objection in round 1 and have no objection now. G5 has no objection.
+
+### Objections
+
+The table records the claims of the reviewers. It decides no change.
+
+| Subject | Reviewers | Disputed text | Reason | Proposed replacement, in short form |
+| --- | --- | --- | --- | --- |
+| C17 | G1, G2, G3 | "a pair with a stated precedence or a stated exception". Also the "always", "never", "only" clause, which ends with "unless the text states a precedence". | "Stated exception" has no definition, and the last bullet names only a precedence. A pair with an absolute passage and a narrower passage is thus a defect for one grader and an exception for another. | Define a stated exception, and let it win over an absolute term. All three accept a passage that names the other rule and says when that rule applies. G2 also accepts a sentence that directly follows in the same item or paragraph. G3 also accepts "except", "unless", or "otherwise", and an adjacent passage in the same item or paragraph. |
+| C17 | G4 | The same "always", "never", "only" clause, at "about the same result" | One passage sets the form of an output, and another passage stops the run before the output exists. One grader counts a defect. Another says that the passages are not about the same result. | Add an exclusion: a passage on the type, form, or place of an output applies only to a run with that output. A passage that requires the output in every run stays under the clause. |
+| C18 | G3, G4 | The definition of "Mandatory" | The definition does not classify "use X only when Y". One grader reads a duty when Y is true, and another reads only a limit. | State that the form forbids X without Y, and does not require X when Y is true. The rule also covers each row of a table under such a sentence. |
+| C18 | G2 | "a rule with a judgment of quality, such as "write clear text"" | The exclusion has no test. A rule on the order or the importance of text can count for one grader and not for another. | A rule needs no judgment only when it meets two conditions. Its text gives a number, a listed value, a named field, file, or section, or a fixed form. The rule also says to which text it applies. |
+| C18 | G4 | "a rule whose stated scope excludes the subject" | The load condition of a file can be false for the subject. A rule in that file states no scope of its own, so graders can differ on its use. | State that the load condition of a file is part of the scope of each rule in that file. |
+| item_rules, rule 7 | G2 | "Count one defect one time", with "as if the defect did not exist" | The rule does not say whether a missing instruction is a defect. Silence can thus lower two items, or only the first owner. | Define a defect as a false, conflicting, or rule-breaking passage or property. Score silence in each item, also when two items lose value. |
+
+### Notes on the subjects with an objection
+
+| Subject | Reviewer | Note |
+| --- | --- | --- |
+| C17 | G1 | A sentence in the obey-both test on the ordinary meaning of words can help. |
+| C17 | G2 | In S8, graders can take different options as the first one. The record can differ, but the score does not. |
+| C17 | G3 | A stop with no output, next to a rule on the type of the output, stays under the "always" clause. One line on this case can help. |
+| C17 | G3 | In S8, a different first option changes only the scenario record. |
+| C17 | G4 | In S8, graders can select different options. The record alone subtracts nothing. |
+| C17 | G5 | The ledger topics and the eight scenarios have clear limits, so independent graders can compare results. |
+| C18 | G1 | A rule on the order of text needs a judgment. An explicit example in the exclusion can help. |
+| C18 | G1 | One defect costs 0.5, so one disputed probe moves the total by 0.040. |
+| C18 | G2 | One disputed rule moves the total by 0.04, so the exact exclusion is important. |
+| C18 | G2 | A rule on reference chains can look like a P6 defect. One sentence can say that C1 (f) owns it. |
+| C18 | G4 | A grader can decide the case of an absent required file. The rubric names the case and the proof. |
+| C18 | G5 | All six probes identify visible results and the necessary proof. |
+| item_rules | G2 | A baseline and a clean run are also in C11. The items measure different properties, so a text with the tests gets no double score. |
+| item_rules | G3 | A subject with no baseline loses value in C11 (c) and in C19 (a). The record can state this link. |
+
+G2 and G3 wrote the two item_rules notes under C19 and C11. This record lists them under item_rules, because they are about the same case as the objection of G2.
+
+### Round 2 result
+
+- C17 and C18 have a majority objection. No other subject has one.
+- Draft 3 and round 3 are open. The advisor decides the changes of draft 3.
+- Round 3 is the last round. A criterion with a majority objection after round 3 leaves the rubric. Its weight goes to the other criteria in proportion. The rule is item 7 of "Architectural Decisions" in `prd.md`.

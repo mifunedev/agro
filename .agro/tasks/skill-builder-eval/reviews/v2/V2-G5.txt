@@ -1,0 +1,28 @@
+reviewer: V2-G5
+C1: AGREE — Anchors are source-supported and operational.
+C2: AGREE — Description requirements are concrete and independently scorable.
+C4: AGREE — Procedure, fragility, choices, and prohibition rules are defined.
+C5: AGREE — Frontmatter and validation requirements are specific and source-backed.
+C6: AGREE — Trigger content and repeated-query testing are measurable.
+C7: AGREE — The four grounding sources have distinct, explicit scoring values.
+C8: AGREE — Context economy and instruction patterns are concrete.
+C10: AGREE — Script requirements are independently verifiable.
+C11: AGREE — Output-evaluation requirements are specific and testable.
+C13: AGREE — Repository and operator-decision items have stated sources or labels.
+C14: AGREE — Repository-claim checking and error counting are defined.
+C16: AGREE — Side-effect definition, invocation rule, edits, and caller handling are concrete.
+C17: AGREE — Ledger and scenario procedures make contradiction testing reproducible.
+C18: AGREE — The six self-obedience probes and defect proof requirements are concrete.
+C19: AGREE — Test isolation, baseline reach, expected-output reach, clean context, and held-out sets are operationalized.
+item_rules: AGREE — Item values, defect ownership, rounding, and proof requirements are clear.
+weights: AGREE — Weights sum to 1.00 and are explicitly assigned.
+objections:
+- none
+notes:
+- C4 anchor test: the subject has ordered new/update procedures, an exact baseline-copy command, explicit defaults, and validation gates.
+- C7 anchor test: project files and corrections/failures score 1; history and finished-task sourcing score 0.
+- C16 anchor test: the subject defines side effects, gives the mandatory mode rule, excludes exceptions, handles edits, and requires caller searches.
+- C17 anchor test: ledger topics and eight scenarios are sufficiently bounded for independent comparison.
+- C18 anchor test: all six probes identify visible results and proof requirements.
+- C19 anchor test: trigger and output procedures specify clean sessions, held-out queries, isolated baselines, and expected-output exclusion.
+blocked: none
