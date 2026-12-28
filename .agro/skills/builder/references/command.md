@@ -58,7 +58,7 @@ argument-hint: "[environment]"
 arguments:
   - environment
 disable-model-invocation: true
-allowed-tools: Bash(git status *) Bash(gh *)
+allowed-tools: Bash(git status *) Bash(gh workflow run *)
 ---
 ```
 
@@ -99,8 +99,8 @@ allowed-tools: Bash(git status *) Bash(gh *)
 ## Arguments and scripts
 
 - `$ARGUMENTS`: full input string. Use when syntax is naturally free-form.
-- Named arguments: use by default for stable positional syntax. If the target client does
-  not support the `arguments` field, use `$0` and `$1`.
+- Named arguments: use by default for stable positional syntax. If the target client lacks
+  the `arguments` field, tell the agent to read the values from the user's request.
 - Shell injection: reserve for fast state needed at load time. Do not use shell injection
   for mutations, secrets, or slow network calls, because the command runs at load time,
   before any check in the body.

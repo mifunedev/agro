@@ -69,7 +69,7 @@ These client extension fields are optional:
 | `paths` | Globs for file-triggered loading. |
 | `argument-hint` / `arguments` | Use only when the skill consumes invocation arguments. |
 | `user-invocable` | Set `false` only when hiding the slash-menu entry is intentional. |
-| `disable-model-invocation` | Omit for passive reference content. Prefer `true` for a procedure with a consequential or destructive side effect, unless autonomous invocation has a specific justification. `true` makes the skill manual-only and prevents subagent preload. |
+| `disable-model-invocation` | Omit for passive reference content. `true` makes the skill manual-only and prevents subagent preload. |
 | `model` / `effort` | Omit to inherit unless a stable task requirement justifies an override. |
 | `context: fork` | Use only when the body is an actionable isolated task. |
 | `shell` / `hooks` | Add only after verifying local runtime support and a concrete need. |
@@ -86,8 +86,8 @@ These client extension fields are optional:
 ### Arguments and dynamic context
 
 - Named arguments from the `arguments` list: use by default for stable positional
-  syntax. If the target client does not support the `arguments` field, use `$0` and
-  `$1`. Multi-word values require shell-style quoting.
+  syntax. Multi-word values require shell-style quoting. If the target client lacks the
+  `arguments` field, tell the agent to read the values from the user's request.
 - `$ARGUMENTS`: full input string. Use when syntax is naturally free-form.
 - Shell injection embeds current state before the body loads. The injection delays
   loading, and a policy can disable the injection. Use only fast, non-sensitive commands.

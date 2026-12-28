@@ -52,9 +52,8 @@ Arguments received: `$ARGUMENTS`
    with the typed type without waiting for an answer. If the request is a procedure with
    side effects:
 
-   - `skill`: also read `references/command.md`. Apply its "Model side effects" section,
-     the side-effect, manual-only, and dry-run items of its "Validate" checklist, and the
-     "Side effects" and "Auto-invocable" lines of its report.
+   - `skill`: also read `references/command.md` and follow it in full. Where
+     `references/skill.md` differs, `references/command.md` wins.
    - `rule`: write only the guidance, never the procedure, because a file that loads
      automatically cannot gate a side effect. Report the procedure as an open decision.
      If no guidance remains, write no file and report the `command` type as the open
@@ -93,8 +92,10 @@ reference skill, a command skill, or a portable path skill. Skip these sections 
   path of the copy. Keep the path, because step 6 uses the copy as the baseline.
 - For an existing skill, keep the invocation mode unless the operator asks to change it
   or the edit adds a consequential or destructive side effect. For such an edit,
-  apply the `disable-model-invocation` rule of the selected reference, and report each
-  change of mode. A kept mode is the specific justification for autonomous invocation.
+  apply the `disable-model-invocation` rule of `references/command.md`, and report each
+  change of mode. If a kept mode lets the model invoke such a side effect, name the side
+  effect in the report and list the mode as an open decision. Such a mode is not a failed
+  check.
 - Delete an artifact only when the request names the deletion and a repository search
   finds no remaining reference to the artifact.
 
