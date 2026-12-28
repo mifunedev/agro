@@ -10,15 +10,16 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ### Changed
 
-- Add specification limits, a pinned validator, trigger tests, output tests, script rules, and instruction patterns to `/builder` ([#1876](https://github.com/mifunedev/agro/pull/1876)).
+- **BREAKING:** Rename the `/builder` skill to `/skill-builder`; `agro update` removes the old `skills/builder/` folder ([#1878](https://github.com/mifunedev/agro/pull/1878)).
+- Add specification limits, a pinned validator, trigger tests, output tests, script rules, and instruction patterns to `/skill-builder` ([#1876](https://github.com/mifunedev/agro/pull/1876)).
 
 ### Removed
 
-- Remove the `command` and `rule` types from `/builder`, which now takes `<name-or-request>` and makes only skills ([#1878](https://github.com/mifunedev/agro/pull/1878)).
+- Remove the `command` and `rule` types from `/skill-builder`, which now takes `<name-or-request>` and makes only skills ([#1878](https://github.com/mifunedev/agro/pull/1878)).
 
 ### Fixed
 
-- Set `disable-model-invocation: true` in each new `/builder` skill with a side effect, so that a model cannot start the side effect without an operator request ([#1878](https://github.com/mifunedev/agro/pull/1878)).
+- Set `disable-model-invocation: true` in each new `/skill-builder` skill with a side effect, so that a model cannot start the side effect without an operator request ([#1878](https://github.com/mifunedev/agro/pull/1878)).
 
 ## [0.58.0] - 2026-12-27
 

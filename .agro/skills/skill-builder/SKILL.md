@@ -1,5 +1,5 @@
 ---
-name: builder
+name: skill-builder
 description: |
   Create, convert, review, or refine a skill: the reusable instructions that a coding
   agent loads to follow a convention or to do a recurring job.
@@ -14,7 +14,7 @@ argument-hint: "<name-or-request>"
 allowed-tools: Read Write Edit Glob Grep Bash
 ---
 
-# Builder
+# Skill Builder
 
 Build one skill. Run inline and inherit the session model. Do not fork or override the
 model unless the target skill has an independently justified need, because a fork loses
@@ -30,7 +30,7 @@ empty or only whitespace, print the following and stop. Do not change a file, be
 request names no target.
 
 ```text
-Usage: /builder <name-or-request>
+Usage: /skill-builder <name-or-request>
 ```
 
 The result is always a `SKILL.md`, also for a slash command, a workflow, a coding

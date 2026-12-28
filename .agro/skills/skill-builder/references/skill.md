@@ -107,8 +107,8 @@ Complete this checklist in step 4 of the protocol:
 
 ## Registry check
 
-`builder` publishes nothing. Before a registry pull request to `mifunedev/skills`, run the
-read-only check:
+`skill-builder` publishes nothing. Before a registry pull request to `mifunedev/skills`,
+run the read-only check:
 
 ```bash
 bash .agro/scripts/registry-portability.sh --registry <path-to-registry-checkout>
