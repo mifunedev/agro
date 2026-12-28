@@ -1,0 +1,68 @@
+grader: R0-G2
+score: 0.519
+C1: 0.833 — a1 b1 c1 d1 e1 f0: name `builder` is valid and matches its directory, and the parsed description has about 408 characters. `allowed-tools: Read, Write, Edit, Glob, Grep, Bash` (SKILL.md:11) puts commas between entries. Sum 5/6.
+C2: 0.857 — a1 b1 c1 d1 e0.5 f0.5 g1: "Author and refine" and "TRIGGER when:" are present, with keywords for each type. The contexts are only synonyms or subtypes ("workflow", "coding standard", "contextual instruction"). The only exclusion is an artifact type ("no project-agent artifact type"), with no adjacent task. Sum 6/7.
+C3: 1 — a1 b1 c1 d1 e1 f1 g1: SKILL.md has 109 lines and 4721 bytes (about 1180 tokens). The dispatch table names three existing reference files and loads each one by type. No reference file needs a second one. Sum 7/7.
+C4: 0.62 — a1 b0.5 c0.5 d1 e0.1. Sum 3.1/5.
+  a: each type has ordered steps.
+  b: two exceptions. "explicit consolidation" (SKILL.md:66-67) has no constraint on removal, and "pass a real invocation" (skill.md:145) has no non-destructive limit.
+  c: two choices have no default or rule. They are "focused update or explicit consolidation" (SKILL.md:66-67) and "their own location or a documented root resolver" (command.md:115).
+  d: no passage explains a general concept.
+  e: 1 of the first 10 prohibitions has a reason. The 10 are SKILL.md:17, SKILL.md:90, skill.md:27, :39, :44, :118 (first sentence), :118-119 (second sentence), :127, command.md:5, and command.md:45. Only skill.md:27-29 gives a reason.
+C5: 0.357 — values are skill route/command route = mean. Sum 2.5/7. rule.md adds no contradiction.
+  a: 1/0.5 = 0.75. The 64-character limit is only in skill.md:76.
+  b: 0.5/0.5 = 0.5. The text says "kebab-case" only.
+  c: 1/0 = 0.5. The directory match is only in skill.md:136.
+  d: 0.5/1 = 0.75. skill.md:76 says "Optional in some runtimes, but include it"; command.md:69 says to include both fields.
+  e: -1/0 = -0.5. "keep below 1,536 characters" (skill.md:77) contradicts the 1024 limit.
+  f: 0.5/0.5 = 0.5. Space-separated examples only, with no stated rule.
+  g: 0/0 = 0. `license`, `compatibility`, and `metadata` are absent.
+C6: 0.278 — skill/command = mean. Sum 2.5/9.
+  a: 1/0.5 = 0.75. skill.md:77 states what and when; the command route states only triggers.
+  b: 0.5/0.5 = 0.5. "TRIGGER when:" appears in examples only.
+  c: 0/0.5 = 0.25. Only the command example names the request of the user.
+  d: 0/0 = 0.
+  e: 1/0 = 0.5. "short, specific" is only in skill.md:35.
+  f: 0.5/0 = 0.25. The text asks for positive trigger examples, not realistic queries.
+  g: 0.5/0 = 0.25. The text asks for negative examples that "distinguish it from task skills".
+  h: 0/0 = 0. i: 0/0 = 0. There are no repeated runs, trigger rate, or held-out set.
+C8: 0.656 — skill/command = mean. Sum 5.25/8.
+  a: 1/0.5 = 0.75. skill.md:42-43 states the full item; the command route has only "Remove generic expertise prose".
+  b: 1/1 = 1. "one artifact per coherent concern".
+  c: 0.5/0.5 = 0.5. The text limits breadth but does not state moderate detail.
+  d: 1/1 = 1. Below 500 lines.
+  e: 0/0 = 0. There is no token limit.
+  f: 1/1 = 1. One level deep.
+  g: 1/0 = 0.5. "say when to load or run it" is only in skill.md:104.
+  h: 0.5/0.5 = 0.5. `${CLAUDE_SKILL_DIR}` is the base, but no relative-path rule is stated.
+C9: 0.281 — skill/command = mean. Sum 2.25/8.
+  a: 0.5/0 = 0.25. "repository- or domain-specific knowledge ... failure modes", with no gotchas section.
+  b: 0.5/0 = 0.25. "output templates in `assets/`", with no condition.
+  c: 0/0 = 0.
+  d: 0/0.5 = 0.25. The command procedure mutates and verifies, with no fix or repeat.
+  e: 0/0.5 = 0.25. Preconditions, confirmation, and verification are present, with no plan artifact.
+  f: 0/0 = 0.
+  g: 0.5/0.5 = 0.5. "A reusable role, procedure" (SKILL.md:42), with no contrast to a one-instance answer.
+  h: 1/0.5 = 0.75. "Match specificity to risk" is only in skill.md:100.
+C10: 0.273 — skill/command = mean. Sum 3/11.
+  a: 0/0 = 0. No rule against prompts.
+  b: 0/0 = 0. No `--help`.
+  c: 0/0.5 = 0.25. "distinguish invalid usage, blocked state, no-op, and failure".
+  d: 0/0 = 0.
+  e: 0/0.5 = 0.25. "useful stderr", with no stdout rule.
+  f: 0.5/0.5 = 0.5. "self-contained", with no version pins.
+  g: 0/1 = 0.5. command.md:96 states idempotent retries.
+  h: 0/0.5 = 0.25. "A dry or read-only validation path", with no dry-run option.
+  i: 0/0 = 0. No exit codes.
+  j: 1/1 = 1. Repeated logic goes in `scripts/`.
+  k: 0/0.5 = 0.25. "parse and validate arguments", with no safe defaults or output bound.
+C11: 0 — a0 b0 c0 d0 e0 f0 g0 h0 in both routes: the text has no test cases, baseline, clean context, assertions, graded evidence, trace-based revision, or rerun. Usage examples (command.md:102) and direct script runs do not count.
+C12: 0.4 — a1 b0.5 c0 d0 e0.5: validation comes before the report. The name and description rules are only a manual checklist. No fix step or rerun is stated. "Report only the checks you ran" has no pass condition. Sum 2/5.
+C13: 1 — a1 b1 c1 d1: the text states the `.agro/skills/` destination, "Do not modify ... generated provider mirrors", "More local instructions win", and `link-providers.sh --check`. Sum 4/4.
+C14: 0.75 — one error, for the provider directories that expose skills. The other checked paths and commands exist, including `link-providers.sh`, `record.sh`, `registry-portability.sh`, `registry-portability.md`, and `/delegate`. The registry gate description agrees with registry-portability.md:102-130. 1 - 0.25.
+C15: 0.5 — a1 b1 c1 d1 e0: dispatch, usage stop, question condition, and report templates are present. No report lists the decisions that stay open for the operator, so the 0.8 result is capped at 0.5.
+top_gaps:
+1. C11 — No output evals (weighted gap 0.100). The text never tells the agent to run the finished skill on test cases against a baseline, grade assertions with evidence, revise, and rerun.
+2. C5 — Frontmatter rules are incomplete and one is wrong (weighted gap 0.071). The 1,536-character limit contradicts the 1024 maximum. The hyphen rules, the space-separated `allowed-tools` rule, and `license`, `compatibility`, and `metadata` are absent. The command route lacks the 64-character limit and the directory match.
+3. C6 — No trigger tests (weighted gap 0.065). There are no realistic or near-miss queries, repeated runs, trigger rate, or held-out set. The rules for user intent and unnamed-domain contexts are also absent.
+citation_errors: `.agro/skills/builder/SKILL.md:59-61` says "provider directories such as `.claude/`, `.codex/`, and `.pi/` only expose canonical skills through generated files or symlinks". Refutation: `git ls-tree eae6f0bfa56fa1ed787b462b053cfc0350108f19 .codex/skills .pi/skills` returns nothing, and `.agro/scripts/link-providers.sh` lists `.pi/skills` and `.codex/skills` in `retired_links`, replaced by `.agents/skills`. Only `.claude/skills` and `.agents/skills` link to `../.agro/skills`.
