@@ -25,7 +25,6 @@ rule in Dispatch.
 A task-style skill should have:
 
 - an explicit invocation and accurate argument hint;
-- ordered or conditionally ordered actions;
 - named side effects and safety gates;
 - terminal success, failure, blocked, and no-op outcomes;
 - validation that checks real state rather than trusting command exit text alone.
@@ -64,7 +63,9 @@ allowed-tools: Bash(git status *) Bash(gh *)
 ```
 
 - Make `argument-hint` match accepted syntax exactly.
-- Set `disable-model-invocation: true` when only explicit slash invocation is safe.
+- Prefer `disable-model-invocation: true` for a consequential or destructive side effect,
+  unless autonomous invocation has a specific justification. Set `true` when only
+  explicit slash invocation is safe.
 - Use `context: fork` only when intermediate work would pollute the parent and the
   body is a self-contained task prompt. Otherwise run inline in the active session.
 - Omit `paths:` by default. File-triggered loading belongs to reference skills.
@@ -74,7 +75,7 @@ allowed-tools: Bash(git status *) Bash(gh *)
 1. Define accepted input, preconditions, side effects, terminal states, and rollback
    behavior.
 2. Inspect the shared scripts that neighboring task-style skills compose.
-3. Decide what must be deterministic. Put parsing, repeated command sequences, and
+3. Put parsing, repeated command sequences, and
    exact validation in `scripts/`. Keep judgment and branching instructions in
    SKILL.md.
 4. Write the procedure in execution order:
@@ -120,8 +121,8 @@ Complete this checklist in step 4 of the shared protocol:
 - [ ] The body uses every argument variable, and every example uses valid syntax.
 - [ ] Side effects, confirmation gates, rollback, idempotency, and terminal states
       are explicit.
-- [ ] Consequential workflows are manual-only unless autonomous invocation is
-      specifically justified.
+- [ ] Consequential and destructive workflows are manual-only unless autonomous
+      invocation is specifically justified.
 - [ ] `allowed-tools` is narrow and not described as an enforcement boundary.
 - [ ] Commands quote variables, avoid secrets in argv, and use bounded waits.
 - [ ] The validator passes, and SKILL.md is within the size limits.

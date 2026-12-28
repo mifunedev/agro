@@ -54,10 +54,11 @@ Arguments received: `$ARGUMENTS`
 
    - `skill`: also read `references/command.md`. Apply its "Model side effects" section,
      the side-effect, manual-only, and dry-run items of its "Validate" checklist, and the
-     "Side effects" and "Auto-invocable" lines of its report. Keep the invocation mode of
-     an existing skill unless the operator asks to change it.
+     "Side effects" and "Auto-invocable" lines of its report.
    - `rule`: write only the guidance, never the procedure, because a file that loads
      automatically cannot gate a side effect. Report the procedure as an open decision.
+     If no guidance remains, write no file and report the `command` type as the open
+     decision.
 
 5. Read the selected reference completely, then execute its protocol against the
    remainder of `$ARGUMENTS`. The selected reference is authoritative for artifact
@@ -90,6 +91,10 @@ reference skill, a command skill, or a portable path skill. Skip these sections 
 - Before you edit an existing artifact, run
   `d="$(mktemp -d)" && cp -r <skill-dir> "$d" && ls -d "$d"/*`. The command prints the
   path of the copy. Keep the path, because step 6 uses the copy as the baseline.
+- For an existing skill, keep the invocation mode unless the operator asks to change it
+  or the edit adds a consequential or destructive side effect. For such an edit,
+  apply the `disable-model-invocation` rule of the selected reference, and report each
+  change of mode. A kept mode is the specific justification for autonomous invocation.
 - Delete an artifact only when the request names the deletion and a repository search
   finds no remaining reference to the artifact.
 

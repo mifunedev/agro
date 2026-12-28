@@ -69,7 +69,7 @@ These client extension fields are optional:
 | `paths` | Globs for file-triggered loading. |
 | `argument-hint` / `arguments` | Use only when the skill consumes invocation arguments. |
 | `user-invocable` | Set `false` only when hiding the slash-menu entry is intentional. |
-| `disable-model-invocation` | Omit for passive reference content. Prefer `true` for a procedure with a consequential side effect, unless autonomous invocation has a specific justification. `true` makes the skill manual-only and prevents subagent preload. |
+| `disable-model-invocation` | Omit for passive reference content. Prefer `true` for a procedure with a consequential or destructive side effect, unless autonomous invocation has a specific justification. `true` makes the skill manual-only and prevents subagent preload. |
 | `model` / `effort` | Omit to inherit unless a stable task requirement justifies an override. |
 | `context: fork` | Use only when the body is an actionable isolated task. |
 | `shell` / `hooks` | Add only after verifying local runtime support and a concrete need. |
@@ -148,5 +148,5 @@ the exception list neither accepts nor triages. The count stays correct even whe
 new unportable reference.
 
 See `.agro/scripts/registry-portability.md` for the rule set and the procedure
-for adding an exception. The registry has no CI, so this gate is the only
-automated check on the portable copy.
+for adding an exception. The registry has no CI, so no other automated check
+exists.

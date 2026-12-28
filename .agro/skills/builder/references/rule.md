@@ -18,7 +18,7 @@ downstream artifact and local project instructions allow it.
 
 ## Choose the artifact
 
-Apply this decision order:
+Decision order:
 
 1. **AGRO or equipped project**: create or update a reference skill under
    `.agro/skills/<name>/SKILL.md` and use `paths:` for automatic loading.
@@ -32,9 +32,8 @@ Apply this decision order:
 5. **Project-wide identity or operating principle**: use the locally canonical
    `AGENTS.md`, not an unconditional rule hidden in a provider directory.
 6. **Multi-step workflow**: the `command` type fits better, because rules describe
-   behavior, not a procedure. Apply the typed-type rule in Dispatch, then choose the
-   form from items 1 to 5. If the procedure has side effects, write only the guidance and
-   report the procedure as an open decision.
+   behavior, not a procedure. Apply the typed-type rule in Dispatch. If that rule
+   permits a file, choose the form from items 1 to 5.
 
 Do not recreate the removed AGRO always-on rules tier, because always-loaded text costs
 context in every session.
@@ -102,8 +101,6 @@ Good guidance is:
 
 - **specific**: names the actual pattern, API, component, test behavior, or quality
   boundary;
-- **imperative**: says what to do or avoid;
-- **scoped**: activates only where the instruction matters;
 - **grounded**: cites verified project paths or conventions;
 - **testable**: a reviewer can determine whether the code follows the guidance;
 - **durable**: describes a maintained contract rather than a transient code shape.
@@ -118,7 +115,6 @@ clients.
 Complete this checklist in step 4 of the shared protocol:
 
 - [ ] Artifact choice follows the decision order and local instructions.
-- [ ] AGRO guidance lives in `.agro/skills/<name>/SKILL.md` with `paths:`.
 - [ ] A `.claude/rules/` file exists only for an explicit Claude-specific downstream
       request.
 - [ ] Globs match representative intended files and exclude unrelated ones.
@@ -128,7 +124,6 @@ Complete this checklist in step 4 of the shared protocol:
       reference over 100 lines has a contents list.
 - [ ] Claude rule has valid delimiters and supported frontmatter and stays under 30
       content lines.
-- [ ] Final report names portability and loading behavior accurately.
 
 ## Report
 
