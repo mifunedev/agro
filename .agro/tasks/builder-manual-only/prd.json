@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "project": "agro",
   "branchName": "bug/1877-builder-manual-only",
-  "description": "builder makes skills only, with one manual-only rule",
+  "description": "builder becomes skill-builder, makes skills only, and has one manual-only rule",
   "review": true,
   "userStories": [
     {
@@ -24,14 +24,16 @@
     },
     {
       "id": "US-002",
-      "title": "Reduce `builder` to skills with one manual-only rule",
+      "title": "Reduce `builder` to skills with one manual-only rule, and rename it",
       "description": "As an operator, I want one artifact type and one side-effect rule so that a model cannot start a side effect without my request.",
       "acceptanceCriteria": [
-        "`references/rule.md` does not exist, and no text in `.agro/skills/builder/` offers a rule type or a command type.",
-        "One rule sets `disable-model-invocation: true` for a skill with one side-effect step or more, and only for such a skill. No text in `.agro/skills/builder/` contradicts the rule.",
+        "`references/rule.md` does not exist, and no text in `.agro/skills/skill-builder/` offers a rule type or a command type.",
+        "One rule sets `disable-model-invocation: true` for a skill with one side-effect step or more, and only for such a skill. No text in `.agro/skills/skill-builder/` contradicts the rule.",
         "The description and the usage text match the single type.",
         "`git grep` finds no reference to `/builder command`, `/builder rule`, or `references/rule.md` outside `.agro/tasks/` and released changelog sections.",
-        "`cat .agro/skills/builder/SKILL.md .agro/skills/builder/references/*.md | wc -w` prints a number below 5400.",
+        "`.agro/skills/skill-builder/SKILL.md` has `name: skill-builder`, `.agro/skills/builder` does not exist, and `.agro/manifest.json` retires `skills/builder/**`.",
+        "`git grep` finds no reference to `/builder` or `skills/builder` outside `.agro/tasks/`, released changelog sections, the retire entry, and the changelog entry of the rename.",
+        "`cat .agro/skills/skill-builder/SKILL.md .agro/skills/skill-builder/references/*.md | wc -w` prints a number below 5400.",
         "`bash .agro/scripts/link-providers.sh --check` exits 0.",
         "The `[Unreleased]` section of `CHANGELOG.md` describes the change and does not describe the removed routing.",
         "`/simplify` and `/code-review` leave no finding to repair."
@@ -44,6 +46,10 @@
       ],
       "files": [
         ".agro/skills/builder/",
+        ".agro/skills/skill-builder/",
+        ".agro/skills/council/",
+        ".agro/scripts/registry-portability.md",
+        ".agro/manifest.json",
         "CHANGELOG.md"
       ],
       "rounds": 1
@@ -72,7 +78,7 @@
       "title": "Show no regression",
       "description": "As an operator, I want the rubric score and the gates of the fixed `builder` so that I know that the fix breaks nothing.",
       "acceptanceCriteria": [
-        "`grades.md` records one round with 3 accepted graders against rubric v1. `grades.md` gives a reason for each criterion mean below 1.000 and for each part that is not applicable.",
+        "`grades.md` records one round with 3 accepted graders against rubric v1. The file gives a reason for each criterion mean below 1.000 and for each part that is not applicable.",
         "`evidence/gates.md` records lint, typecheck, test, build, and the link check. The only failure is `antigravity-statusline`.",
         "`evidence/manual-review.md` has a command transcript for the PR."
       ],
