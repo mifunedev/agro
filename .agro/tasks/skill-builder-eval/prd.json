@@ -95,8 +95,8 @@
         "`evidence/manual-review.md` has a command transcript with exit statuses."
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at eb924c19. Lint, typecheck, build, and link check exit 0. The last full test run passed: 5808 tests. One intermittent lock test failed in run 1 and in both base runs.",
       "dependsOn": [
         "US-002",
         "US-003",
@@ -108,5 +108,6 @@
       ]
     }
   ],
-  "pr": 1882
+  "pr": 1882,
+  "reviewed": "eb924c19e66a9902801c648c83d82c5f6e6f6163"
 }

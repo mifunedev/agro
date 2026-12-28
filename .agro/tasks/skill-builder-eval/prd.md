@@ -10,13 +10,13 @@ Status: APPROVED by the operator, through the task brief. Issue: #1881. Branch: 
 
 **Acceptance Criteria:**
 
-- [ ] `rubric-v2.md` has 6 to 15 criteria, the weights sum to 1.00, and `reports.mjs` can read the criteria table.
-- [ ] Each criterion cites a page of agentskills.io or has the label "Repository criterion".
-- [ ] No criterion measures only a rule route or a command route.
-- [ ] The rubric has C7 with anchors, a criterion for the side-effect rule, and at least one criterion for contradictions, broken own rules, and test isolation.
-- [ ] No text of the rubric names a graded revision or quotes a known defect.
-- [ ] `consensus.md` records each round of 5 reviewers. No criterion of the frozen rubric has 3 or more objections of 5 in the last round.
-- [ ] `rubric.md` of `builder-rubric` has no change.
+- [x] `rubric-v2.md` has 6 to 15 criteria, the weights sum to 1.00, and `reports.mjs` can read the criteria table.
+- [x] Each criterion cites a page of agentskills.io or has the label "Repository criterion".
+- [x] No criterion measures only a rule route or a command route.
+- [x] The rubric has C7 with anchors, a criterion for the side-effect rule, and at least one criterion for contradictions, broken own rules, and test isolation.
+- [x] No text of the rubric names a graded revision or quotes a known defect.
+- [x] `consensus.md` records each round of 5 reviewers. No criterion of the frozen rubric has 3 or more objections of 5 in the last round.
+- [x] `rubric.md` of `builder-rubric` has no change.
 
 ### US-002: Record the baseline and the discrimination check
 
@@ -24,11 +24,11 @@ Status: APPROVED by the operator, through the task brief. Issue: #1881. Branch: 
 
 **Acceptance Criteria:**
 
-- [ ] `grades.md` records 5 accepted reports for `skill-builder` at `386ce8c0` and 5 for `builder` at `08aa84c1`. `reports.mjs` exits 0 for each round.
-- [ ] The mean of `08aa84c1` is lower than the mean of `386ce8c0` by more than the spread.
-- [ ] `grades.md` gives the gap of each criterion, and the gap without the side-effect criterion.
-- [ ] `grades.md` records the probe round for `8fd6665f`, also when the probe shows no gap.
-- [ ] At least one grader of each round is from another model family.
+- [x] `grades.md` records 5 accepted reports for `skill-builder` at `386ce8c0` and 5 for `builder` at `08aa84c1`. `reports.mjs` exits 0 for each round.
+- [x] The mean of `08aa84c1` is lower than the mean of `386ce8c0` by more than the spread.
+- [x] `grades.md` gives the gap of each criterion, and the gap without the side-effect criterion.
+- [x] `grades.md` records the probe round for `8fd6665f`, also when the probe shows no gap.
+- [x] At least one grader of each round is from another model family.
 
 ### US-003: Measure the trigger rate
 
@@ -36,9 +36,9 @@ Status: APPROVED by the operator, through the task brief. Issue: #1881. Branch: 
 
 **Acceptance Criteria:**
 
-- [ ] The commit of at least 10 should-trigger and 10 should-not-trigger queries is older than the first measured session.
-- [ ] Each measured session is a new `claude -p` process with no task context.
-- [ ] `evidence/trigger/results.md` records the hit rate of each query and of each group.
+- [x] The commit of at least 10 should-trigger and 10 should-not-trigger queries is older than the first measured session.
+- [x] Each measured session is a new `claude -p` process with no task context.
+- [x] `evidence/trigger/results.md` records the hit rate of each query and of each group.
 
 ### US-004: Run real skill-authoring tasks with two builders
 
@@ -46,9 +46,9 @@ Status: APPROVED by the operator, through the task brief. Issue: #1881. Branch: 
 
 **Acceptance Criteria:**
 
-- [ ] Four tasks run with `skill-builder` at `386ce8c0` and with `builder` at `eae6f0bf`. Each run is a fresh session in its own project copy.
-- [ ] `evidence/real-tasks/results.md` records the validator exit status, the specification checks, and the side-effect rule result of each output skill.
-- [ ] The tasks use no secret, environment, or cleanup path.
+- [x] Four tasks run with `skill-builder` at `386ce8c0` and with `builder` at `eae6f0bf`. Each run is a fresh session in its own project copy.
+- [x] `evidence/real-tasks/results.md` records the validator exit status, the specification checks, and the side-effect rule result of each output skill.
+- [x] The tasks use no secret, environment, or cleanup path.
 
 ### US-005: Record the gates and the manual review
 
@@ -56,8 +56,8 @@ Status: APPROVED by the operator, through the task brief. Issue: #1881. Branch: 
 
 **Acceptance Criteria:**
 
-- [ ] `evidence/gates.md` records lint, typecheck, test, build, and the link check. Each failure is also in the baseline.
-- [ ] `evidence/manual-review.md` has a command transcript with exit statuses.
+- [x] `evidence/gates.md` records lint, typecheck, test, build, and the link check. Each failure is also in the baseline.
+- [x] `evidence/manual-review.md` has a command transcript with exit statuses.
 
 ## Summary
 
@@ -129,22 +129,24 @@ None.
 
 ## Acceptance Criteria
 
-- [ ] D1: the freeze commit of `rubric-v2.md` has sources and a consensus record.
-- [ ] D2: `grades.md` has the baseline and the discrimination check, and the defective revision scores lower by more than the spread.
-- [ ] D3: `evidence/` has the trigger-rate and real-task results, and each simulated or skipped item has a label.
+- [x] D1: the freeze commit of `rubric-v2.md` has sources and a consensus record.
+- [x] D2: `grades.md` has the baseline and the discrimination check, and the defective revision scores lower by more than the spread.
+- [x] D3: `evidence/` has the trigger-rate and real-task results, and each simulated or skipped item has a label.
 - [ ] D4: the PR maps D1 to D3 to evidence, with Lessons and proposed fixes, and is ready on green CI. The operator merges.
 
 ## Lessons
 
-- **A reviewer read a forbidden file.** In council round 1, reviewer G1 printed the sections "Decisions" and "Lessons" of `.agro/tasks/builder-manual-only/prd.md` before its vote. The brief forbade other task folders. G1 disclosed the read. The advisor rejected the report before it saw the votes of G2 and G3, and a fresh reviewer, G1b, replaced G1 with the same brief. The votes of G1 do not count. Its findings were input for draft 2. The rubric names that file as a source, and the name can invite the read.
-- **A tool list can break a message boundary.** The first runner of the real tasks left three tool types active in the nested sessions: message, notification, and schedule. The worker found the fault before a measured session, and the runner now blocks these tools.
-- **Rubric v2 separates by two criteria only.** The gap on `08aa84c1` comes from the side-effect rule (C16) and broken own rules (C18). Without both criteria, no gap remains. The other criteria are near the maximum for all three revisions. A score near 1 on them shows no quality difference.
-- **Contradictions have no score.** Reviewers rejected C17 in all three rounds, mostly because a pair of passages can permit two readings. A code review must still look for contradictions.
-- **The hard probe is fragile.** `8fd6665f` scores 0.042 lower, with a spread of 0.020. One Codex finding in that round breaks the rubric text. Without that finding, the gap is 0.033 and the spread is 0.040.
-- **A small spread is not accuracy.** Four of five graders are one model, and they often give equal totals. The Codex grader missed defects that all four Claude graders found.
-- **Draft examples can quote the subject.** The advisor wrote two C18 examples that were near text of a graded skill. The worker found both before round 3, and neutral examples replaced both.
-- **Guard and permission denials.** The secret-exposure guard denied a `jq` read of settings by the advisor. The guard also denied a list of environment variable names by a worker. The two sessions dropped the commands and read no value. The permission system declined one optional comparison by the rubric worker. As a result, `consensus.md` does not confirm the cited line numbers. CC Safety Net blocked a dynamic shell command of grader C-G3, and the grader used the plain commands that the guard named.
-- **Worker rule lapses.** The rubric worker made some prose edits with scripts, `sed`, and one heredoc. The brief asked for the Write or Edit tool. No guard blocked these edits.
-- **Parallel gates broke the first baseline.** The advisor ran four gates at the same time. The runs caused an install collision and reached the process limit, and they possibly disturbed the test run of another session. Later runs used one suite with four workers.
-- **The test suite leaks processes.** Each full run leaves `tail` processes from the Slack tests. The advisor stopped only processes that it could trace to its own runs.
-- **The tracker was not claimed.** `next.sh --claim` did not run, because the Stop hook of a claimed session can run `/escalate`.
+- **A reviewer read a forbidden file.** In council round 1, reviewer G1 printed the sections "Decisions" and "Lessons" of `.agro/tasks/builder-manual-only/prd.md` before its vote. The brief forbade other task folders. G1 disclosed the read. The advisor rejected the report before it saw the votes of G2 and G3, and a fresh reviewer, G1b, replaced G1 with the same brief. The votes of G1 do not count. Its findings were input for draft 2. The rubric names that file as a source, and the name can invite the read. Outcome: fixed in this PR. Later briefs forbid each `prd.md` file.
+- **A tool list can break a message boundary.** The first runner of the real tasks left some tools active in the nested sessions. The tools send messages and notifications, and set schedules. The worker found the fault before a measured session. Outcome: fixed in this PR. The runner blocks the tools.
+- **Rubric v2 separates by two criteria only.** The gap on `08aa84c1` comes from the side-effect rule (C16) and broken own rules (C18). Without both criteria, no gap remains. The other criteria are near the maximum for all three revisions. A score near 1 on them shows no quality difference. Outcome: dropped, because the frozen rubric cannot change. `grades.md` states the limit.
+- **Contradictions have no score.** Reviewers rejected C17 in all three rounds, mostly because a pair of passages can permit two readings. A code review must still look for contradictions. Outcome: dropped, because no wording won the council in three rounds.
+- **The hard probe is fragile.** `8fd6665f` scores 0.042 lower, with a spread of 0.020. One Codex finding in that round breaks the rubric text. Without that finding, the gap is 0.033 and the spread is 0.040. Outcome: dropped, because the probe is not part of the gate. `grades.md` states the limit.
+- **A small spread is not accuracy.** Four of five graders are one model, and they often give equal totals. The Codex grader missed defects that all four Claude graders found. Outcome: dropped, because the task fixed the council shape. `grades.md` states the limit.
+- **Draft examples can quote the subject.** The advisor wrote two C18 examples near the text of a graded skill. The worker reported the examples before round 3 and wrote neutral ones. Outcome: fixed in this PR.
+- **Guard and permission denials.** The secret-exposure guard denied a `jq` read of settings by the advisor. The guard also denied a list of environment variable names by a worker. The two sessions dropped the commands and read no value. The permission system declined one optional comparison by the rubric worker. As a result, `consensus.md` does not confirm the cited line numbers. CC Safety Net blocked a dynamic shell command of grader C-G3, and the grader used the plain commands that the guard named. Outcome: dropped. Each session obeyed the guard.
+- **Worker rule lapses.** The rubric worker made some prose edits with scripts, `sed`, and one heredoc. The brief asked for the Write or Edit tool. No guard blocked these edits. Outcome: dropped, because the advisor reviewed each diff.
+- **Parallel gates broke the first baseline.** The advisor ran four gates at the same time. The runs caused an install collision and reached the process limit. The runs possibly disturbed the tests of another session. Later runs used one suite with four workers. Outcome: fixed in this PR. `evidence/gates.md` has a valid baseline.
+- **The test suite leaks processes.** Each full run leaves `tail` processes from the Slack tests. The advisor stopped only processes from the process groups of its own runs. Outcome: dropped, because another session has a branch for issue #1883 on this leak.
+- **The tracker was not claimed.** `next.sh --claim` did not run, because the Stop hook of a claimed session can run `/escalate`. Outcome: dropped, because the communication boundary forbids the escalation.
+- **One lock test is intermittent.** `.agro/scripts/__tests__/slack-lock.test.ts` failed in one of two full runs of the branch and in both full runs of the base. Outcome: dropped, because the failure is older than this task.
+- **The code review found seven faults in the evidence scripts.** Two examples are no retry of a failed run and a narrow path check. The advisor checked the saved records, and no recorded result changes. Outcome: dropped. The scripts stay as the record. The result files state the limits.
