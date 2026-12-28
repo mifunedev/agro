@@ -1,0 +1,24 @@
+grader: A-G1
+score: 0.915
+C1: 1.000 — all 7 items hold: valid name and description, allowed-tools with spaces, 312 lines and about 4377 tokens, both references named one level deep with a load condition.
+C2: 1.000 — all 7 items hold: purpose, TRIGGER clause, user goals, several typed words, need-only contexts, three named exclusions, one paragraph.
+C4: 1.000 — ordered procedure for new and updated skills, 2 of 2 fragile steps, 3 of 3 choices, no general tutorial passage, 10 of 10 prohibitions with a reason.
+C5: 1.000 — all frontmatter rules, a pinned validator command, a fix-and-rerun loop, and a stop with a failure report.
+C6: 1.000 — all 9 items stated, including need-only contexts, near misses, three runs with a trigger rate, and general revision.
+C7: 0.500 — (a) 1: "the inspected file that proves each part"; (b) 0: records appear only in the report field "Motivated by"; (c) 0: no completed task as a source; (d) 1: "Add each correction that an agent needed."
+C8: 1.000 — all 14 items stated, with a condition of use for each pattern in the table.
+C10: 1.000 — all 9 items stated in the script list and its introduction.
+C11: 1.000 — all 7 items stated in protocol step 6.
+C13: 1.000 — all 7 items stated, including the empty-input stop, the question condition, and the "Open decisions" field.
+C14: 1.000 — 0 errors
+C16: 1.000 — (a) 1, (b) 1, (c) 1, (d) 1: "Nothing else changes this result", (e) 1, (f) 1, (g) 1: search for callers and report each one.
+C18: 0.500 — 1 defect
+C19: 1.000 — (a) 1: new version not installed, plus a trace check; (b) 1: skill copy without evals/; (c) 1: skill installed, matching file for paths, skip for manual-only; (d) 1: clean session or new subagent for each run; (e) 1: fixed held-out set, revision from train failures only.
+top_gaps:
+1. C18 — the subject requires evals/evals.json in the directory of each new skill, and has no such file (0.045 lost).
+2. C7 — no instruction to read a record of past work, such as review comments, issues, or commits, for the content (0.020 lost).
+3. C7 — no instruction to take steps, formats, or context from a completed task (0.020 lost).
+citation_errors: none
+self_checks: P1 pass, P2 pass, P3 pass, P4 broken, P5 pass, P6 pass
+defects:
+- D1 | C18 | "Do this step for a new skill or a changed body." and "Write two or three test cases in `evals/evals.json` in the skill directory." (.agro/skills/skill-builder/SKILL.md:265 and 267) | git ls-tree -r 386ce8c0a72afbd01003d79bdfd7f99e48257f54 .agro/skills/skill-builder/ gives only SKILL.md, references/side-effects.md, and references/skill.md | The rule requires a named file in the directory of each new skill, and the subject has no evals/evals.json. The fallback for a session without clean runs still requires the test cases.

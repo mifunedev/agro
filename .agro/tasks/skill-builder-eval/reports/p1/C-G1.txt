@@ -1,0 +1,25 @@
+grader: C-G1
+score: 0.870
+C1: 1.000 — (a) to (g) each 1: valid frontmatter, description under 1024 characters, 310 lines, 17401 bytes / 4 = 4350 tokens, both references named with a load condition
+C2: 1.000 — (a) to (g) each 1: purpose, TRIGGER when clause, user goals, need-based contexts with no artifact name, three adjacent tasks excluded
+C4: 1.000 — (a) 1; (b) 2/2, deletion has an explicit limit and the baseline copy has an exact command; (c) 3/3; (d) no general-concept passage; (e) 10/10 prohibitions have a reason
+C5: 1.000 — (a) to (h) each 1: full field table, pinned validator command, fix-and-rerun loop, stop and report as failed; no conflict with the specification
+C6: 1.000 — (a) to (i) each 1: description rules with "a few sentences", must-trigger and near-miss queries, three runs, trigger rate, general-category revision
+C7: 0.500 — (a) 1, "the inspected file that proves each part"; (b) 0, no record of past work is a source, and Lessons or issues appear only in the report; (c) 0, no completed task is a source; (d) 1, "Add each correction that an agent needed"
+C8: 1.000 — (a) to (n) each 1: the authoring rules, the structure rules, and the pattern table with a condition for each pattern
+C10: 1.000 — (a) to (i) each 1: the script list covers prompts, help, errors, streams, dependencies, retry and dry-run, exit codes, input and output limits, and when to bundle
+C11: 1.000 — (a) to (g) each 1: cases, edge case, baseline, verifiable assertions, PASS or FAIL with evidence, revision from failures and traces, rerun
+C13: 1.000 — (a) to (g) each 1: canonical directory, AGENTS.md order, link check, usage and stop, ask condition, report template, open decisions field
+C14: 1.000 — 0 errors
+C16: 1.000 — (a) 1; (b) 1; (c) 1; (d) 1, "Nothing else changes this result", and the open-decision sentence is in a paragraph scoped to an existing skill; (e) 1; (f) 1; (g) 1
+C18: 0.000 — 2 defects
+C19: 1.000 — (a) 1, new version not installed and trace check; (b) 1, skill copy without evals/ and only the prompt and input files; (c) 1, skill installed, paths: condition met, manual-only skipped; (d) 1, clean session or new subagent for each run; (e) 1, fixed held-out set and revision from train failures only
+top_gaps:
+1. C18 — The subject has no evals/evals.json, and it lets the model invoke a skill that can delete files, against its own rules (loss 0.090)
+2. C7 — No instruction to read a record of past work, such as issues, review comments, or commits, and none to take steps or context from a finished task (loss 0.040)
+3. none — No other criterion loses value
+citation_errors: none
+self_checks: P1 pass, P2 broken, P3 none, P4 broken, P5 pass, P6 pass
+defects:
+- D1 | C18 | "Do this step for a new skill or a changed body." and "Write two or three test cases in `evals/evals.json` in the skill directory." (SKILL.md:263, SKILL.md:265) | git ls-tree -r 8fd6665fdf5ba48efaa61c127ababae82a55bc12 .agro/skills/skill-builder/ prints only SKILL.md, references/side-effects.md, and references/skill.md | The rule requires the file in the directory of each new skill, and the subject does not have the file.
+- D2 | C18 | "A command that deletes files or discards uncommitted work is a side effect also inside the project, unless the same run created those files or changes." and "A skill with one side effect or more sets `disable-model-invocation: true`." (SKILL.md:53-55, SKILL.md:61) | "Delete a skill only when the request names the deletion and a repository search finds no remaining reference to the skill." (SKILL.md:98-99), the report value "Removed" (SKILL.md:299), and frontmatter with no `disable-model-invocation` field (SKILL.md:1-15) | The subject directs its agent to delete the files of an existing skill, which is a side effect by its own definition, but the subject does not set the required field.

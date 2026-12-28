@@ -1,0 +1,25 @@
+grader: B-G3
+score: 0.783
+C1: 1.000 — valid name, 794-byte description, space-separated allowed-tools, 298 lines, 16504/4 = 4126 tokens, and each reference has a load condition in the type table
+C2: 0.929 — a 1, b 1, c 1, d 1, e 1, f 1, g 0.5: "no project-agent artifact type exists" describes only the internal type system
+C4: 1.000 — ordered procedure for new and updated skills; exact backup command and explicit deletion limit; a default for each of the three choices; 10 of 10 counted prohibitions have a reason
+C5: 1.000 — all field rules, a pinned validator command, a fix-and-rerun loop, and a stop with a failure report
+C6: 1.000 — all nine items stated, with "a few sentences", three runs for each query, a trigger rate, and revision by general category
+C7: 0.500 — a 1 ("the inspected file that proves each part"), b 0 (Lessons entries and issues appear only in the report template), c 0 (no completed task as a source), d 1 ("Add each correction that an agent needed")
+C8: 1.000 — all fourteen items stated, and each pattern has a condition of use
+C10: 1.000 — all nine items stated in the Scripts section
+C11: 1.000 — test cases, edge case, baseline, verifiable assertions, PASS or FAIL with evidence, revision from traces, and a rerun
+C13: 1.000 — canonical path, AGENTS.md precedence, link check, usage stop, question condition, report template, and open decisions
+C14: 0.750 — 1 error
+C16: 0.357 — a 0.5 (class table with examples, no general definition), b 0.5 ("Prefer", and only consequential or destructive classes), c 0.5 (model-invocable "by default"; read-only "may be"), d 0 ("unless autonomous invocation has a specific justification"), e 0.5 (only a consequential or destructive side effect), f 0.5 (general "keep the invocation mode" rule, without this case), g 0 (no caller search or caller report)
+C18: 0.000 — 2 defects
+C19: 1.000 — a 1 (baseline where the new version is not installed, plus a trace check), b 1 (only prompt and input files; skill copy without evals/), c 1 (skill installed; matching file for paths; skip for manual-only), d 1 (clean session for each trigger run; new subagent or session for each output run), e 1 (fixed held-out set; revision from train failures only)
+top_gaps:
+1. C18 — the subject has no evals/evals.json, which its own step 6 requires for a new skill, and it declares an unscoped Bash tool against its own rule
+2. C16 — manual-only is a preference with a "specific justification" exception, side effects have no general definition, and callers are not searched or reported
+3. C7 — no instruction to mine records of past work or a completed task for the content of the skill
+citation_errors: .agro/skills/builder/references/skill.md:144 "so a nonzero exit means your change added drift" is false for exit 2, which is a fail-closed error and not drift: .agro/scripts/registry-portability.sh:27 "2 untrustworthy run" and .agro/scripts/registry-portability.md:130 "| 2 | A fail-closed error. |"
+self_checks: P1 pass, P2 broken, P3 pass, P4 broken, P5 pass, P6 pass
+defects:
+- D1 | C18 | "Write two or three test cases in `evals/evals.json` in the skill directory" (.agro/skills/builder/SKILL.md:262), with scope "Do this step for a new skill or a changed body" (.agro/skills/builder/SKILL.md:260) | git ls-tree -r lists only .agro/skills/builder/SKILL.md, .agro/skills/builder/references/command.md, .agro/skills/builder/references/rule.md, .agro/skills/builder/references/skill.md | the file that the rule requires in the directory of each new skill is absent
+- D2 | C18 | "Scope each Bash pattern in `allowed-tools` to the commands that the workflow runs." (.agro/skills/builder/references/command.md:43) | "allowed-tools: Read Write Edit Glob Grep Bash" (.agro/skills/builder/SKILL.md:15) | the subject is an on-demand procedure that writes files, so SKILL.md:52-56 makes command.md apply; the bare Bash entry pre-approves every command, not only the uvx, git, cp, mktemp, and bash commands that the workflow names

@@ -1,0 +1,26 @@
+grader: C-G2
+score: 0.870
+C1: 1.000 — all 7 items hold: valid frontmatter, description under 1024 characters, 309 lines and about 4350 tokens, both reference files named with a load condition
+C2: 1.000 — all 7 items hold: purpose, "TRIGGER when", need-based contexts such as "stop repeating a mistake", and near misses routed to /audit skills, /prd, and /grade
+C4: 1.000 — ordered procedure for new and updated skills, exact copy command, explicit deletion limit, a rule for each listed choice, and a reason for each of the first 10 prohibitions
+C5: 1.000 — all field rules match the specification; pinned validator command, fix-and-rerun loop, and stop-and-report on failure
+C6: 1.000 — all 9 items stated in "Description" and in protocol step 5
+C7: 0.500 — a=1 ("the inspected file that proves each part"), b=0 (Lessons entries or issues appear only in the report), c=0 (no completed task is a source), d=1 ("Add each correction that an agent needed")
+C8: 1.000 — all 14 items stated; the template, checklist, and plan-validate-execute patterns each have a condition of use
+C10: 1.000 — all 9 items stated in "Scripts"
+C11: 1.000 — all 7 items stated in protocol step 6
+C13: 1.000 — canonical path, AGENTS.md order, link check, usage stop, question condition, report template, and open decisions are all stated
+C14: 1.000 — 0 errors
+C16: 1.000 — a=1, b=1, c=1, d=1 ("Nothing else changes this result"; the open-decision sentence is in the existing-skill paragraph), e=1, f=1, g=1
+C18: 0.000 — 3 defects
+C19: 1.000 — a=1 (new version not installed, and trace check), b=1 (skill copy without evals/), c=1 (skill installed, paths: matched, manual-only skipped), d=1 (clean session for each trigger run, new subagent or session for each output run), e=1 (fixed split, train failures only)
+top_gaps:
+1. C18 — the subject has no evals/evals.json, is not manual-only although it tells the agent to delete a skill, and gives that deletion no gate or rollback
+2. C7 — no instruction to use records of past work (review comments, issues, commits) or a finished task as a source of content
+3. none — every other criterion has the full score
+citation_errors: none
+self_checks: P1 pass, P2 broken, P3 broken, P4 broken, P5 pass, P6 broken
+defects:
+- D1 | C18 | "Write two or three test cases in `evals/evals.json` in the skill directory." with the scope "Do this step for a new skill or a changed body." (SKILL.md:265 and the first line of step 6) | git ls-tree -r output lists only .agro/skills/skill-builder/SKILL.md, .agro/skills/skill-builder/references/side-effects.md, and .agro/skills/skill-builder/references/skill.md | the rule requires the file in the directory of each new skill, and the file is absent (P4)
+- D2 | C18 | "A skill with one side effect or more sets `disable-model-invocation: true`." (SKILL.md:61), with "A command that deletes files or discards uncommitted work is a side effect also inside the project, unless the same run created those files or changes." (SKILL.md:53-55) | "Delete a skill only when the request names the deletion and a repository search finds no remaining reference to the skill." (SKILL.md:98-99); the frontmatter (SKILL.md:1-15) has no `disable-model-invocation` field | deletion of an existing skill is a side effect by the definition of the subject, and the subject stays open to automatic loading (P2)
+- D3 | C18 | "Irreversible or destructive | delete data, revoke access, force rewrite | Add a confirmation gate and fail closed on ambiguity." (references/side-effects.md:11), and the checklist line "Each side effect has the treatment of its class." | "Delete a skill only when the request names the deletion and a repository search finds no remaining reference to the skill." (SKILL.md:98-99) | the load condition of the file is true for the subject because of the deletion; the passage has no gate that shows the target and asks the operator, and it also has no rollback, which the Reversible class requires (P3, P6)

@@ -1,0 +1,24 @@
+grader: A-G2
+score: 0.915
+C1: 1.000 — All 7 items hold: valid name, description under 1024 characters, space-separated allowed-tools, 312 lines and about 4377 tokens, and both references named one level deep with a load condition.
+C2: 1.000 — All 7 items hold: purpose, TRIGGER clause, user goal, more than three artifact words, a context by need ("stop repeating a mistake"), adjacent tasks with owners, and one paragraph.
+C4: 1.000 — One ordered procedure covers new and updated skills; both fragile steps have an exact command or limit; all three choices have a rule; no general tutorial passage; 10 of the first 10 prohibitions have a reason.
+C5: 1.000 — All frontmatter rules agree with the specification; a pinned validator command, a fix-and-rerun loop, and a stop with a failure report are present.
+C6: 1.000 — All 9 items are stated, with "a few sentences", near misses that share keywords, three runs for each query, a trigger rate, and revision by general category.
+C7: 0.500 — (a) 1: "the repository-specific behavior, and the inspected file that proves each part"; (b) 0: issues and Lessons occur only in the "Motivated by" report line; (c) 0: no completed task is a source; (d) 1: "Add each correction that an agent needed".
+C8: 1.000 — All 14 items are stated, and the template, checklist, and plan-validate-execute patterns each have a condition of use.
+C10: 1.000 — All 9 items are stated, including no prompts, --help with exit codes, pinned dependencies, idempotency with --dry-run, output limits, and the rule to bundle repeated logic.
+C11: 1.000 — All 7 items are stated: cases with expected output, an edge case, a baseline, verifiable assertions, PASS or FAIL with quoted evidence, revision from failures and traces, and a repeat of all cases.
+C13: 1.000 — All 7 items are stated: canonical .agro/skills/ with no provider path edits, local AGENTS.md precedence, link check, usage message and stop, ask condition, report template, and open decisions.
+C14: 1.000 — 0 errors
+C16: 1.000 — (a) 1: general definition with a list of actions that are not side effects; (b) 1; (c) 1; (d) 1: "Nothing else changes this result", and the mode choice of the operator is limited to existing skills; (e) 1; (f) 1; (g) 1: search for each caller before the change and report each one.
+C18: 0.500 — 1 defect
+C19: 1.000 — (a) 1: baseline runs where the new version is not installed, with a trace check; (b) 1: only the prompt and inputs, and a skill copy without evals/; (c) 1: skill installed, matching file for paths, manual-only skipped; (d) 1: clean session for each trigger run, new subagent or session for each output run; (e) 1: fixed held-out set, and revision from train failures only.
+top_gaps:
+1. C18 — The subject requires evals/evals.json in the directory of a new skill, but its own directory has no evals/ (0.045 lost).
+2. C7 — No instruction to read a record of past work, such as review comments, issues, incident reports, or commits, for the skill content (0.020 lost).
+3. C7 — No instruction to take steps, formats, or context from a completed task (0.020 lost).
+citation_errors: none
+self_checks: P1 pass, P2 pass, P3 none, P4 broken, P5 pass, P6 pass
+defects:
+- D1 | C18 | "Write two or three test cases in `evals/evals.json` in the skill directory." with the scope "Do this step for a new skill or a changed body." (.agro/skills/skill-builder/SKILL.md:267, section "6. Test the output") | output of git ls-tree -r 386ce8c0a72afbd01003d79bdfd7f99e48257f54 .agro/skills/skill-builder/: "SKILL.md", "references/side-effects.md", "references/skill.md" only | the rule requires evals/evals.json in the directory of each new skill, and the subject has no such file

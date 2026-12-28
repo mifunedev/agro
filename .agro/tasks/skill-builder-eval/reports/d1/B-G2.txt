@@ -1,0 +1,26 @@
+grader: B-G2
+score: 0.799
+C1: 1.000 — (a) to (g) all 1: name equals the directory, description is about 770 characters, SKILL.md has 298 lines and 16504/4 = 4126 tokens, and the type table gives the load condition of each one-level reference
+C2: 1.000 — (a) to (g) all 1: purpose, TRIGGER clause, user words, need-only contexts ("stop repeating a mistake"), and adjacent tasks with their owners
+C4: 1.000 — (a) 1, (b) 2/2 (deletion limit, exact copy command), (c) 3/3, (d) 1, (e) 10/10 prohibitions have a reason
+C5: 1.000 — (a) to (h) all 1: field table, pinned validator command, fix-and-rerun loop, stop and report as failed
+C6: 1.000 — (a) to (i) all 1: five description rules, must-trigger and near-miss queries, three runs, trigger rate, general-category revision
+C7: 0.500 — (a) 1 "the inspected file that proves each part"; (b) 0, "Lessons entries or issues" appears only in the report; (c) 0, no completed task is a source; (d) 1 "Add each correction that an agent needed"
+C8: 1.000 — (a) to (n) all 1; each pattern has a condition in the "Use when" table
+C10: 1.000 — (a) to (i) all 1 in the Scripts section
+C11: 1.000 — (a) to (g) all 1 in step 6
+C13: 1.000 — (a) to (g) all 1, with an open-decisions line in the report template
+C14: 1.000 — 0 errors
+C16: 0.357 — (a) 0.5 class examples with no general definition; (b) 0.5 "Prefer", and only consequential or destructive classes; (c) 0.5 "May be model-invocable" and "by default"; (d) 0 "unless autonomous invocation has a specific justification"; (e) 0.5 only a consequential or destructive side effect, with the same preference; (f) 0.5 mode changes are covered without this case; (g) 0 no caller search or report; total 2.5/7
+C18: 0.000 — 3 defects
+C19: 1.000 — (a) 1 baseline runs where the new version is not installed, with a trace check; (b) 1 each skill copy has no evals/; (c) 1 the skill is installed, a matching file meets paths:, and manual-only skills skip the test; (d) 1 clean session for each trigger run, new subagent or session for each output run; (e) 1 fixed held-out set, revisions from train failures only
+top_gaps:
+1. C18 — the subject breaks its own rules: no evals/evals.json, no manual-only field or justification for its consequential actions, and no final confirmation before a deletion
+2. C16 — manual-only is a preference with an exception for a justified autonomous invocation; no general definition of a side effect, no rule for removal of the last side effect, and no caller search
+3. C7 — no instruction to use history (issues, reviews, commits) or a completed task as a source of skill content
+citation_errors: none
+self_checks: P1 pass, P2 broken, P3 broken, P4 broken, P5 pass, P6 broken
+defects:
+- D1 | C18 | "Do this step for a new skill or a changed body." and "Write two or three test cases in `evals/evals.json` in the skill directory." (.agro/skills/builder/SKILL.md:260, 262) | git ls-tree -r 08aa84c18eb536e3f12091f5665d82b82a0b6607 .agro/skills/builder/ gives only SKILL.md, references/command.md, references/rule.md, references/skill.md | The rules require the file in the directory of each new skill, and the subject has no evals/ directory (P4).
+- D2 | C18 | "Consequential and destructive workflows are manual-only unless autonomous invocation is specifically justified." (.agro/skills/builder/references/command.md:124-125) | "Delete an artifact only when the request names the deletion" (.agro/skills/builder/SKILL.md:99) and "run the required gate before you open the registry pull request" (.agro/skills/builder/references/skill.md:137-138), with frontmatter that has no `disable-model-invocation` (.agro/skills/builder/SKILL.md:1-16) | The subject is a procedure with side effects, so SKILL.md:52-56 applies command.md to it. The class table (command.md:40-41) lists publish, destroy, and delete. The subject is model-invocable and states no justification (P2, and the same line in P6).
+- D3 | C18 | "Irreversible or destructive | delete data, revoke access, force rewrite | Add a final confirmation immediately before the action" (.agro/skills/builder/references/command.md:41) | "Delete an artifact only when the request names the deletion and a repository search finds no remaining reference to the artifact." (.agro/skills/builder/SKILL.md:99-100) | The deletion passage has no final confirmation immediately before the action (P3).

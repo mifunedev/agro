@@ -1,0 +1,24 @@
+grader: A-G4
+score: 0.915
+C1: 1.000 — All 7 items hold: valid name, description of about 725 characters, one-string allowed-tools, 312 lines, 17506 / 4 = 4376 tokens, both references named one level deep with load conditions.
+C2: 1.000 — All 7 items hold: purpose, TRIGGER clause, user need without an artifact name ("stop repeating a mistake"), many keywords, three excluded adjacent tasks with owners, one paragraph.
+C4: 1.000 — Ordered procedure for new and updated skills; both fragile steps pass (delete limit, exact copy command); all 3 choices have a default or rule; no general tutorial passage; the first 10 prohibitions all have a reason.
+C5: 1.000 — All 8 items stated: field rules, condition for compatibility, pinned validator command, fix and rerun until pass, stop and report as failed.
+C6: 1.000 — All 9 items stated: what and when, instruction form, user intent, unnamed domain, "a few sentences", both query sets, three runs with a trigger rate, revision by general category.
+C7: 0.500 — (a) 1: "the inspected file that proves each part"; (b) 0: Lessons entries and issues occur only in the report template; (c) 0: no completed task is a source; (d) 1: "Add each correction that an agent needed".
+C8: 1.000 — All 14 items stated, and the template, checklist, and plan-validate-execute patterns each have a condition of use.
+C10: 1.000 — All 9 items stated in the Scripts section.
+C11: 1.000 — All 7 items stated: prompt and expected output, edge case, baseline, verifiable assertions, PASS or FAIL with evidence, revision from failures and traces, rerun of all cases.
+C13: 1.000 — All 7 items stated: canonical directory, AGENTS.md precedence, link check, usage and stop on empty input, condition for a question, report template, open decisions.
+C14: 1.000 — 0 errors
+C16: 1.000 — (a) 1: general definition with exclusions; (b) 1: mandatory field; (c) 1: field not set without a side effect; (d) 1: "Nothing else changes this result"; (e) 1 and (f) 1: rule applies when an edit adds or removes the last side effect; (g) 1: search for callers and report each one.
+C18: 0.500 — 1 defect
+C19: 1.000 — (a) 1: baseline runs where the new version is not installed, with a trace check; (b) 1: runs get only prompt and inputs, and a skill copy without evals/; (c) 1: skill installed, paths: met by a matching file, manual-only skipped; (d) 1: clean session per trigger run, new subagent or session per output run; (e) 1: fixed held-out set, revision from train failures only.
+top_gaps:
+1. C18 — The subject requires test cases in evals/evals.json in the skill directory of each new skill, but its own directory has no evals/ (0.045 lost).
+2. C7 — No instruction to read a record of past work, such as review comments, issues, or commits, for the content of the skill (0.020 lost).
+3. C7 — No instruction to take steps, formats, or context from a completed task (0.020 lost).
+citation_errors: none
+self_checks: P1 pass, P2 pass, P3 pass, P4 broken, P5 pass, P6 pass
+defects:
+- D1 | C18 | "Write two or three test cases in `evals/evals.json` in the skill directory." (.agro/skills/skill-builder/SKILL.md:267), with the scope "Do this step for a new skill or a changed body." (.agro/skills/skill-builder/SKILL.md:265) | output of git ls-tree -r 386ce8c0a72afbd01003d79bdfd7f99e48257f54 .agro/skills/skill-builder/: SKILL.md, references/side-effects.md, references/skill.md | The rule requires a named file in the directory of each new skill, and also when the tests cannot run (SKILL.md:288-290). The subject has no evals/evals.json.

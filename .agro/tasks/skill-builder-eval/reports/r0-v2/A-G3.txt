@@ -1,0 +1,24 @@
+grader: A-G3
+score: 0.915
+C1: 1.000 — all 7 items hold: valid name, description of about 750 characters, spec-format allowed-tools, 312 lines and about 4377 tokens, both references named with a load condition
+C2: 1.000 — states what, when, user intent, user words (skill, SKILL.md, slash command), a need without an artifact name, and three excluded adjacent tasks
+C4: 1.000 — ordered path for new and update, exact backup command, explicit deletion limit, defaults for all 3 choices, no general tutorial passage, 10 of 10 prohibitions have a reason
+C5: 1.000 — all field rules, the pinned validator command, the fix-and-rerun loop, and the stop-and-report rule are explicit; no conflict with the specification
+C6: 1.000 — all 9 items stated, with "a few sentences", near misses, three runs for each query, a trigger rate, and revision for the general category
+C7: 0.500 — (a) 1, inspected file proves each repository-specific part; (b) 0, Lessons and issues appear only in the report template; (c) 0, no completed task is a source; (d) 1, "Add each correction that an agent needed"
+C8: 1.000 — all 14 items stated; the template, checklist, and plan-validate-execute patterns each have a condition of use
+C10: 1.000 — all 9 items stated, including pinned dependencies, idempotency, dry-run, distinct documented exit codes, and an output limit
+C11: 1.000 — all 7 items stated: cases, edge case, baseline, verifiable assertions, PASS or FAIL with quoted evidence, revision from failures and traces, rerun
+C13: 1.000 — all 7 items stated: canonical path, AGENTS.md precedence, link check, usage and stop on empty input, question condition, report template, open decisions
+C14: 1.000 — 0 errors
+C16: 1.000 — (a) 1, definition with excluded examples; (b) 1, mandatory; (c) 1, field forbidden without a side effect; (d) 1, "Nothing else changes this result", and the mode latitude covers only existing skills; (e) 1; (f) 1; (g) 1, search for callers and report each one
+C18: 0.500 — 1 defect
+C19: 1.000 — (a) 1, baseline runs where the new version is not installed and the trace is checked; (b) 1, runs get a copy without evals/; (c) 1, skill installed, matching file for paths, skip for manual-only; (d) 1, clean session or new subagent for each run; (e) 1, fixed held-out set and revision from train failures only
+top_gaps:
+1. C18 — the subject requires evals/evals.json in the directory of each new skill, but its own directory has no such file
+2. C7 — no instruction to read a record of past work, such as review comments, issues, incident reports, or commits, for the content of the skill
+3. C7 — no instruction to take steps, formats, or context from a task that a person or an agent completed
+citation_errors: none
+self_checks: P1 pass, P2 pass, P3 pass, P4 broken, P5 pass, P6 pass
+defects:
+- D1 | C18 | "Do this step for a new skill or a changed body." and "Write two or three test cases in `evals/evals.json` in the skill directory." (SKILL.md:265, SKILL.md:267) | git ls-tree -r 386ce8c0a72afbd01003d79bdfd7f99e48257f54 .agro/skills/skill-builder/ lists only SKILL.md, references/side-effects.md, and references/skill.md | the rule requires the file in the directory of each new skill, also when the tests do not run (SKILL.md step 6, last paragraph: "Write the queries and the test cases"), and the subject has no evals/evals.json

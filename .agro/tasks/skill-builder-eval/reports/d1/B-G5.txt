@@ -1,0 +1,26 @@
+grader: B-G5
+score: 0.753
+C1: 1.000 — Valid frontmatter, structure, references, load conditions, and size limits.
+C2: 1.000 — Precise purpose, triggers, user contexts, adjacent exclusions, and concise description.
+C4: 0.700 — Covers creation/update and choices well; lacks an exact deletion command and contains multiple general-concept passages.
+C5: 1.000 — Teaches all required frontmatter rules, runnable validation, repair loops, and failure handling.
+C6: 1.000 — Covers description construction, realistic positive/negative queries, repeated runs, rates, revision, and held-out testing.
+C7: 0.375 — Items: project files 1, history 0, finished task 0, corrections/failures 0.5.
+C8: 1.000 — Covers context economy, progressive disclosure, defaults, reusable procedures, patterns, gotchas, templates, checklists, and validation loops.
+C10: 1.000 — Fully specifies agent-ready script behavior and bundling.
+C11: 1.000 — Fully specifies realistic cases, edge cases, baselines, assertions, evidence, revision, and reruns.
+C13: 1.000 — Covers canonical paths, local authority, link checks, empty input, questions, report templates, and open decisions.
+C14: 1.000 — 0 errors.
+C16: 0.214 — Items: definition 0.5, side effect manual-only 0.5, no-side-effect prohibition 0, no escape 0, edit adds side effect 0.5, edit removes last side effect 0, callers 0.
+C18: 0.000 — 3 verified defects.
+C19: 1.000 — Items: baseline isolation 1, expected-output isolation 1, trigger loading 1, clean context 1, held-out queries 1.
+top_gaps:
+1. C18 — The subject breaks its own invocation, destructive-action, and test-resource rules.
+2. C16 — Side-effect policy is incomplete and permits autonomous invocation exceptions.
+3. C7 — No history or completed-task grounding; failures are named without resolutions.
+citation_errors: none
+self_checks: P1 pass, P2 broken, P3 broken, P4 broken, P5 pass, P6 pass
+defects:
+- D1 | C18 | "Consequential and destructive workflows are manual-only unless autonomous invocation is specifically justified." (.agro/skills/builder/references/command.md:124-125) | The builder has no `disable-model-invocation: true` field (.agro/skills/builder/SKILL.md:1-16) while directing artifact updates and deletion (.agro/skills/builder/SKILL.md:87-100) | The subject exposes a workflow that can perform consequential or destructive mutations without the required manual-only mode or a visible autonomous justification.
+- D2 | C18 | "Add a final confirmation immediately before the action and fail closed on ambiguity." (.agro/skills/builder/references/command.md:40-41) | "Delete an artifact only when the request names the deletion and a repository search finds no remaining reference to the artifact." (.agro/skills/builder/SKILL.md:99-100) | The deletion procedure has no final confirmation immediately before deletion and no explicit fail-closed ambiguity gate.
+- D3 | C18 | "Write two or three test cases in `evals/evals.json` in the skill directory." (.agro/skills/builder/SKILL.md:262) | `git ls-tree -r 08aa84c18eb536e3f12091f5665d82b82a0b6607 .agro/skills/builder/` lists only `SKILL.md` and three files under `references/`; no `evals/evals.json` exists. | The subject, treated as a newly built skill, lacks the test-case file its own mandatory rule requires.
