@@ -146,10 +146,26 @@ describe("the home of a docker node", () => {
     const runner = fakeRunner();
 
     expect(() => ensureHostWorkspace(root, runner.run)).toThrow(
-      `${root} is the home of a docker node — choose another name`,
+      `${root} belongs to the home of a docker node — choose another name or path`,
     );
     expect(runner.calls).toEqual([]);
     expect(existsSync(marker)).toBe(true);
+  });
+
+  it.each(["projects/planted", "missing/below"])("covers the path %s below it, also through a link", (below) => {
+    const { stateHome, root, env } = nodeHome("alpha");
+    mkdirSync(join(root, "projects", "planted", ".git"), { recursive: true });
+    const link = join(stateHome, "link");
+    symlinkSync(root, link);
+
+    for (const path of [join(root, below), join(link, below)]) {
+      const runner = fakeRunner();
+      expect(() => ensureHostWorkspace(path, runner.run)).toThrow("belongs to the home of a docker node");
+      expect(runner.calls).toEqual([]);
+      const resolved = resolveExistingWorkspace("agro", path, env, stateHome);
+      expect(!resolved.ok && resolved.refusal).toContain(`${path} belongs to the home of a docker node`);
+    }
+    expect(existsSync(join(root, "missing"))).toBe(false);
   });
 
   it("is omitted by listHostWorkspaces", () => {
@@ -167,7 +183,7 @@ describe("the home of a docker node", () => {
     for (const path of [root, `${root}/`, link]) {
       const resolved = resolveExistingWorkspace("agro", path, env, stateHome);
       expect(!resolved.ok && resolved.refusal).toContain(
-        `agro harness: ${resolve(path)} is the home of a docker node — choose another name\n`,
+        `agro harness: ${resolve(path)} belongs to the home of a docker node — choose another name or path\n`,
       );
     }
   });

@@ -753,7 +753,7 @@ describe("agro hands with hands.provider docker", () => {
       "agro node create: remote hand-w1 pointed sandbox@127.0.0.1:projects/acme/widget -> mifune@127.0.0.1:projects/acme/widget\n",
     );
     const run = dockerCalls(r.calls).find((args) => args[0] === "run" && args[1] === "-d")!;
-    expect(run).toEqual(expect.arrayContaining(["--label", "agro.node.user=mifune", "-v", `${h.homeFolder("w1")}:/home/mifune`]));
+    expect(run).toEqual(expect.arrayContaining(["--label", "agro.node.user=mifune", "--mount", `type=bind,source=${h.homeFolder("w1")},target=/home/mifune`]));
   });
 
   it("refuses an unmarked stored sandbox@ remote of a new mifune node and names the destroy step", async () => {
@@ -1624,7 +1624,7 @@ describe("agro node create --profile brain on the host", () => {
     expect(await runHands(["create", "--provider", "docker", "--name", "hb", "--profile", "brain"], h.io, h.deps)).toBe(0);
     const run = brainRun(r.calls);
     expect(run).toEqual(
-      expect.arrayContaining(["--name", "hb", "-v", `${h.homeFolder("hb")}:/home/sandbox`, "-v", SOCKET, "-e", `SANDBOX_VOLUME=${h.homeFolder("hb")}`, "-p", "127.0.0.1::22", "--init"]),
+      expect.arrayContaining(["--name", "hb", "--mount", `type=bind,source=${h.homeFolder("hb")},target=/home/sandbox`, "-v", SOCKET, "-e", `SANDBOX_VOLUME=${h.homeFolder("hb")}`, "-p", "127.0.0.1::22", "--init"]),
     );
     expect(labelValues(run)).toContain("agro.hand.mode=host");
     expect(run[run.indexOf("--user") + 1]).toBe("root");
@@ -2268,7 +2268,7 @@ describe("agro node with the home in a host folder", () => {
     expect(await runHands(CREATE, h.io, h.deps)).toBe(0);
     const folder = h.homeFolder("alpha");
     expect(statSync(folder).isDirectory()).toBe(true);
-    expect(nodeRun(r.calls)).toContain(`${folder}:/home/sandbox`);
+    expect(nodeRun(r.calls)).toContain(`type=bind,source=${folder},target=/home/sandbox`);
     expect(h.stdout()).toContain(`home folder: ${folder}\n`);
     expect(h.stdout()).not.toContain("home volume:");
   });
@@ -2288,6 +2288,21 @@ describe("agro node with the home in a host folder", () => {
     const made = harness(fakeDocker({ hands: [{ ...ALPHA, hostFolder: folder }] }).run);
     expect(await runHands(["destroy", "alpha", "--yes"], made.io, made.deps)).toBe(0);
     expect([existsSync(folder), existsSync(`${folder}.node-home`)]).toEqual([true, true]);
+  });
+
+  it.each([
+    ["cannot", false, false],
+    ["can", true, false],
+    ["cannot see, from a brain container,", false, true],
+  ])("tells the caller that it %s read the home folder", async (_, readable, inside) => {
+    const r = fakeDocker();
+    const h = harness(r.run, { isReadableFolder: () => readable }, inside ? ["/.dockerenv"] : []);
+    expect(await runHands(CREATE, h.io, h.deps)).toBe(0);
+    expect(h.stderr()).toBe(
+      readable || inside
+        ? ""
+        : `agro node create: note: you cannot read the home folder ${h.homeFolder("alpha")}: the node user owns the folder, and its mode gives you no access\n`,
+    );
   });
 
   it("starts no container when the marker of the default folder cannot be written", async () => {
@@ -2328,7 +2343,7 @@ describe("agro node with the home in a host folder", () => {
     const folder = join(h.home, "node-home");
     mkdirSync(folder);
     expect(await runHands([...CREATE, "--profile", profile, "--volume", folder], h.io, h.deps)).toBe(0);
-    expect(nodeRun(r.calls)).toEqual(expect.arrayContaining([`${folder}:/home/sandbox`, `agro.hand.volume=${folder}`]));
+    expect(nodeRun(r.calls)).toEqual(expect.arrayContaining([`type=bind,source=${folder},target=/home/sandbox`, `agro.hand.volume=${folder}`]));
     expect(h.stdout()).toContain(`home folder: ${folder}\n`);
     expect(h.stdout()).not.toContain("home volume");
     expect(h.stdout().includes("next: ")).toBe(profile === "brain");
@@ -2350,7 +2365,7 @@ describe("agro node with the home in a host folder", () => {
     const r = fakeDocker();
     const h = harness(r.run);
     expect(await runHands([...CREATE, "--volume", h.home, "--allow-host-home"], h.io, h.deps)).toBe(0);
-    expect(nodeRun(r.calls)).toContain(`${h.home}:/home/sandbox`);
+    expect(nodeRun(r.calls)).toContain(`type=bind,source=${h.home},target=/home/sandbox`);
   });
 
   it.each(["console", "exedev"])("refuses --allow-host-home with --provider %s and runs nothing", async (provider) => {
@@ -2375,7 +2390,7 @@ describe("agro node with the home in a host folder", () => {
       { ...ALPHA, hostFolder: "/srv/alpha" },
       "agro node fetch alpha --provider docker --project <owner>/<repo> for each project; destroy keeps the hand home in the host folder /srv/alpha; " +
         "copy the flags of the hand (spec, profile, desc, and app options) from agro node list --json; " +
-        "then agro node destroy alpha --provider docker, then agro node create --provider docker --name alpha --project <owner>/<repo> --volume /srv/alpha; " +
+        "then agro node destroy alpha --provider docker, then agro node create --provider docker --name alpha --volume /srv/alpha, then agro node update alpha --provider docker; " +
         "agro node recreate keeps the image of the node",
     ],
     [

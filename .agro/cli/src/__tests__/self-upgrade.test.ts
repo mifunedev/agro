@@ -688,7 +688,7 @@ describe("self-upgrade — staged user-space install", () => {
         `next (hand, from its brain): agro update --version 0.51.0, then agro node fetch ${name} --provider <provider> --project <owner>/<repo> for each project; ` +
         `destroy deletes a home volume and keeps a host folder, so push or fetch any other work first; ` +
         `copy the flags of the hand (spec, profile, desc, and app options) from agro node list --json; ` +
-        `then agro node destroy ${name} --provider <provider>, then agro node create --provider <provider> --name ${name} --project <owner>/<repo>\n`,
+        `then agro node destroy ${name} --provider <provider>, then agro node create --provider <provider> --name ${name} --project <owner>/<repo>; a home in a host folder needs --volume <folder> in place of --project <owner>/<repo>\n`,
     );
     const consoleBrain = s.err().split("\n").find((line) => line.startsWith("next (console brain): "));
     expect(consoleBrain).toContain("keeps its image");
@@ -699,6 +699,21 @@ describe("self-upgrade — staged user-space install", () => {
     expect(s.out()).toBe("");
     expect(s.npmCalls.some((c) => c.args[0] === "i")).toBe(false);
     expect(snapshot(n.root)).toEqual(before);
+  });
+
+  it("names the host folder of the node in the NEEDS-IMAGE routes", async () => {
+    const n = node();
+    install(n, "0.49.0");
+    const env = { SANDBOX_NAME: "h2", SANDBOX_VOLUME: "/srv/h2" };
+    const s = staged(n, { latest: "0.51.0", contracts: { "0.51.0": "2" }, env });
+    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro }, s.deps, s.io)).toBe(1);
+    expect(s.err()).toContain("agro node create --provider docker --name h2 --profile brain --volume /srv/h2\n");
+    expect(s.err()).toContain(
+      "next (hand, from its brain): agro update --version 0.51.0, then agro node fetch h2 --provider docker --project <owner>/<repo> for each project; " +
+        "destroy keeps the hand home in the host folder /srv/h2; " +
+        "copy the flags of the hand (spec, profile, desc, and app options) from agro node list --json; " +
+        "then agro node destroy h2 --provider docker, then agro node create --provider docker --name h2 --volume /srv/h2, then agro node update h2 --provider docker\n",
+    );
   });
 
   it("reads the node contract from the contract file", async () => {

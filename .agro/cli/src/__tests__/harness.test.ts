@@ -754,7 +754,7 @@ describe("runHarnessInstall on the host when the sandbox is not running", () => 
         io,
       ),
     ).toBe(1);
-    expect(text(err)).toContain(`agro harness: ${planted} is the home of a docker node — choose another name`);
+    expect(text(err)).toContain(`agro harness: ${planted} belongs to the home of a docker node — choose another name or path`);
     expect(calls.filter((c) => c.cmd === "bash" || c.cmd === "npm")).toEqual([]);
     expect(existsSync(hostConfigFile(home.dir))).toBe(false);
   });

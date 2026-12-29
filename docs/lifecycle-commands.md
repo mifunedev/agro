@@ -438,8 +438,13 @@ agro update: NEEDS-IMAGE: agro <version> needs baselayer contract <N>; this node
 next: agro node recreate keeps the image of the node; replace the node to get a new image
 next (docker brain, on the host): agro update --version <version>, then copy the flags of the brain (spec, cpus, memory, and desc) from agro node list --json; then agro node destroy <name> --provider docker --keep-volume, then agro node create --provider docker --name <name> --profile brain --volume <volume>
 next (console brain): <name> is a console brain and keeps its image; a new image means moving the work off the brain and replacing the brain, with operator approval
-next (hand, from its brain): agro update --version <version>, then agro node fetch <name> --provider <provider> --project <owner>/<repo> for each project; destroy deletes a home volume and keeps a host folder, so push or fetch any other work first; copy the flags of the hand (spec, profile, desc, and app options) from agro node list --json; then agro node destroy <name> --provider <provider>, then agro node create --provider <provider> --name <name> --project <owner>/<repo>
+next (hand, from its brain): agro update --version <version>, then agro node fetch <name> --provider <provider> --project <owner>/<repo> for each project; destroy deletes a home volume and keeps a host folder, so push or fetch any other work first; copy the flags of the hand (spec, profile, desc, and app options) from agro node list --json; then agro node destroy <name> --provider <provider>, then agro node create --provider <provider> --name <name> --project <owner>/<repo>; a home in a host folder needs --volume <folder> in place of --project <owner>/<repo>
 ```
+
+When `SANDBOX_VOLUME` in the node is a host folder, the docker brain line names
+that folder in `--volume`. The hand line then has the exact commands with
+`--provider docker` and `--volume <folder>`, and ends with
+`then agro node update <name> --provider docker`.
 
 `<name>` is `SANDBOX_NAME` of the node, else the literal `<name>`. A
 CLI-only release keeps the contract, so the update needs no new image and
@@ -870,7 +875,10 @@ agro node update web --json   # one JSON line
   When the home of the docker node is a host folder, the line names the folder in
   `--volume`. For a hand, the line then has
   `destroy keeps the hand home in the host folder <folder>` in place of the
-  `destroy deletes the hand home` part.
+  `destroy deletes the hand home` part. The `create` has no `--project`, because
+  the folder keeps the project. The line then has
+  `then agro node update <hand> --provider docker`, because the folder also keeps
+  the old `agro`.
   For a console brain, the line is
   `next: <brain> is a console brain and keeps its image; a new image means moving the work off the brain and replacing the brain, with operator approval`.
 - When the update on the hand fails, the command prints the error of the hand
@@ -1620,7 +1628,7 @@ Before `create` makes or mounts the default folder, it writes the empty marker
 file `<folder>.node-home` next to the folder. The node cannot change the marker,
 because the marker is outside the mounted folder. While the folder and the marker
 exist, `agro workspace create` and `agro harness install --host` refuse the
-folder, and `agro workspace list` omits it. This check stops `agro harness install`
+folder and each path below it, and `agro workspace list` omits it. This check stops `agro harness install`
 from running a script of the node on the host. `create` writes no marker for a
 folder in `--volume`.
 
@@ -1629,12 +1637,14 @@ For a host path in `--volume`, these rules apply:
 - The folder must exist. `create` exits 1 for a missing folder and for a file.
 - `create` refuses a relative path, `/`, and a path with a character outside
   `A-Z a-z 0-9 . _ / @ + -`.
-- `create` refuses a folder that a container uses, running or stopped. The check
-  compares the exact path. The check does not find a container that uses a parent
-  folder or a child folder.
+- `create` refuses a folder that a container uses, running or stopped. On the
+  host, the check compares the exact path and the real path, so the check finds a
+  link to the same folder. In a brain container, the check compares only the exact
+  path. The check does not find a container that uses a parent folder or a child
+  folder.
 - Without `--allow-host-home`, `create` refuses a whole host home: `/root`,
   `/home`, `/home/<x>`, `/Users`, and `/Users/<x>`. On the host, `create` also
-  refuses your home and each parent of your home. In a brain container, the CLI
+  refuses your home, the real path of your home, and each parent of these paths. In a brain container, the CLI
   does not know the host home, so the CLI refuses only the listed paths.
 
 **Warning:** with `--allow-host-home`, the node can change and delete each file
@@ -1652,10 +1662,17 @@ The content of the folder sets the owner:
 - When the folder has content, `create` changes no owner and no home file before
   the node starts. When the node user does not own the folder or cannot write to
   it, `create` exits 1 and prints the command that changes the owner:
-  `sudo chown -R <uid>:<gid> <path>`.
+  `sudo chown -R <uid>:<gid> <path>`. For a whole host home, `create` prints no
+  `chown` command and tells you to give a folder inside the host home.
+
+On native Linux, when your uid is not the uid of the node user, you cannot read a
+folder that `create` gave to the node user. After a successful `create` on the
+host, the command then prints one note on stderr with the path and the reason. The
+command does not change a mode or an owner to give you access.
 
 If `create` fails after it makes or prepares the folder, the folder stays. The
-error names the `--volume <folder>` option that mounts it.
+error names the `--volume <folder>` option that mounts it. For a whole host home,
+the error does not name the option.
 
 The host folder has three limits:
 
@@ -1670,10 +1687,24 @@ The host folder has three limits:
    the `agro workspace` checkout `~/.agro/workspaces/harness`. Use another node
    name, or give `--volume`.
 
+The checks have these known limits:
+
+- In a brain container, the folder check does not follow an absolute symlink in
+  the path. The check can also fail to find a macOS host path. If `create`
+  reports a missing folder that exists, give the real path or run the command on
+  the host.
+- For a container from another tool, Docker Desktop can report another source
+  name. The in-use check can then miss the container.
+- AGRO sets no SELinux relabel option on the folder, and no test ran on an SELinux
+  host. On an SELinux host, use a named volume. Run `docker volume create <v>`,
+  then give `--volume <v>`.
+
 The host folder has this lifecycle:
 
 - `recreate` mounts the same folder again. When the folder is missing,
   `recreate` exits 1 before it stops the node.
+- When the folder is missing, `resume` exits 1 before it starts the node. Docker
+  also does not make the missing folder at a restart, so the node does not start.
 - No verb deletes a host folder. `destroy` removes the container and keeps the
   folder. The next `create` with the same name needs `--volume <folder>`,
   because the default folder has content.

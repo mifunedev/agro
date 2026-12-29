@@ -78,8 +78,8 @@ import { DOCKERENV_FILE, MIFUNETU_CONTRACT_FILE, SANDBOX_MARKER_FILE } from "../
 import { messageOf, spawnRunner, type LifecycleRunner, type RunResult } from "../lib/execution/runner.js";
 import * as prompt from "../lib/prompt.js";
 import { AGRO_VERSION } from "../lib/version.js";
-import { consoleBrainImageRoute, dockerBrainImageRoute } from "./self-upgrade.js";
-import { makeNodeHome, readHostPath, type HandProviderId } from "../lib/host-config.js";
+import { consoleBrainImageRoute, dockerBrainImageRoute, handFolderImageRoute } from "./self-upgrade.js";
+import { isReadableFolder, makeNodeHome, readHostPath, type HandProviderId } from "../lib/host-config.js";
 
 export { normalizeHandRef } from "../lib/hands/console-provider.js";
 export { resolveHandsConsoleConfig } from "../lib/console-api.js";
@@ -144,6 +144,7 @@ export interface HandsDeps extends ConsolePollDeps, ConsoleSessionDeps {
   randomHex: () => string;
   readHostPath: DockerDeps["readHostPath"];
   makeNodeHome: DockerDeps["makeNodeHome"];
+  isReadableFolder: (path: string) => boolean;
 }
 
 export interface ProjectSlug {
@@ -234,6 +235,7 @@ function defaultDeps(): HandsDeps {
     removeTempDir: (path) => rmSync(path, { recursive: true, force: true }),
     readHostPath,
     makeNodeHome,
+    isReadableFolder,
     randomHex: () => randomBytes(3).toString("hex"),
   };
 }
@@ -318,7 +320,8 @@ Updates:
   With \`--operator\`, the fetch, the destroy, and the create of a console
   hand carry \`--operator\`. When the home of a docker node is a host
   folder, next names the folder in --volume and says that destroy keeps the
-  home of a hand. When the update on the
+  home of a hand. For that hand, the create has no --project, and next adds
+  \`then ${bin} node update <hand> --provider docker\`. When the update on the
   hand fails, it prints the hand error and exits 1; the hand keeps its old
   version. \`--json\` prints one JSON line with hand, from, to, status
   (updated, current, needs-image, or failed), error, and next.
@@ -513,6 +516,7 @@ of the source into the new volume <new>_workspace. The fork keeps the CPU
 and memory limits of the source unless --spec, --cpus, or --memory is given.
 \`pause\` runs \`docker stop\`.
 \`resume\` runs \`docker start\`, or \`docker unpause\` for a paused container.
+It exits 1 first when the host folder of the home is missing.
 \`destroy\` runs \`docker rm -f\` and asks for confirmation unless --yes is
 given. It also removes the mounted home volume when the volume labels
 ${HAND_LABEL} and agro.hand.name=<name> name the hand and --volume did
@@ -1312,6 +1316,10 @@ async function runCreate(
     return failed(io, prefix, created.error);
   }
   const running = created.value;
+  const folder = running.hostFolder;
+  if (folder !== undefined && !dockerDeps(deps).inContainer() && !deps.isReadableFolder(folder)) {
+    io.stderr(`${prefix}: note: you cannot read the home folder ${folder}: the node user owns the folder, and its mode gives you no access\n`);
+  }
   const waitForDesktop = () =>
     desktop && awaitDesktop !== undefined ? waitDesktop(io, deps, prefix, running, awaitDesktop) : Promise.resolve(undefined);
   if (json) {
@@ -1953,15 +1961,12 @@ function imageRoute(bin: string, hand: Hand, route: HandRoute, target: string): 
   if (hand.profile === "brain" && route.providerId === "docker") {
     return `on the host: ${bin} update --version ${target}, then ${dockerBrainImageRoute(bin, name, hand.hostFolder)}; ${keepsImage}`;
   }
+  if (hand.hostFolder !== undefined) return `${handFolderImageRoute(bin, name, hand.hostFolder)}; ${keepsImage}`;
   const flags = `--provider ${route.providerId}${route.operator ? " --operator" : ""}`;
-  const [homeOnDestroy, mountHome] =
-    hand.hostFolder === undefined
-      ? ["destroy deletes the hand home, so push or fetch any other work first", ""]
-      : [`destroy keeps the hand home in the host folder ${hand.hostFolder}`, ` --volume ${hand.hostFolder}`];
   return (
-    `${bin} node fetch ${name} ${flags} --project <owner>/<repo> for each project; ${homeOnDestroy}; ` +
+    `${bin} node fetch ${name} ${flags} --project <owner>/<repo> for each project; destroy deletes the hand home, so push or fetch any other work first; ` +
     `copy the flags of the hand (spec, profile, desc, and app options) from ${bin} node list --json; ` +
-    `then ${bin} node destroy ${name} ${flags}, then ${bin} node create ${flags} --name ${name} --project <owner>/<repo>${mountHome}; ${keepsImage}`
+    `then ${bin} node destroy ${name} ${flags}, then ${bin} node create ${flags} --name ${name} --project <owner>/<repo>; ${keepsImage}`
   );
 }
 

@@ -190,8 +190,13 @@ const volumeRemedy = (volume: string, node?: string) =>
 const onVolume = (argv: string[], from: string, to: string) =>
   argv.map((arg) => (arg.startsWith(`${from}:`) || arg === `SANDBOX_VOLUME=${from}` ? arg.replace(from, to) : arg));
 const defaultFolder = (name: string) => `/home/brain/.agro/workspaces/${name}`;
+const bindOf = (folder: string, home = "/home/sandbox") => `type=bind,source=${folder},target=${home}`;
 const withHomeFolder = (argv: string[], volume: string, folder: string) =>
-  onVolume(argv, volume, folder).map((arg) => (arg === "agro.hand.volume=" ? `agro.hand.volume=${folder}` : arg));
+  onVolume(argv, volume, folder).flatMap((arg, i, args) => {
+    if (arg === "agro.hand.volume=") return [`agro.hand.volume=${folder}`];
+    if (arg === "-v" && args[i + 1].startsWith(`${folder}:`)) return ["--mount"];
+    return [arg.startsWith(`${folder}:`) ? bindOf(folder, arg.slice(folder.length + 1)) : arg];
+  });
 const inDefaultFolder = (argv: string[]) => {
   const name = argv[argv.indexOf("--name") + 1];
   return withHomeFolder(argv, `${name}_workspace`, defaultFolder(name));
@@ -1225,7 +1230,7 @@ describe("docker provider pinned install", () => {
     expect((await provider.create({ name: "alpha" }, silent)).ok).toBe(true);
     const run = nodeRuns(calls)[0];
     const mounts = run.filter((_, i) => run[i - 1] === "-v" || run[i - 1] === "--mount");
-    expect(mounts).toEqual([`${defaultFolder("alpha")}:/home/sandbox`]);
+    expect(mounts).toEqual([bindOf(defaultFolder("alpha"))]);
     expect(run.join(" ")).not.toMatch(/docker\.sock|DOCKER_HOST|--privileged|--group-add/);
   });
 
@@ -4011,7 +4016,7 @@ describe("docker provider create of a brain on the host", () => {
     const run = nodeRuns(calls)[0];
     expect(run).toEqual(brainRunArgv());
     expect(run.slice(run.indexOf("--init") - 2, run.indexOf("--init") + 1)).toEqual(["--restart", "unless-stopped", "--init"]);
-    expect(run).toEqual(expect.arrayContaining(["-v", `${defaultFolder("alpha")}:/home/sandbox`, "-v", "/var/run/docker.sock:/var/run/docker.sock", "-p", "127.0.0.1::22"]));
+    expect(run).toEqual(expect.arrayContaining(["--mount", bindOf(defaultFolder("alpha")), "-v", "/var/run/docker.sock:/var/run/docker.sock", "-p", "127.0.0.1::22"]));
     expect(run).toContain("agro.hand.mode=host");
   });
 
@@ -4708,7 +4713,7 @@ describe("docker provider node user", () => {
     expect(result.ok && result.value.sshDest).toBe("mifune@127.0.0.1");
     expect(nodeRuns(calls)).toEqual([mifuneCreatedArgv]);
     expect(labelValues(mifuneCreatedArgv)).toEqual(expect.arrayContaining(["agro.node.user=mifune", 'devcontainer.metadata=[{"remoteUser":"mifune"}]']));
-    expect(mifuneCreatedArgv).toEqual(expect.arrayContaining(["-v", `${defaultFolder("alpha")}:/home/mifune`]));
+    expect(mifuneCreatedArgv).toEqual(expect.arrayContaining(["--mount", bindOf(defaultFolder("alpha"), "/home/mifune")]));
     expect(mifuneCreatedArgv.at(-1)).toContain("/etc/ssh/agro_authorized_keys/mifune");
     expect(mifuneCreatedArgv.at(-1)).not.toContain("sandbox");
     const keys = calls.map((c) => key(...c.args));
@@ -4920,7 +4925,7 @@ describe("docker provider container names", () => {
     const [run] = nodeRuns(calls);
     expect(run[run.indexOf("--name") + 1]).toBe(name);
     expect(run[run.indexOf("--hostname") + 1]).toBe(name);
-    expect(run).toContain(`${defaultFolder(name)}:/home/sandbox`);
+    expect(run).toContain(bindOf(defaultFolder(name)));
   });
 
   it.each<[string, RunResult]>([
@@ -5248,7 +5253,7 @@ describe("docker provider host folder home", () => {
     expect(created).toMatchObject({ ok: true, value: { hostFolder: folder } });
     expect(folders).toEqual([folder]);
     expect(mutations(calls)).toEqual([prepareArgv(folder).join(" "), argv.join(" ")]);
-    expect(argv).toEqual(expect.arrayContaining([`${folder}:/home/sandbox`, `SANDBOX_VOLUME=${folder}`, `agro.hand.volume=${folder}`]));
+    expect(argv).toEqual(expect.arrayContaining([bindOf(folder), `SANDBOX_VOLUME=${folder}`, `agro.hand.volume=${folder}`]));
     expect(calls.some((c) => key(...c.args) === cliProbe)).toBe(false);
   });
 
@@ -5426,6 +5431,37 @@ describe("docker provider host folder home", () => {
     expect(calls).toEqual([]);
   });
 
+  it.each(["/var/home/brain", "/var/home"])("refuses %s when it holds the real path of the caller home", async (volume) => {
+    const real = (realPath: string) => ({ ...FOLDER, realPath });
+    const { provider, calls } = setup(folderScript(volume), {}, { [volume]: real(volume), "/home/brain": real("/var/home/brain") });
+    expect(await provider.create({ name: "alpha", volume }, silent)).toEqual({ ok: false, error: homeError(volume) });
+    expect(calls).toEqual([]);
+  });
+
+  it.each([
+    ["the request is a link to the folder of a label", "/srv/link", `beta\t${PATH_HOME}\t${REWRITTEN}\n`],
+    ["the request is a link to the folder of a mount", "/srv/link", `beta\t\t${PATH_HOME}\n`],
+    ["the label is a link to the requested folder", PATH_HOME, `beta\t/srv/link\t${REWRITTEN}\n`],
+  ])("refuses a folder in use when %s", async (_, volume, users) => {
+    const { provider, calls } = setup(folderScript(volume, { [FOLDER_USERS]: ok(users) }), {}, { [PATH_HOME]: FOLDER, "/srv/link": FOLDER });
+    const created = await provider.create({ name: "alpha", volume }, silent);
+    expect(!created.ok && created.error).toContain(`refusing to mount host folder ${volume}: it is in use by beta;`);
+    expect(mutations(calls)).toEqual([]);
+  });
+
+  it.each(["/root", "/data/link"])("gives no chown command for the whole host home %s", async (volume) => {
+    const { provider } = setup(
+      folderScript(volume, { [key(...prepareArgv(volume))]: { status: 3, stdout: "1000:1000\n", stderr: "" } }),
+      {},
+      { [volume]: { ...FOLDER, realPath: "/root" } },
+    );
+    const created = await provider.create({ name: "alpha", volume, allowHostHome: true }, silent);
+    expect(!created.ok && created.error).toContain(
+      `the node user sandbox does not own the host home ${volume} or cannot write to it; give a folder inside the host home`,
+    );
+    expect(!created.ok && created.error).not.toMatch(/chown|--volume/);
+  });
+
   it.each([
     ["/home/brain", true],
     ["/home/brain/nodes/a", false],
@@ -5541,6 +5577,32 @@ describe("docker provider host folder home", () => {
     expect(await provider.recreate("alpha", false, toBrain)).toMatchObject({ ok: true, value: { kind: "recreated", hand: { hostFolder: PATH_HOME } } });
     expect(mutations(calls)).toEqual([`stop ${ID}`, `rename ${ID} ${BACKUP}`, argv.join(" "), `rm ${ID}`]);
     expect(argv).toContain(`agro.hand.volume=${PATH_HOME}`);
+  });
+
+  it.each([
+    ["exited", ["start"]],
+    ["paused", ["unpause"]],
+  ])("resume of a node that is %s checks the folder before the start", async (state, [verb]) => {
+    const script = (): Script => ({ [inspect("alpha")]: labeled({ state }), [key(verb, ID)]: ok(), [probe(ID)]: ok() });
+    const present = setup(script(), {}, { [PATH_HOME]: FOLDER });
+    expect(await present.provider.resume("alpha")).toEqual({ ok: true, value: undefined });
+    const missing = setup(script());
+    expect(await missing.provider.resume("alpha")).toEqual({ ok: false, error: `the home folder ${PATH_HOME} of hand alpha is missing on the host` });
+    expect(missing.calls.some((c) => c.args[0] === verb)).toBe(false);
+  });
+
+  it("resume in a brain container probes the folder before the start", async () => {
+    const { provider, calls } = setup(
+      {
+        ...brainNets("agro-sbx-local_default"),
+        [inspect("alpha")]: labeled({ state: "exited", mode: "container" }),
+        [key(...folderProbeArgv(PATH_HOME))]: { status: 1 },
+      },
+      { inContainer: () => true },
+    );
+    expect((await provider.resume("alpha")).ok).toBe(false);
+    expect(dockerRuns(calls)).toEqual([folderProbeArgv(PATH_HOME)]);
+    expect(calls.some((c) => c.args[0] === "start")).toBe(false);
   });
 
   it("recreate exits before it stops the node when the folder is missing", async () => {

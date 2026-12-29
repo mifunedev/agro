@@ -18,6 +18,7 @@ import {
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { messageOf } from "../lib/execution/runner.js";
+import { isHostFolder } from "../lib/hands/provider.js";
 import { IMAGE_ROOT, toPosix } from "../lib/install-kind.js";
 import {
   BIN_LINK,
@@ -330,6 +331,15 @@ export function dockerBrainImageRoute(bin: string, name: string, home = "<volume
   );
 }
 
+export function handFolderImageRoute(bin: string, name: string, folder: string): string {
+  const flags = "--provider docker";
+  return (
+    `${bin} node fetch ${name} ${flags} --project <owner>/<repo> for each project; destroy keeps the hand home in the host folder ${folder}; ` +
+    `copy the flags of the hand (spec, profile, desc, and app options) from ${bin} node list --json; ` +
+    `then ${bin} node destroy ${name} ${flags}, then ${bin} node create ${flags} --name ${name} --volume ${folder}, then ${bin} node update ${name} ${flags}`
+  );
+}
+
 export function consoleBrainImageRoute(name: string): string {
   return `${name} is a console brain and keeps its image; a new image means moving the work off the brain and replacing the brain, with operator approval`;
 }
@@ -347,15 +357,22 @@ function stagedUpdate(opts: SelfUpgradeOptions, deps: SelfUpgradeDeps, io: SelfU
   if (needed > runs) {
     const name = deps.env.SANDBOX_NAME || "<name>";
     const bin = AGRO_PRODUCT.bin;
+    const home = deps.env.SANDBOX_VOLUME ?? "";
+    const folder = isHostFolder(home) ? home : undefined;
+    const handRoute =
+      folder === undefined
+        ? `${bin} node fetch ${name} --provider <provider> --project <owner>/<repo> for each project; ` +
+          `destroy deletes a home volume and keeps a host folder, so push or fetch any other work first; ` +
+          `copy the flags of the hand (spec, profile, desc, and app options) from ${bin} node list --json; ` +
+          `then ${bin} node destroy ${name} --provider <provider>, then ${bin} node create --provider <provider> --name ${name} --project <owner>/<repo>; ` +
+          `a home in a host folder needs --volume <folder> in place of --project <owner>/<repo>`
+        : handFolderImageRoute(bin, name, folder);
     io.stderr(
       `${PREFIX}: NEEDS-IMAGE: ${bin} ${target} needs baselayer contract ${needed}; this node runs ${runs}; nothing changed\n` +
         `next: ${bin} node recreate keeps the image of the node; replace the node to get a new image\n` +
-        `next (docker brain, on the host): ${bin} update --version ${target}, then ${dockerBrainImageRoute(bin, name)}\n` +
+        `next (docker brain, on the host): ${bin} update --version ${target}, then ${dockerBrainImageRoute(bin, name, folder)}\n` +
         `next (console brain): ${consoleBrainImageRoute(name)}\n` +
-        `next (hand, from its brain): ${bin} update --version ${target}, then ${bin} node fetch ${name} --provider <provider> --project <owner>/<repo> for each project; ` +
-        `destroy deletes a home volume and keeps a host folder, so push or fetch any other work first; ` +
-        `copy the flags of the hand (spec, profile, desc, and app options) from ${bin} node list --json; ` +
-        `then ${bin} node destroy ${name} --provider <provider>, then ${bin} node create --provider <provider> --name ${name} --project <owner>/<repo>\n`,
+        `next (hand, from its brain): ${bin} update --version ${target}, then ${handRoute}\n`,
     );
     return 1;
   }

@@ -985,6 +985,11 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     }
   }
 
+  function realPathOf(path: string): string {
+    const found = deps.inContainer() ? undefined : readHostFolder(path);
+    return found?.ok && found.value !== undefined ? found.value.realPath : path;
+  }
+
   function hostFolderExists(path: string, image: string): HandOutcome<boolean> {
     if (!deps.inContainer()) {
       const found = readHostFolder(path);
@@ -1284,8 +1289,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       "1024",
       "--oom-score-adj",
       "1000",
-      "-v",
-      `${home}:${nodeHome(user)}`,
+      ...(isHostFolder(home) ? ["--mount", `type=bind,source=${home},target=${nodeHome(user)}`] : ["-v", `${home}:${nodeHome(user)}`]),
       ...(socket ? ["-v", `${DOCKER_SOCKET}:${DOCKER_SOCKET}`, "-e", `AGRO_GUARD_SETTINGS=${GUARD_SETTINGS}`] : []),
       ...(publicKey === undefined ? [] : ["-e", `AGRO_HAND_PUBKEY=${publicKey}`]),
       "-e",
@@ -1373,8 +1377,9 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     const listed = call(["ps", "-a", "--no-trunc", "--format", FOLDER_USERS_FORMAT]);
     if (!listed.ok) return listed;
     const containers = listed.value.split(/\r?\n/).map((line) => line.split("\t"));
-    const labeled = containers.filter(([, home]) => home === path);
-    const mounting = containers.filter(([, , sources = ""]) => sources.split(",").includes(path));
+    const wanted = [path, realPathOf(path)];
+    const labeled = containers.filter(([, home = ""]) => isHostFolder(home) && [home, realPathOf(home)].some((folder) => wanted.includes(folder)));
+    const mounting = containers.filter(([, , sources = ""]) => sources.split(",").some((source) => wanted.includes(source)));
     const names = [...new Set([...labeled, ...mounting].map(([name]) => name))];
     if (names.length === 0) return OK;
     return fail(
@@ -1391,7 +1396,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     if (!found.ok) return found;
     const targets = [path, found.value?.realPath ?? path];
     if (targets.includes("/")) return fail("--volume cannot be /; give a folder for the home of the node");
-    if (allowHostHome !== true && targets.some(isWholeHostHome)) {
+    if (allowHostHome !== true && isWholeHostHome(path)) {
       return fail(
         `refusing to mount ${path}: it is a whole host home, and the node can change each file in it; give a folder inside the home, or add --allow-host-home`,
       );
@@ -1400,7 +1405,8 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
   }
 
   function isWholeHostHome(path: string): boolean {
-    return HOST_HOMES.test(path) || (!deps.inContainer() && within(deps.home(), path));
+    const callerHomes = deps.inContainer() ? [] : [deps.home(), realPathOf(deps.home())];
+    return [path, realPathOf(path)].some((folder) => HOST_HOMES.test(folder) || callerHomes.some((home) => within(home, folder)));
   }
 
   function defaultHomeFolder(name: string): HandOutcome<string> {
@@ -1431,11 +1437,14 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     }
   }
 
-  function prepareHomeFolder(path: string, image: string, user: string): HandOutcome<void> {
+  function prepareHomeFolder(path: string, image: string, user: string, hostHome: boolean): HandOutcome<void> {
     const mount = ["--mount", `type=bind,source=${path},target=/to`];
     const prepared = docker(run, helperRun(mount, image, prepareHomeScript(user)));
     if (succeeded(prepared)) return OK;
     if (prepared.status !== NOT_OWNER_STATUS) return fail(failure("run", prepared));
+    if (hostHome) {
+      return fail(`the node user ${user} does not own the host home ${path} or cannot write to it; give a folder inside the host home`);
+    }
     return fail(
       `the node user ${user} does not own ${path} or cannot write to it; run sudo chown -R ${firstLine(prepared.stdout)} ${path}, or give an empty folder`,
     );
@@ -1479,9 +1488,10 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       const made = makeHomeFolder(home.value);
       if (!made.ok) return made;
     }
-    const prepared = prepareHomeFolder(home.value, image, user.value);
+    const hostHome = isWholeHostHome(home.value);
+    const prepared = prepareHomeFolder(home.value, image, user.value, hostHome);
     const started = prepared.ok ? startCreated(startPlan, image, request, install) : prepared;
-    return started.ok ? started : fail(`${started.error}; the host folder ${home.value} stays; mount it with --volume ${home.value}`);
+    return started.ok || hostHome ? started : fail(`${started.error}; the host folder ${home.value} stays; mount it with --volume ${home.value}`);
   }
 
   function startCreated(
@@ -1707,11 +1717,18 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     return fail(`${error}; the old container of hand ${old.handName} is back`);
   }
 
-  function act(verb: string, ref: string, steps: (container: HandContainer) => string[][]): HandOutcome<HandContainer> {
+  function act(
+    verb: string,
+    ref: string,
+    steps: (container: HandContainer) => string[][],
+    check: (container: HandContainer) => HandOutcome<unknown> = () => OK,
+  ): HandOutcome<HandContainer> {
     const mode = ready(false);
     if (!mode.ok) return mode;
     const found = lookup(verb, ref);
     if (!found.ok) return found;
+    const checked = check(found.value);
+    if (!checked.ok) return checked;
     for (const args of steps(found.value)) {
       const done = call(args);
       if (!done.ok) return done;
@@ -1896,9 +1913,12 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       );
     },
     async resume(ref) {
-      const resumed = act("resume", ref, (container) => [
-        container.state === "paused" ? ["unpause", container.id] : ["start", container.id],
-      ]);
+      const resumed = act(
+        "resume",
+        ref,
+        (container) => [container.state === "paused" ? ["unpause", container.id] : ["start", container.id]],
+        (container) => (container.hostFolder === undefined ? OK : requireHome(container, { socket: container.socket, home: container.hostFolder })),
+      );
       if (!resumed.ok) return resumed;
       return profileOf(resumed.value) === "base" ? OK : waitForSshd(resumed.value.id, resumed.value.handName);
     },

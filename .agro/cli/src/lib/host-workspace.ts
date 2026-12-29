@@ -44,7 +44,7 @@ export interface HostWorkspaceResult {
 }
 
 function nodeHomeRefusal(root: string): string {
-  return `${root} is the home of a docker node — choose another name`;
+  return `${root} belongs to the home of a docker node — choose another name or path`;
 }
 
 function isIgnorableEntry(name: string): boolean {

@@ -1,5 +1,7 @@
 import { messageOf } from "./execution/runner.js";
 import {
+  accessSync,
+  constants,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -108,12 +110,28 @@ function isEmptyFolder(path: string): boolean {
   }
 }
 
+export function isReadableFolder(path: string): boolean {
+  try {
+    accessSync(path, constants.R_OK | constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function nodeHomeMarker(path: string): string {
   return `${resolve(path)}.node-home`;
 }
 
 export function isNodeHome(path: string): boolean {
-  return existsSync(path) && [path, realpathSync(path)].some((folder) => existsSync(nodeHomeMarker(folder)));
+  const folders = withAncestors(resolve(path));
+  const nearest = folders.find((folder) => existsSync(folder)) ?? "/";
+  return [...folders, ...withAncestors(realpathSync(nearest))].some((folder) => existsSync(folder) && existsSync(nodeHomeMarker(folder)));
+}
+
+function withAncestors(path: string): string[] {
+  const parent = dirname(path);
+  return parent === path ? [path] : [path, ...withAncestors(parent)];
 }
 
 export function makeNodeHome(path: string): void {

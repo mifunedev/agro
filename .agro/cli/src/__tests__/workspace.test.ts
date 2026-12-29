@@ -231,7 +231,7 @@ describe("runWorkspaceCreate", () => {
     expect(
       await runWorkspaceCreate("alpha", { bin: "agro", run, env: home.env, homedir: user.homedir }, io),
     ).toBe(1);
-    expect(text(err)).toBe(`agro workspace: ${planted} is the home of a docker node — choose another name\n`);
+    expect(text(err)).toBe(`agro workspace: ${planted} belongs to the home of a docker node — choose another name or path\n`);
     expect(calls).toEqual([]);
     expect(existsSync(join(planted, ".git"))).toBe(true);
   });
