@@ -99,10 +99,11 @@ phases share substantial context or need iterative refinement.
 
 ## Input
 
-Resolve the input from the arguments:
+Resolve the input from the arguments. With `--dry-run`, § Dry run replaces each
+step that writes a file, an issue, a branch, or a PR.
 
-1. `<task-slug>`: read `.agro/tasks/<slug>/prd.json`. If only `prd.md` exists, do
-   § Set up the task first.
+1. `<task-slug>`: read `.agro/tasks/<slug>/prd.json`. If `prd.json`, the task
+   branch, or the PR is missing, do § Set up the task first.
 2. `--plan <path>`: read the `prd.json` at `<path>`.
 3. A free-text plan with no `prd.md`: run `/prd` first to write the plan. After
    the operator approves the plan, do § Set up the task to make the tracker.
@@ -121,14 +122,21 @@ The advisor skips each story with `passes: true`.
 
 ## Set up the task
 
-Do these steps only when the operator approved `prd.md` and `prd.json` does not
-exist. The approval is an explicit operator statement. Writing or revising a plan
-is never approval. Without that approval, ask the operator and stop. With
-`--dry-run`, do none of these steps.
+Do these steps only when the operator approved `prd.md`, and `prd.json`, the task
+branch, or the PR (`pr` in `prd.json`) is missing. The approval is an explicit
+operator statement. Writing or revising a plan is never approval. Without that
+approval, ask the operator and stop. With `--dry-run`, do none of these steps.
 § Task lifecycle holds the approval scope.
 
 1. Do § Draft PR for a task in [`.agro/skills/git/SKILL.md`](../git/SKILL.md).
-2. Continue with § Task lifecycle: run the claim, then the first wave.
+   Start at the first missing step. Do not repeat a completed step:
+   - Issue: `branchName` in `prd.json` holds `<N>`. If `prd.json` is missing,
+     search the open issues for this task before you open an issue.
+   - Branch: if the task branch exists locally or on `origin`, check out that
+     branch.
+   - PR: if `gh pr list --head <branchName>` shows a PR, use that PR.
+2. Write the PR number to `pr` in `prd.json`.
+3. Continue with § Task lifecycle: run the claim, then the first wave.
 
 ## Dispatch record
 
@@ -386,5 +394,7 @@ When `review` is `true`, start Close after `review`. When every story has
 
 ## Dry run
 
-With `--dry-run`, print the waves and the dispatch records. Write nothing.
+With `--dry-run`, print the waves and the dispatch records. Write nothing. If
+`prd.json` does not exist, derive the stories in memory from `prd.md` or from the
+free-text plan. The dry run needs no approval.
 The dry run dispatches nothing.

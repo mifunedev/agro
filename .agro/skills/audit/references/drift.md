@@ -29,6 +29,9 @@ stat -c 'FETCH_HEAD written %y' "$(git rev-parse --git-path FETCH_HEAD)" 2>/dev/
 `FETCH_HEAD` belongs to one checkout, and its time covers the last fetch of any
 remote. Report the time as a hint, not as the fetch time of one remote.
 
+If the command does not find `FETCH_HEAD`, the last fetch time is `unknown`. A class
+without a finding then prints `unknown` and not `OK`, because an old cache can hide drift.
+
 ---
 
 ### (A) Framework drift (origin↔upstream)
@@ -87,10 +90,12 @@ Output is `<left>\t<right>` where `left` = commits origin is ahead,
 DRIFT-CHECK (A): origin/development is N behind upstream/development (M ahead)
 ```
 
-If `right` is `0`, print a single `OK` token for class A:
+If `right` is `0`, print one line for class A. Use the second line when the last
+fetch time is unknown:
 
 ```
-(A) Framework drift: OK
+(A) Framework drift: OK as of last fetch <time>
+(A) Framework drift: unknown, last fetch unknown
 ```
 
 **Step A-4 — derive changed paths and print remediation (only when N > 0):**
@@ -179,10 +184,12 @@ DRIFT-CHECK (B): HEAD is N behind / M ahead of origin/<branch>
 ```
 
 If both counts are `0` and the working tree is clean and the branch is
-expected, print a single `OK` token for class B:
+expected, print one line for class B. Use the second line when the last fetch
+time is unknown:
 
 ```
-(B) Branch-behind drift: OK
+(B) Branch-behind drift: OK as of last fetch <time>
+(B) Branch-behind drift: unknown, last fetch unknown
 ```
 
 **Step B-5 — dirty working tree:**
@@ -209,7 +216,8 @@ When behind count > 0, print:
 ## Output Contract
 
 - Each class that has its refs in the cache prints one `REF-AGE (<letter>): ...` line with the recommended fetch command. This line is not a finding.
-- After that line, each class prints exactly one summary line when clean: `(A) Framework drift: OK`, `(B) Branch-behind drift: OK`.
+- After that line, each class prints exactly one summary line when clean: `(A) Framework drift: OK as of last fetch <time>`, `(B) Branch-behind drift: OK as of last fetch <time>`.
+- When the last fetch time is unknown, a class without a finding prints `(<letter>) <class>: unknown, last fetch unknown` as its summary line. This line is not a finding and does not cause the aggregate line.
 - When a class has findings, it prints one or more `DRIFT-CHECK (<letter>): ...` detail lines followed by a `Recommended:` block.
 - When at least one class is non-clean, print a final aggregate line:
 
@@ -222,10 +230,10 @@ Example (all clean):
 ```
 REF-AGE (A): upstream/development 1a2b3c4, commit date 2026-12-27 18:02:11 +0000; last fetch 2026-12-28 09:15
   Recommended: git fetch upstream && git fetch origin
-(A) Framework drift: OK
+(A) Framework drift: OK as of last fetch 2026-12-28 09:15
 REF-AGE (B): origin/development 5d6e7f8, commit date 2026-12-28 08:40:00 +0000; last fetch 2026-12-28 09:15
   Recommended: git fetch origin
-(B) Branch-behind drift: OK
+(B) Branch-behind drift: OK as of last fetch 2026-12-28 09:15
 ```
 
 Example (A non-clean, `REF-AGE` lines omitted):
@@ -233,6 +241,6 @@ Example (A non-clean, `REF-AGE` lines omitted):
 ```
 DRIFT-CHECK (A): origin/development is 3 behind upstream/development (0 ahead)
   Recommended: git checkout upstream/development -- .agro/skills/git/SKILL.md
-(B) Branch-behind drift: OK
+(B) Branch-behind drift: OK as of last fetch 2026-12-28 09:15
 DRIFT: framework drift (3 behind upstream)
 ```

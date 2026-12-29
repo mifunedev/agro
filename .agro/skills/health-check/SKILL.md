@@ -154,7 +154,7 @@ For volume candidates, read the `Local Volumes` section from `$SNAP/docker-df-v.
 
 ### 5. Per-container RAM reclaim — **host-only**
 
-> Requires `DOCKER_TRIAGE=available`. This step reads resident memory **across containers from the daemon's side**; it is not something a container can do for itself. Under `host-only` or `unreachable`, skip it. For the RAM inside *this* container, step 1's figures plus a plain `ps -eo rss,args --sort=-rss` are the honest local equivalent, and killing a stale process here is still worth proposing.
+> Requires `DOCKER_TRIAGE=available`. This step reads resident memory **across containers from the daemon's side**; it is not something a container can do for itself. Under `host-only` or `unreachable`, skip it. For the RAM inside *this* container, step 1's figures plus a plain `ps -eo pid,rss,args --sort=-rss` are the honest local equivalent, and killing a stale process here is still worth proposing.
 
 When memory — not disk — is the binding constraint, the reclaimable RAM may be **in-container process accumulation** that is invisible to the Docker-object ladder above. `docker system df` and `docker ps --size` report layer/diff sizes on disk; they do **not** predict per-container resident-set memory.
 
@@ -167,12 +167,12 @@ docker stats --no-stream | tee "$SNAP/docker-stats.txt"
 This emits one row per running container showing live **MEM USAGE / LIMIT** and **%MEM**. Inspect only the heaviest one or two containers, not every running container:
 
 ```bash
-docker exec <container> ps -eo rss,args --sort=-rss | head -20 | tee "$SNAP/<container>-top-rss.txt"
+docker exec <container> ps -eo pid,rss,args --sort=-rss | head -20 | tee "$SNAP/<container>-top-rss.txt"
 ```
 
 Typical findings: stale `node` / `python` dev servers from a previous session, a hung test runner, or an orphaned build worker that was never cleaned up. Killing the process (not the container) reclaims its RSS immediately and is safer than any tier-2+ ladder action.
 
-Propose the kill to the user with the process name, RSS, and estimated RAM freed — do not auto-kill. This step is **memory-only**; skip it when disk is the sole binding constraint.
+Propose the kill to the operator with the process name, RSS, and estimated RAM freed. Give the exact command for the operator to run: `docker exec <container> kill <pid>`, or `kill <pid>` for a process in this container. This skill does not run the command. This step is **memory-only**; skip it when disk is the sole binding constraint.
 
 ### 6. Report the verdict
 

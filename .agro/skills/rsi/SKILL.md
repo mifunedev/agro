@@ -330,9 +330,12 @@ run branch is the only trusted state. Read nothing else.
    `US-001 Run <N> loops on <scope-paths>`. The criteria are binary. The ledger
    has `<N>` loop rows. The evaluator diff exits 0. The metric and the holdout
    rerun on the task branch and match the current best.
-2. The operator approves `prd.md`.
-3. The `/git` procedure "Draft PR for a task" opens the issue and creates
-   `task/<N>-<branch-slug>`. The plan commit is the first commit.
+2. The operator approves `prd.md` for `/rsi`, and asks only for
+   [`/git` § Draft PR for a task](../git/SKILL.md#draft-pr-for-a-task).
+3. The agent does the steps of that section. The steps open the issue, create
+   `task/<N>-<branch-slug>`, and open the draft PR. The plan commit is the first
+   commit. The agent does not run `/delegate`, because no worker can start
+   `/rsi`. Then the agent stops until the operator types `/rsi`.
 4. The operator runs `/rsi` on `task/<N>-<branch-slug>`. The loop commits land after
    the plan commit.
 5. After loop `<N>`, rerun the metric and the holdout on the task branch.

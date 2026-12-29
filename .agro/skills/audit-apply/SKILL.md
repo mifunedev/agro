@@ -88,8 +88,12 @@ Otherwise, create the comment.
 Use the recommendation of `/audit harness --external <url|path>` from this conversation. If the
 conversation has no such recommendation, run that report first.
 
-Each issue create, update, comment, or label operation requires `--confirm`. For this action,
-`--confirm` in the typed command is the confirmation. Without `--confirm`, stop after the preview.
+Each issue create, update, comment, or label operation requires `--confirm`. Without
+`--confirm`, stop after the preview.
+
+The typed `--confirm` is the confirmation only if the operator saw the recommendation in this
+conversation before the command. If this run made the report, stop after the preview and ask for
+a new confirmation.
 
 Do a fresh duplicate check before the preview. The preview shows the create-or-update decision,
 the repository, the title or issue number, the body or comment summary, and the labels.

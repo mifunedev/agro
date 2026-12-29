@@ -24,13 +24,19 @@ Arguments received: `$ARGUMENTS`
   for the same session, do step 4 of that procedure again and reuse the rest.
 - Obey [`/recover` § Rules](../recover/SKILL.md#rules) 2 through 5. Rule 1 does
   not apply to the steps below.
-- If more than one session matches, or the workspace, the old tab, the resume
-  command, or `cwd` is unknown, change nothing. Report `blocked` with the missing
-  value.
+- If the workspace is unknown, ask the operator for the workspace.
+- If more than one session or old tab matches, or the workspace, the resume
+  command, or `cwd` is still unknown, change nothing. Report `blocked` with the
+  missing value.
+- If the state of the old tab is unknown, run `herdr tab list`. A closed old tab
+  does not block the recovery.
 - If the old session still runs, change nothing and report `blocked`, because a
   second launch duplicates the session.
 
 ## Execute
+
+If no old tab exists, use `<label>` in place of `<label>-2` in step 1, and skip
+steps 7 and 8. Use the label of the closed tab, or ask the operator for a label.
 
 1. Create a replacement tab `<label>-2` at the original `cwd` with
    `herdr tab create --workspace <ws> --cwd <cwd> --label <label>-2 --no-focus`.
@@ -52,8 +58,8 @@ Arguments received: `$ARGUMENTS`
    `herdr tab rename <new-tab> <label>`.
 
 If step 3, 4, 5, or 6 fails, stop. Do not close `<old-tab>`. Report `failed`
-with the step and with both tab IDs. The operator decides whether to close
-`<new-tab>`.
+with the step, `<new-tab>`, and `<old-tab>` if an old tab exists. The
+operator decides whether to close `<new-tab>`.
 
 ## Report
 
