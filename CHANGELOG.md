@@ -12,6 +12,9 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 - **BREAKING:** Rename the `/builder` skill to `/skill-builder`; `agro update` removes the old `skills/builder/` folder ([#1878](https://github.com/mifunedev/agro/pull/1878)).
 - Add specification limits, a pinned validator, trigger tests, output tests, script rules, and instruction patterns to `/skill-builder` ([#1876](https://github.com/mifunedev/agro/pull/1876)).
+- **BREAKING:** Type `/behavioral-training`, `/explainer-video`, `/release`, `/rsi`, `/supervisor`, or `/validate-agro` to start it; an agent cannot start these six skills ([#1887](https://github.com/mifunedev/agro/pull/1887)).
+- Move the GitHub writes of `/audit`, the Docker reclaim of `/health-check`, and the Herdr steps of `/recover` to the manual `/audit-apply`, `/health-check-reclaim`, and `/recover-execute` ([#1887](https://github.com/mifunedev/agro/pull/1887)).
+- Let an agent load `/compact-handoff` automatically, because the skill only prints text ([#1887](https://github.com/mifunedev/agro/pull/1887)).
 
 ### Removed
 
