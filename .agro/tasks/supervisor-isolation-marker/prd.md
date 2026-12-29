@@ -28,7 +28,7 @@ Status: APPROVED by the task brief
 **Acceptance Criteria:**
 
 - [ ] `docs/security-considerations.md` § 4 names `/etc/agro/dedicated-vm`. The page gives one command that creates the file and one command that removes the file.
-- [ ] The page warns the operator not to create the file on a personal laptop host, and states that AGRO does not verify the statement.
+- [ ] The page warns the operator not to create the file on a personal laptop host. The page states that AGRO does not verify the statement.
 - [ ] `CHANGELOG.md` has one entry under `## [Unreleased]` that links the issue.
 - [ ] `bash .agro/skills/ste/scripts/ste-check.sh docs/security-considerations.md` exits 0.
 
