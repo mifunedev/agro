@@ -26,10 +26,6 @@ Arguments received: `$ARGUMENTS`
 
 ## Rules
 
-Rules 1 through 5 govern the default read-only mode. The optional Herdr
-execution section below applies only when the operator explicitly asks to
-execute recovery in Herdr.
-
 1. Stay read-only. Never launch a harness, send input to a pane, close a pane,
    mutate Git state, or dispatch workers.
 2. Never invent a session ID, file path, monitor handle, PR number, or pane
@@ -177,36 +173,16 @@ Output three parts in this order:
      merge, deploy, and housekeeping tasks;
    - preserves all out-of-scope constraints from the original session.
 
-## Optional: execute recovery in Herdr (operator-authorized only)
-
-Run these steps only when the operator explicitly asks to execute recovery in
-Herdr. Complete steps 1 through 5 of the read-only procedure first to verify
-the resume command, `cwd`, and continuation prompt.
-
-1. Create a replacement tab `<label>-2` at the original `cwd` with
-   `herdr tab create --workspace <ws> --cwd <cwd> --label <label>-2 --no-focus`.
-   Record `.result.root_pane.pane_id` as `<new-pane>` and the new tab ID as
-   `<new-tab>`.
-2. Start the resume command in `<new-pane>` with
-   `herdr pane run <new-pane> '<resume-cmd>'`.
-3. Wait for agent registration and `idle` status with
-   `herdr agent wait <new-pane> --status idle`.
-4. Read the visible screen with `herdr pane read <new-pane> --source visible`
-   and confirm the `Message @` count is `0`.
-5. Send the grounded continuation prompt with
-   `herdr agent send <new-pane> '<prompt>'`. Then submit the prompt with
-   `herdr pane send-keys <new-pane> Enter`.
-6. Confirm `<new-pane>` transitions to `working` with `herdr agent list` or
-   `herdr agent wait <new-pane> --status working`.
-7. Close the old dropped tab with `herdr tab close <old-tab>`.
-8. Rename the replacement tab back to `<label>` with
-   `herdr tab rename <new-tab> <label>`.
+If the operator asks to execute the recovery in Herdr, emit the bundle, tell the
+operator to type `/recover-execute <session-id or herdr-target>`, and stop. Do
+not create a tab, start the harness, or send the prompt from this skill.
 
 ## Boundaries
 
 | Skill | Responsibility |
 | --- | --- |
 | `/recover` | Read-only discovery of a dropped session from another session; outputs the resume command and a live-grounded continuation prompt. |
+| [`/recover-execute`](../recover-execute/SKILL.md) | Manual-only: replaces the dropped Herdr tab, starts the resume command, and sends the continuation prompt. The operator types the command. |
 | [`/compact-handoff`](../compact-handoff/SKILL.md) | Generates `COMPACT_PROMPT` and `COMPACT_POST_PROMPT` from the *current* live conversation before compacting. |
 | [`/supervisor`](../supervisor/SKILL.md) | Owns post-restart handle reconciliation (`Reconcile handles and resume`) and ongoing supervision *inside* the resumed supervisor session. |
 | [`/herdr`](../herdr/SKILL.md) | Direct interactive control of Herdr workspaces, tabs, panes, and agents. |
