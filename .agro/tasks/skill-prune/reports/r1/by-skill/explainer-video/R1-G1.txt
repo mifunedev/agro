@@ -1,0 +1,16 @@
+grader: R1-G1
+score: 0.336
+C1: 0.000 — No default-workflow source names the skill.
+C2: 0.000 — callers.md and `git grep` find no caller outside the folder and the registry lists.
+C3: 0.500 — No use, but the first commit is 2026-12-27, so the new-skill start applies.
+C4: 1.000 — No kept skill, CLI help, or doc covers the canvas render, narration, and verification procedure.
+C5: 0.050 — One content domain (marketing video); the only AGRO link is that it runs on an isolated node.
+C6: 0.289 — 1422 lines with 0 uses, interpolated between 1000 and 2000 lines.
+C7: 0.500 — The bundled scripts exist, but the example icon path is not in the base.
+C8: 1.000 — Manual-only with a side effect; audit.md records "conforms".
+top_gaps:
+1. C1 — No role in the default workflow.
+2. C2 — No kept surface names it.
+3. C5 — It serves one content domain with no AGRO-specific step.
+citation_errors: .agro/skills/explainer-video/SKILL.md:107 gives `website/public/brand/agents/` as an example source, but no such path exists in the base
+

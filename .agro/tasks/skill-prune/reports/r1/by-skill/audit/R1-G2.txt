@@ -1,0 +1,16 @@
+grader: R1-G2
+score: 0.483
+C1: 0.5 — Only a conditional step sends the agent to it: git/SKILL.md:197, after a branch catch-up merge. Supervisor steps 4 and 5 name simplify, secure and code-review instead.
+C2: 0.55 — git/SKILL.md:197 tells the reader to rerun `/ci-status`/`/audit pr`, and `/ci-status` or one `gh pr view` nearly replaces it; git:165, grade:446, council:143 and skill-builder:11 only point.
+C3: 0 — No use and 3 reads; first commit 2026-09-07.
+C4: 0.65 — `/ci-status`, delegate `next.sh` and `/code-review` cover much of the implementation and PR gates; the PR queue, skill integrity, context and drift targets have no replacement.
+C5: 0.85 — Most targets check the control plane (harness, context, skills, drift); the PR targets are general.
+C6: 0 — 2539 lines plus a 299-line test file, with no use.
+C7: 0.5 — One stale claim: SKILL.md:61 and :101 promise a locked terminal append to an audit log, but audit-run.sh only prints one line to stderr. The driver exit 64 and the evidence check match.
+C8: 1 — Report-only and automatic; the audit records it as conforming after the split.
+top_gaps:
+1. C3 — No recorded use in the first table.
+2. C6 — More than 2500 lines with no use.
+3. C1 — Only one conditional step in `/git` calls it.
+citation_errors: .agro/skills/audit/SKILL.md:61 and :101 (locked append to a single audit log) do not match .agro/skills/audit/scripts/audit-run.sh
+

@@ -1,0 +1,16 @@
+grader: R1-G1
+score: 0.475
+C1: 0.000 — No default-workflow source names the skill.
+C2: 1.000 — docs/integrations/langfuse.md:337-385 gives commands that run its script, and they fail without the skill.
+C3: 0.000 — No use and no reads; first commit 2026-10-11.
+C4: 0.900 — No replacement covers inventory, sampling, calibration, curation, and comparison; /langfuse and /rsi touch only parts.
+C5: 0.600 — It measures agent behavior and AGENTS.md or skill changes, but it is a specialist analysis tied to Langfuse.
+C6: 0.000 — 7195 lines plus about 5700 test lines, with 0 uses.
+C7: 1.000 — The CLI pin 1.2.4 matches langfuse.mjs:5, and `agro secret`, `agro config`, and the referenced files exist.
+C8: 1.000 — Side effects with the manual-only flag; audit.md records "conforms".
+top_gaps:
+1. C1 — No role in the default workflow.
+2. C3 — No recorded use or read since 2026-10-11.
+3. C6 — The largest folder of this set, with no use.
+citation_errors: none
+

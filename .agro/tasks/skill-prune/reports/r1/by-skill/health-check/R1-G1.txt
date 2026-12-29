@@ -1,0 +1,16 @@
+grader: R1-G1
+score: 0.493
+C1: 0.000 — No default-workflow source sends the agent here; the supervisor telemetry uses `free -h` and `df -h /` directly (supervisor/SKILL.md:661).
+C2: 0.500 — audit/references/full.md composes it only with `--health-target`, and health-check-reclaim depends on it; both callers are candidates and count half.
+C3: 0.500 — 1 script run and 9 reads.
+C4: 0.600 — `free`, `df`, and `docker system df` cover the raw data; the scope classification, the withholding rule, and the ranking are unique.
+C5: 0.850 — It diagnoses the node and its Docker host, but it is not a step of most tasks.
+C6: 0.500 — 352 lines with 1 use.
+C7: 0.500 — The preflight keys and the AGENTS.md section match, but the claim that the sandbox has no host Docker socket is stale for a brain.
+C8: 1.000 — Read-only and automatic after the split; audit.md records "conforms".
+top_gaps:
+1. C1 — No role in the default workflow.
+2. C2 — Only candidate skills call it.
+3. C3 — Only 1 recorded use.
+citation_errors: .agro/skills/health-check/SKILL.md:21 says the sandbox has had no host Docker socket since #756, but AGENTS.md and docs/lifecycle-commands.md:69 give a brain node the socket
+

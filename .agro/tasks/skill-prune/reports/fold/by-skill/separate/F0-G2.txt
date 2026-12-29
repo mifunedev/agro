@@ -1,0 +1,15 @@
+grader: F0-G2
+score: 0.750
+C1: 0.500 — `disable-model-invocation: true` (`validate-agro/SKILL.md:15`) makes the Skill tool refuse each automatic start, but the file link at `agro/SKILL.md:137` still reaches the steps; `gate.md:24` shows an agent doing the steps through such a link in 3 of 3 runs.
+C2: 0.500 — The skill count and the 16 files stay; `validate-agro/SKILL.md:25` points to `/agro` § Shared safety instead of copying it, and `validate-agro-skill.test.ts:40-50` enforces that.
+C3: 1.000 — No path moves, so each caller, doc, CI path, and test resolves as before; the billable guard applies through `agro/SKILL.md:31-33` and `validation.md:26`.
+C4: 1.000 — The `/agro` description, its 139 lines, and its routing do not change.
+C5: 1.000 — No edit and no paid replay.
+C6: 1.000 — The operator types `/validate-agro`, and `docs/lifecycle-commands.md:28-29` names the skill.
+C7: 1.000 — The option makes no change and leaves no open decision.
+top_gaps:
+1. C1 — The link at `agro/SKILL.md:137` lets an agent read and do the steps although the Skill tool refuses the skill; the option does not remove the link.
+2. C2 — Two skills and 16 validation files remain, with cross-pointers between `/agro` and `/validate-agro`.
+3. none — No other criterion has a missing score.
+citation_errors: `fold-options.md` § Facts claims 7 test files or helpers; 8 exist at 5d1a8977, because `.agro/scripts/__tests__/remote-sandbox-suite.test.ts:8` also names the folder and `evidence/callers.md` omits it. This error does not affect this option.
+

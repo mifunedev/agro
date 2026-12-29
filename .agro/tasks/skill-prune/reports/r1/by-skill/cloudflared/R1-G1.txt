@@ -1,0 +1,16 @@
+grader: R1-G1
+score: 0.643
+C1: 0.500 — Only the conditional share path of /spec uses it (spec/references/serve.md:26, 120-123).
+C2: 1.000 — serve.md:123 runs its run.sh, agent-browser/references/dashboard.md:56 starts a tunnel with it, and docs/connecting.md:341 tells the reader to run it.
+C3: 0.500 — 3 uses: 1 Skill tool and 2 script runs.
+C4: 0.450 — `cloudflared tunnel --url` and the CLI help cover the core; the tmux wrapper, port confirmation, and Host-header diagnosis are extra.
+C5: 0.500 — It documents a third-party product, but it is the AGRO convention for sharing a sandbox port.
+C6: 1.000 — 268 lines; the 212-line hermes-links test is not exclusive to it.
+C7: 1.000 — run.sh checks cloudflared, tmux, and the upstream, uses the default session name, and prints the URL as claimed.
+C8: 0.500 — It opens a public tunnel but stays automatic; gate.md defers the flag with a reason.
+top_gaps:
+1. C1 — Only an optional share path in /spec uses it.
+2. C4 — The cloudflared CLI covers about half of the procedure.
+3. C3 — Only 3 recorded uses (C5 has an equal gap).
+citation_errors: none in the sampled claims; BLOCKED: the secret-exposure guard denied one combined grep, so the `~/.cloudflared` volume claim (SKILL.md:100) is not checked and not scored
+

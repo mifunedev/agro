@@ -1,0 +1,15 @@
+grader: F0-G3
+score: 0.750
+C1: 0.500 — `disable-model-invocation: true` (validate-agro/SKILL.md:15) makes the Skill tool refuse each automatic start, but the file link at agro/SKILL.md:137 stays, and gate.md:24 shows that an agent follows such a link.
+C2: 0.500 — The skill count and the 16 files stay the same; the Shared safety pointer (validate-agro/SKILL.md:25) replaces a copy of the rules, and nothing is reduced.
+C3: 1.000 — No path changes, so the doc link, the shellcheck path in ci-harness.yml:128, and the tests still resolve; the billable guard applies through agro/SKILL.md:31-33 and validation.md:26.
+C4: 1.000 — `/agro` does not change: the description, the 139 lines under the limit of 140, and the pinned routing record stay the same.
+C5: 1.000 — The option makes no edit and needs no paid replay.
+C6: 1.000 — The operator types `/validate-agro`, and docs/lifecycle-commands.md:28-29 names the skill for AGRO validation.
+C7: 1.000 — The option keeps the current state and leaves no operator decision open.
+top_gaps:
+1. C1 — The link at agro/SKILL.md:137 still lets an agent reach the steps, and the option does not remove or change it.
+2. C2 — The option removes no skill or file; validation stays a second skill with pointers in both directions.
+3. none — No other criterion has a missing score.
+citation_errors: Shared § Facts says 7 test files or helpers name the folder; 8 do. `.agro/scripts/__tests__/remote-sandbox-suite.test.ts:8` is missing from fold-options.md and evidence/callers.md. This does not affect this option. The 13.11 USD replay cost was not verified.
+

@@ -1,0 +1,16 @@
+grader: R1-G2
+score: 0.625
+C1: 0.5 — Conditional only: spec/SKILL.md:115 step 11 says to start a tunnel to share the page, through spec/references/serve.md:120-123.
+C2: 1 — spec/references/serve.md:123 runs its run.sh, agent-browser/references/dashboard.md:56 starts a tunnel with it, and docs/connecting.md:341 tells the reader to run `/cloudflared 8799`.
+C3: 0.5 — 3 uses: 1 Skill tool and 2 script runs.
+C4: 0.5 — The cloudflared CLI help and docs/connecting.md:166 cover the tunnel; the tmux wrapper, upstream check and Host header diagnosis are extra.
+C5: 0.5 — Documents a third-party product, with AGRO-specific steps for tmux and preview sharing on a node.
+C6: 1 — 268 lines; the 212-line test file that names it is not only for this skill.
+C7: 0.5 — One stale claim: SKILL.md:100 cites an existing `~/.cloudflared` volume, and no file outside the skill defines one. The run.sh behavior and session name match.
+C8: 0.5 — Automatic although it opens a public tunnel; gate.md defers it with a reason.
+top_gaps:
+1. C1 — Only the optional share path of `/spec` uses it.
+2. C4 — The CLI help and a public doc cover about half.
+3. C5 — Mostly third-party product guidance.
+citation_errors: .agro/skills/cloudflared/SKILL.md:100 (no `~/.cloudflared` volume exists in the evidence base)
+

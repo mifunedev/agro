@@ -17,12 +17,13 @@
         "`grades.md` records the baseline round before the candidate round."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed: 8 criteria, weights sum to 1.00; reports.mjs reads them. Executed: rubric and cutoff commit 89222fa0 precedes baseline commit 38b2e2d3, which precedes round 1. Reasoned: evidence/scope.md finds no skill-prune scope in ryaneggz/pages main; evidence/usage.md covers 1328 local records.",
       "dependsOn": [],
       "files": [
         ".agro/tasks/skill-prune/"
-      ]
+      ],
+      "commit": "38b2e2d3"
     },
     {
       "id": "US-002",
@@ -35,8 +36,8 @@
         "`reports.mjs` accepts each report that enters a mean."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed: reports.mjs accepts all 39 candidate blocks and 6 fold blocks. Reasoned: with round 0, each of the 18 skills that #1887 created or changed has a score. Deviation: round 1 and the fold round ran in parallel, 6 graders at once.",
       "dependsOn": [
         "US-001"
       ],

@@ -1,0 +1,16 @@
+grader: R1-G2
+score: 0.493
+C1: 0 — No default workflow source names it.
+C2: 0.5 — audit/SKILL.md:108-110 tells the operator to type it and fails without it, but the caller is a candidate and counts half.
+C3: 0.5 — No use; first commit 2026-12-29, so it starts at 0.5.
+C4: 0.4 — `gh pr comment`, `gh pr edit`, `gh pr close` and `gh issue create` cover the writes; the preview, reacquire and read-back sequence is unique.
+C5: 0.55 — GitHub writes for audit results; a useful check action, but not node operation or a step of most tasks.
+C6: 1 — 186 lines; its test file is shared with audit.
+C7: 1 — validate-args.sh, pr-acquire.sh and pr-classify.sh exist at the named paths, and the audit partner matches.
+C8: 1 — Has side effects and is manual-only; the audit records it as conforming.
+top_gaps:
+1. C1 — No role in the default workflow.
+2. C4 — The gh CLI covers the write operations.
+3. C3 — No recorded use yet.
+citation_errors: none
+

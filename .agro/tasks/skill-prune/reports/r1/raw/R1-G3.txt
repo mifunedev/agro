@@ -1,0 +1,220 @@
+=== architect
+grader: R1-G3
+score: 0.605
+C1: 0.000 — Neither § Default advisor workflow, `AGENTS.md`, `/delegate`, `/git`, `/prd` nor `/spec` names or starts the skill.
+C2: 0.500 — `council/SKILL.md:142` only points to it in an owner table; `state-machines/SKILL.md:261` hands off to it, but that caller is a candidate and counts half.
+C3: 1.000 — 6 Skill tool uses in the first usage table.
+C4: 0.600 — `/prd` plans and `/council` compares options, but neither covers the significance classification, invariants, retirement analysis and ADR proposal.
+C5: 0.600 — General engineering method for some tasks, with some control-plane, isolation and provider-portability criteria.
+C6: 1.000 — 181 lines and no test file that names it.
+C7: 1.000 — Sampled claims match: inline route to `/prd`, `/delegate` executes the plan, and the skill writes no issue.
+C8: 1.000 — No side effect, automatic mode; the side-effect audit records it as conforming.
+top_gaps:
+1. C1 — No default-workflow source sends an agent to the skill, although it claims a place before `/prd`.
+2. C2 — Kept surfaces only point to it; no kept instruction runs it.
+3. C4 — `/prd` and `/council` cover part of the decision procedure.
+citation_errors: none
+
+=== audit
+grader: R1-G3
+score: 0.545
+C1: 0.500 — Only a conditional step sends the agent here: `git/SKILL.md:197`, after a base-branch catch-up merge; the default workflow uses `/code-review` instead.
+C2: 0.800 — `git/SKILL.md:197` tells the reader to run `/audit pr`, but `/ci-status` in the same line covers part of it; council, grade and skill-builder lines are boundary pointers.
+C3: 0.000 — No use, 3 reads, last read 2026-11-12, first commit 2026-09-07.
+C4: 0.600 — `/code-review`, `delegate/scripts/next.sh` and the `/git` ready conditions cover much of the implementation and PR targets; queue, harness, context, skills and drift targets have no replacement.
+C5: 0.900 — Checks the control plane, skills, context budget and drift of the harness; the PR targets are more general.
+C6: 0.000 — 2539 lines plus a 299-line test file with no use.
+C7: 1.000 — Sampled claims match: eight reference routes exist, `route-driver.sh:194` exits 64 for report-only targets, and the drift route runs no fetch.
+C8: 1.000 — Report-only and automatic after the split; the side-effect audit records it as conforming.
+top_gaps:
+1. C3 — No recorded use and only 3 reads.
+2. C1 — Only one conditional catch-up step in `/git` names it.
+3. C6 — More than 2500 lines with no use.
+citation_errors: none
+
+=== audit-apply
+grader: R1-G3
+score: 0.500
+C1: 0.000 — No default-workflow source sends an agent or the operator to it.
+C2: 0.500 — Only `audit/SKILL.md:108-110` tells the operator to type it; that caller is a candidate and counts half.
+C3: 0.500 — No use, but the first commit is 2026-12-29, so the new-skill floor applies.
+C4: 0.400 — `gh` help covers the comment, label, close and issue writes; the preview, reacquire and stale-close sequence is unique.
+C5: 0.600 — GitHub write procedure for some PR and queue tasks, tied to the harness audit.
+C6: 1.000 — 186 lines; the 299-line test file is shared with `/audit`.
+C7: 1.000 — Sampled claims match: `validate-args.sh`, `pr-acquire.sh` and `pr-classify.sh` exist, and `/audit` writes nothing to GitHub.
+C8: 1.000 — Has side effects and is manual-only, so it conforms.
+top_gaps:
+1. C1 — No role in the default workflow.
+2. C4 — `gh` commands cover the core writes.
+3. C2 — The only caller is its candidate source half.
+citation_errors: none
+
+=== behavioral-training
+grader: R1-G3
+score: 0.453
+C1: 0.000 — No default-workflow source names it.
+C2: 1.000 — `docs/integrations/langfuse.md:337-385` tells the reader to run its scripts, and those commands fail without the skill.
+C3: 0.000 — No use and no read; the first commit is 2026-10-11.
+C4: 0.850 — No kept skill covers session sampling, taxonomy, calibration and dataset curation; `/rsi` covers part of the baseline-against-candidate comparison.
+C5: 0.500 — Analyzes coding-agent sessions to improve instructions, but it is an optional method built on Langfuse.
+C6: 0.000 — 7195 lines plus more than 5000 lines of dedicated tests with no use.
+C7: 1.000 — Sampled claims match: the CLI pin 1.2.4 is in `langfuse.mjs:5`, `AGRO_PROJECT_ROOT` is read at `langfuse.mjs:111`, and the `agro secret set` and `agro config set` verbs exist.
+C8: 1.000 — Has side effects and is manual-only, so it conforms.
+top_gaps:
+1. C1 — No role in the default workflow.
+2. C3 — No use and no read since October.
+3. C6 — The largest folder of the set, with no use.
+citation_errors: none
+
+=== ci-status
+grader: R1-G3
+score: 0.900
+C1: 1.000 — Each standard task runs it: `delegate/SKILL.md:70` (`ci` state) and `git/SKILL.md:346`, `:397`, `:414`.
+C2: 1.000 — `delegate/scripts/next.sh:31` prints "Run /ci-status and wait for the result", and `/git` requires it before `gh pr ready`.
+C3: 1.000 — 16 Skill tool uses.
+C4: 0.500 — `gh pr checks --watch` and `gh run watch` cover about half; the four-state result, conflict diagnosis and log extraction are extra.
+C5: 1.000 — Check procedure for most tasks.
+C6: 1.000 — 130 lines with 16 uses.
+C7: 0.500 — The CI step list and the boot-guard filter match, but the `ci-harness.yml` path list at line 112 is stale.
+C8: 1.000 — Read-only and automatic; the side-effect audit records it as conforming.
+top_gaps:
+1. C4 — The `gh` CLI covers about half of the procedure.
+2. C7 — The `ci-harness.yml` filter list omits `.pi/**`, `agro.json`, `.example.env`, `AGENTS.md`, `.claude/hooks/**` and other paths, so a NO-RUN diagnosis can be wrong.
+3. none — No other criterion has a gap.
+citation_errors: .agro/skills/ci-status/SKILL.md:112 gives an incomplete path filter for `ci-harness.yml`
+
+=== cloudflared
+grader: R1-G3
+score: 0.610
+C1: 0.500 — Only the optional share path of `/spec` runs it: `spec/references/serve.md:120-123`.
+C2: 1.000 — `serve.md:123` runs `cloudflared/scripts/run.sh` by path, and `agent-browser/references/dashboard.md:56`, `docs/connecting.md:306` and `docs/harnesses/openclaw.md:126` tell the reader to use the skill.
+C3: 0.500 — 3 uses: 1 Skill tool and 2 script runs.
+C4: 0.500 — `cloudflared` help covers the tunnel commands; the tmux wrapper, exposure check and host-header diagnosis are extra.
+C5: 0.400 — Mostly documents a third-party product, with an AGRO tmux convention and default preview-sharing role.
+C6: 1.000 — 268 lines; the 212-line test file that names it is a shared link test.
+C7: 0.500 — The script behavior and tmux claims match, but no `~/.cloudflared` volume exists in the Compose file.
+C8: 0.500 — Opens a public tunnel in automatic mode; `gate.md` defers it because agent-browser and t3 name it.
+top_gaps:
+1. C1 — Only a conditional share step reaches it.
+2. C5 — Largely third-party product guidance.
+3. C3 — 3 uses only (ties with C4 at 0.075).
+citation_errors: .agro/skills/cloudflared/SKILL.md:100 names an "existing `~/.cloudflared` volume"; `.devcontainer/docker-compose.yml` defines only the `workspace` home volume
+
+=== explainer-video
+grader: R1-G3
+score: 0.322
+C1: 0.000 — No default-workflow source names it.
+C2: 0.000 — No surface outside its folder names it, apart from the registry list.
+C3: 0.500 — No use, but the first commit is 2026-12-27, so the new-skill floor applies.
+C4: 0.950 — No kept skill covers narrated canvas video; `/agent-browser` only records browser sessions.
+C5: 0.000 — Serves one content domain with no AGRO-specific step.
+C6: 0.290 — 1422 lines with no use, interpolated between the 1000-line and 2000-line anchors.
+C7: 0.500 — The bundled scripts and the 50-frame batch claim match, but `website/public/brand/agents/` does not exist in the repository.
+C8: 1.000 — Classified as a side-effect skill and is manual-only, so it conforms.
+top_gaps:
+1. C1 — No role in the default workflow.
+2. C2 — No caller.
+3. C5 — Content production, not the control plane or node work.
+citation_errors: .agro/skills/explainer-video/SKILL.md:107 cites `website/public/brand/agents/`, which is absent from the evidence base
+
+=== health-check
+grader: R1-G3
+score: 0.470
+C1: 0.000 — No default-workflow source names it.
+C2: 0.500 — `audit/references/full.md:17` runs it only with an optional flag, and `/health-check-reclaim` runs its steps; both callers are candidates and count half.
+C3: 0.500 — 1 script run and 9 reads.
+C4: 0.500 — `free`, `df` and `docker system df` cover the measurements; scope classification, the verdict refusal and the ranking are unique.
+C5: 0.800 — Checks the node and the Docker host, which is close to node operation.
+C6: 0.500 — 352 lines with 1 use.
+C7: 0.500 — The preflight script and the root `AGENTS.md` Docker role match, but the claim that the sandbox has no host Docker socket is stale for a brain node.
+C8: 1.000 — Read-only and automatic after the split; the side-effect audit records it as conforming.
+top_gaps:
+1. C1 — No role in the default workflow.
+2. C2 — Only candidate skills call it (ties with C3 and C4 at 0.075).
+3. C3 — Only 1 use.
+citation_errors: .agro/skills/health-check/SKILL.md:21 says the sandbox has had no host Docker socket since #756; `docs/lifecycle-commands.md:37-41` and `:1314` give a brain container that socket
+
+=== health-check-reclaim
+grader: R1-G3
+score: 0.515
+C1: 0.000 — No default-workflow source names it.
+C2: 0.500 — Only `health-check/SKILL.md:19`, `:209` and `:240` tell the operator to type it; that caller is a candidate and counts half.
+C3: 0.500 — No use, but the first commit is 2026-12-29, so the new-skill floor applies.
+C4: 0.300 — Docker help covers each prune and remove command; the tier order and confirmation gates are extra.
+C5: 0.800 — Maintains the storage of the Docker host that runs the nodes.
+C6: 1.000 — 71 lines and no test file.
+C7: 1.000 — Sampled claims match: `scope-preflight.sh` exists, and steps 1, 2 and 4 and the host-side section exist in `/health-check`.
+C8: 1.000 — Has side effects and is manual-only, so it conforms.
+top_gaps:
+1. C1 — No role in the default workflow.
+2. C4 — Docker CLI commands cover most of the procedure.
+3. C2 — The only caller is its candidate source half (ties with C3 at 0.075).
+citation_errors: none
+
+=== state-machines
+grader: R1-G3
+score: 0.325
+C1: 0.000 — No default-workflow source names it.
+C2: 0.100 — No kept surface tells a reader to use it; only the shellcheck glob at `.github/workflows/ci-harness.yml:128` names its folder.
+C3: 0.000 — No use and no read; the first commit is 2026-11-29.
+C4: 0.950 — No kept skill covers TLA+ modeling and model checking; the method itself is a vendored upstream copy.
+C5: 0.450 — General engineering method for some tasks, centered on a third-party checker.
+C6: 0.000 — 2049 lines with no use.
+C7: 1.000 — Sampled claims match: `check.sh`, `cex-to-trace.sh` and `eval.sh` exist, the example and eval assets exist, and the `/audit` implementation target exists.
+C8: 1.000 — Automatic and without a counted side effect under ruling 1; the audit records it as conforming.
+top_gaps:
+1. C1 — No role in the default workflow.
+2. C3 — No use and no read.
+3. C2 — No kept surface sends a reader to it.
+citation_errors: none
+
+=== t3
+grader: R1-G3
+score: 0.488
+C1: 0.000 — No default-workflow source names it.
+C2: 0.900 — `docs/connecting.md:202`, `docs/harnesses/overview.md:160-161` and `docs/harnesses/t3code.md:28` tell the reader to run `/t3`; the docs also give a short manual tmux fallback for the start step.
+C3: 0.500 — 1 script run and 4 reads.
+C4: 0.350 — `docs/harnesses/t3code.md`, `t3 pair` and `agro tool setup t3-mobile` cover most of the procedure; the doctor and the session wrapper are extra.
+C5: 0.500 — Operates a third-party harness, but with AGRO-specific tmux, `HERDR_*` and loopback handling on the node.
+C6: 0.500 — 718 lines plus a 135-line dedicated test with 1 use.
+C7: 1.000 — Sampled claims match: the Node range, the launch commands and the `HERDR_*` removal are in `t3-code.sh:32-35` and `:270`.
+C8: 1.000 — Has side effects and is manual-only, so it conforms.
+top_gaps:
+1. C1 — No role in the default workflow.
+2. C4 — A public doc and CLI verbs cover most of the procedure.
+3. C3 — Only 1 use (ties with C5 at 0.075).
+citation_errors: none
+
+=== typesafe-ai
+grader: R1-G3
+score: 0.410
+C1: 0.000 — No default-workflow source names it.
+C2: 0.500 — `docs/configuration.md:221-222` only points to it, and `behavioral-training/SKILL.md:143` calls it optional.
+C3: 0.500 — 1 script run and 1 read, last on 2026-10-07.
+C4: 0.300 — The skill names the live TypeSafe docs as the source of truth, and `.agro/scripts/typesafe.mjs` does the key check; the design guidance is a summary.
+C5: 0.100 — Documents a third-party product; the only AGRO-specific parts are the preflight and the adapter rule.
+C6: 1.000 — 240 lines; the adapter test covers `.agro/scripts/typesafe.mjs`, not only the skill.
+C7: 1.000 — Sampled claims match: the preflight exits 0 when the key is absent, the adapter exists, and `.agro/cli/package.json` has no `dependencies` field.
+C8: 1.000 — Automatic and without a counted side effect under ruling 3; the audit records it as conforming.
+top_gaps:
+1. C1 — No role in the default workflow.
+2. C5 — Third-party product guidance.
+3. C4 — Public docs and an existing script cover most of it.
+citation_errors: none
+
+=== validate-agro
+grader: R1-G3
+score: 0.740
+C1: 0.000 — No default-workflow source names it.
+C2: 0.700 — `agro/SKILL.md:137` and `docs/lifecycle-commands.md:28-29` send the reader to it for provider-VM validation with no replacement, but both are routing lines, not steps of a procedure.
+C3: 1.000 — 8 script runs and 53 reads; the script-run count can include tests.
+C4: 0.900 — No replacement covers the provider-VM hosting matrix, cgroup probe and restart test; the CI boot and first-install smoke scripts overlap a small part.
+C5: 1.000 — Validates the AGRO control plane and node on real hosts.
+C6: 1.000 — 1197 lines plus about 870 lines of dedicated tests, below 3000 lines with 8 uses.
+C7: 1.000 — Sampled claims match: the driver, adapter and check files exist, the adapter IDs match, and `/agro` § Boundaries routes validation here.
+C8: 1.000 — Has side effects and is manual-only, so it conforms.
+top_gaps:
+1. C1 — No default-workflow source sends an agent to it.
+2. C2 — Kept surfaces route to it but no kept procedure runs it.
+3. C4 — CI smoke scripts overlap a small part of the install check.
+citation_errors: none

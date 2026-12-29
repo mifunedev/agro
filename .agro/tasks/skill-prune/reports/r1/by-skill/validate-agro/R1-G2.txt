@@ -1,0 +1,15 @@
+grader: R1-G2
+score: 0.733
+C1: 0 — Supervisor, AGENTS.md, delegate, git, prd and spec do not name it.
+C2: 0.8 — docs/lifecycle-commands.md:29 and agro/SKILL.md:137 send the reader to it for AGRO validation with no equal replacement, but both only route to it.
+C3: 1 — 8 script runs and 53 reads.
+C4: 0.8 — The sandbox boot guard CI and the CLI-first install smoke script cover part of the fresh-install check; provider VMs, the hosting matrix, the cgroup probe and the restart test have no replacement.
+C5: 0.95 — Validates the AGRO runtime and install on provider machines.
+C6: 1 — 1197 lines plus dedicated tests stay below 3000 lines, with 8 uses.
+C7: 1 — The listed driver, adapters, checks and the `/agro` Shared safety section exist.
+C8: 1 — Creates billable VMs and is manual-only; the audit records it as conforming.
+top_gaps:
+1. C1 — No role in the default workflow.
+2. C2 — The kept surfaces route to it but do not run it.
+3. C4 — CI smoke checks overlap with the fresh-install check.
+citation_errors: none

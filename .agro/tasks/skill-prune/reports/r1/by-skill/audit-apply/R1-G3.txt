@@ -1,0 +1,16 @@
+grader: R1-G3
+score: 0.500
+C1: 0.000 — No default-workflow source sends an agent or the operator to it.
+C2: 0.500 — Only `audit/SKILL.md:108-110` tells the operator to type it; that caller is a candidate and counts half.
+C3: 0.500 — No use, but the first commit is 2026-12-29, so the new-skill floor applies.
+C4: 0.400 — `gh` help covers the comment, label, close and issue writes; the preview, reacquire and stale-close sequence is unique.
+C5: 0.600 — GitHub write procedure for some PR and queue tasks, tied to the harness audit.
+C6: 1.000 — 186 lines; the 299-line test file is shared with `/audit`.
+C7: 1.000 — Sampled claims match: `validate-args.sh`, `pr-acquire.sh` and `pr-classify.sh` exist, and `/audit` writes nothing to GitHub.
+C8: 1.000 — Has side effects and is manual-only, so it conforms.
+top_gaps:
+1. C1 — No role in the default workflow.
+2. C4 — `gh` commands cover the core writes.
+3. C2 — The only caller is its candidate source half.
+citation_errors: none
+

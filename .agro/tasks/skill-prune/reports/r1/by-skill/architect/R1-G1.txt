@@ -1,0 +1,16 @@
+grader: R1-G1
+score: 0.575
+C1: 0.000 — `git grep` finds no mention of the skill in supervisor, delegate, git, prd, spec, or AGENTS.md.
+C2: 0.300 — Only council names it, in an ownership table and a boundary line (council/SKILL.md:142, scenarios.md:75); the state-machines handoff (line 261) is from a candidate.
+C3: 1.000 — 6 Skill tool uses up to 2026-12-27.
+C4: 0.600 — /prd (questions, design principles) and /council (options) cover part of it; the classification, invariants, retirement analysis, and ADR brief have no replacement.
+C5: 0.600 — A general engineering method for structural changes, with some control-plane criteria; not for most tasks.
+C6: 1.000 — 181 lines with 6 uses.
+C7: 1.000 — The /delegate, /prd, and AGENTS.md claims match the base.
+C8: 1.000 — Automatic with no side effect; audit.md records "conforms", and line 111 only proposes the record.
+top_gaps:
+1. C1 — No default-workflow source sends an agent to the skill.
+2. C2 — Kept surfaces only mark ownership; no instruction fails without it.
+3. C4 — /prd and /council cover part of the decision work.
+citation_errors: none
+

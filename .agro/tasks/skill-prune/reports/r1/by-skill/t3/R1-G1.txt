@@ -1,0 +1,16 @@
+grader: R1-G1
+score: 0.473
+C1: 0.000 — No default-workflow source names the skill.
+C2: 0.750 — docs/connecting.md:202, 289, 302 and docs/harnesses/overview.md:160 tell the reader to run /t3, but docs/harnesses/t3code.md:68 gives a one-line tmux replacement for the start.
+C3: 0.500 — 1 script run and 4 reads.
+C4: 0.400 — `npx t3@latest serve` and `pair`, docs/harnesses/t3code.md, and `agro tool setup t3-mobile` cover most of it; the preflight and session wrapper remain.
+C5: 0.500 — It documents a third-party UI, but it operates that harness on the node under the tmux convention.
+C6: 0.500 — 718 lines plus the 135-line t3-code test, with 1 use.
+C7: 1.000 — The port, session name, and Node range match t3-code.sh:29-32, and the t3-mobile actions match the CLI.
+C8: 1.000 — Side effects with the manual-only flag; audit.md records "conforms".
+top_gaps:
+1. C1 — No role in the default workflow.
+2. C4 — The public doc and the T3 CLI cover most of the procedure.
+3. C3 — Only 1 recorded use (C5 has an equal gap).
+citation_errors: none
+

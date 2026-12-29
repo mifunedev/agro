@@ -1,0 +1,16 @@
+grader: R1-G2
+score: 0.340
+C1: 0 — No default workflow source names it.
+C2: 0.1 — Only the shellcheck file list at .github/workflows/ci-harness.yml:128 names its path; no surface tells a reader to run it.
+C3: 0 — No use and no read; first commit 2026-11-29.
+C4: 1 — No replacement covers discovery, TLA+ modeling and counterexample triage.
+C5: 0.5 — General engineering method that some tasks can use.
+C6: 0 — 2049 lines with no use.
+C7: 1 — The everystate 0.4.2 pin in check.sh, the `/audit` implementation target and the bundled references match.
+C8: 1 — Automatic; ruling 1 treats the `/escalate` line as a handoff, and the audit records it as conforming.
+top_gaps:
+1. C1 — No role in the default workflow.
+2. C3 — No recorded use.
+3. C2 — No kept surface sends a reader to it.
+citation_errors: none
+

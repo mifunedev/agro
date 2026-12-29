@@ -1,0 +1,16 @@
+grader: R1-G1
+score: 0.335
+C1: 0.000 — No default-workflow source names the skill.
+C2: 0.200 — Only the shellcheck glob in ci-harness.yml:128 names it; no kept surface tells a reader to use it.
+C3: 0.000 — No use and no reads; first commit 2026-11-29.
+C4: 0.950 — No kept skill, built-in command, or script covers discovery, TLA+ modeling, and triage.
+C5: 0.500 — A general verification method for some tasks on a node.
+C6: 0.000 — 2049 lines with 0 uses.
+C7: 1.000 — check.sh pins 0.4.2 and uses timeout and prlimit as claimed; the asset and reference files exist.
+C8: 0.750 — The mode conforms by ruling 1, but scope.md records port stages (agro-pdd-kit 2 and 3) that the operator has not approved.
+top_gaps:
+1. C1 — No role in the default workflow.
+2. C3 — No recorded use or read.
+3. C2 — Only a CI lint glob depends on it.
+citation_errors: none
+

@@ -1,0 +1,16 @@
+grader: R1-G2
+score: 0.538
+C1: 0 — No default workflow source names it.
+C2: 0.5 — health-check/SKILL.md:209 and :240 tell the operator to type it and fail without it, but the caller is a candidate and counts half.
+C3: 0.5 — No use; first commit 2026-12-29, so it starts at 0.5.
+C4: 0.4 — `docker builder prune`, `docker rm`, `docker image prune` and `docker volume prune` cover the levers; the risk ladder and confirmation gates are extra.
+C5: 0.85 — Operates Docker storage on the host of the node, with generic Docker levers.
+C6: 1 — 71 lines.
+C7: 1 — The scope-preflight.sh path, the health-check steps and the host-side section match.
+C8: 1 — Has side effects and is manual-only; the audit records it as conforming.
+top_gaps:
+1. C1 — No role in the default workflow.
+2. C4 — Docker CLI commands cover the levers.
+3. C3 — No recorded use yet.
+citation_errors: none
+

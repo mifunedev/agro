@@ -1,0 +1,16 @@
+grader: R1-G1
+score: 0.900
+C1: 1.000 — The `ci` state of delegate (SKILL.md:70) and the push and ready steps of git (SKILL.md:346, 397, 414) run it for each standard task.
+C2: 1.000 — delegate/scripts/next.sh:31 prints "Run /ci-status", and git and delegate give the same instruction.
+C3: 1.000 — 16 Skill tool uses up to 2026-12-27.
+C4: 0.500 — `gh pr checks --watch` and `gh run watch` cover the wait; the four-state result, the conflict diagnosis, and the NO-RUN rules are unique.
+C5: 1.000 — A check procedure for almost every task.
+C6: 1.000 — 130 lines with 16 uses.
+C7: 0.500 — The CI step list matches, but the workflow filter list is stale.
+C8: 1.000 — Read-only and automatic; audit.md records "conforms".
+top_gaps:
+1. C4 — The gh CLI covers about half of the procedure.
+2. C7 — The workflow filter list does not match the workflow files.
+3. none — All other criteria have the full score.
+citation_errors: .agro/skills/ci-status/SKILL.md:112 omits ci-harness.yml paths such as `.pi/**`, `agro.json`, `.example.env`, `vitest.config.ts`, and `AGENTS.md`; .agro/skills/ci-status/SKILL.md:114 omits the `experiment/**` branches of release.yml
+
