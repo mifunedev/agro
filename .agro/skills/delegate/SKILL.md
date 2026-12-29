@@ -134,11 +134,14 @@ out the branch:
    each listed worktree, and use the `branchName` of the file that you find. The
    file can be in a worktree of another branch. If no worktree has the file,
    find a branch that ends in `/<N>-<slug>`.
-3. If more than one worktree matches, or the path of the match is missing, ask
-   the operator and stop the setup.
+3. Ask the operator and stop the setup in each of these cases:
+   - More than one worktree matches.
+   - The path of the match is missing.
+   - No worktree matches, and only a worktree of another branch has `prd.json`.
 4. If one worktree matches, that worktree is the task checkout. Read `prd.json`
    there, and do all steps for the task branch there without a checkout.
-5. If no worktree matches, the current checkout is the task checkout.
+5. If no worktree matches and step 3 does not stop the setup, the current
+   checkout is the task checkout.
 
 ## Set up the task
 
