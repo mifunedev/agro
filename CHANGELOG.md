@@ -14,6 +14,8 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 - Add specification limits, a pinned validator, trigger tests, output tests, script rules, and instruction patterns to `/skill-builder` ([#1876](https://github.com/mifunedev/agro/pull/1876)).
 - **BREAKING:** Start `/release` and `/validate-agro` by hand; an agent cannot start these two skills ([#1887](https://github.com/mifunedev/agro/pull/1887)).
 - Let an agent load `/compact-handoff` automatically, because the skill only prints text ([#1887](https://github.com/mifunedev/agro/pull/1887)).
+- Set `disable-model-invocation: true` in `/skill-builder` by the consequence of a wrong start, not by a count of side effects ([#1889](https://github.com/mifunedev/agro/pull/1889)).
+- Execute a `/recover` recovery in Herdr only on an explicit operator request, never when the old session runs or two sessions match ([#1889](https://github.com/mifunedev/agro/pull/1889)).
 
 ### Removed
 
@@ -21,7 +23,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 - **BREAKING:** Remove `/audit`; use `/code-review` for a code verdict, and the PR queue, harness, context, skill, and drift audits have no replacement ([#1889](https://github.com/mifunedev/agro/pull/1889)).
 - **BREAKING:** Remove `/behavioral-training`; the analysis of recorded Langfuse sessions has no replacement, and `agro config langfuse` tracing stays ([#1889](https://github.com/mifunedev/agro/pull/1889)).
 - **BREAKING:** Remove `/health-check`; the memory, disk, and Docker triage has no replacement ([#1889](https://github.com/mifunedev/agro/pull/1889)).
-- **BREAKING:** Remove the vendored `/langfuse` skill; install the skill from `github:langfuse/skills`, and the `agro langfuse` commands stay ([#1889](https://github.com/mifunedev/agro/pull/1889)).
+- **BREAKING:** Remove the vendored `/langfuse` skill; `agro config langfuse` and `agro langfuse` tracing stay ([#1889](https://github.com/mifunedev/agro/pull/1889)).
 - **BREAKING:** Remove `/t3`; start and pair T3 Code with the tmux commands in `docs/harnesses/t3code.md` ([#1889](https://github.com/mifunedev/agro/pull/1889)).
 - **BREAKING:** Remove `/typesafe-ai`, `.agro/scripts/typesafe.mjs`, and the `TYPESAFE_API_KEY` key of `agro secret` and Compose, with no replacement ([#1889](https://github.com/mifunedev/agro/pull/1889)).
 
@@ -29,7 +31,6 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 - Use `Muh-foon` for `Mifune` in `/explainer-video`, and add a procedure to replace the voice of an approved video ([#1885](https://github.com/mifunedev/agro/pull/1885)).
 - Leave the worker view with `Down` and `Enter` in `/supervisor`, because `Left` can open a dialog that puts the session in the background ([#1885](https://github.com/mifunedev/agro/pull/1885)).
-- Set `disable-model-invocation: true` in each new `/skill-builder` skill with a side effect; a client that does not read the field can still load the skill ([#1878](https://github.com/mifunedev/agro/pull/1878)).
 - Stop the leaked log watcher processes of the Slack gateway, and restart the bridge on the first stale extension context error ([#1884](https://github.com/mifunedev/agro/pull/1884)).
 - State the retarget step for stacked PRs in `/git`, and point the `/delegate` worker brief to the guard rule in `AGENTS.md` ([#1880](https://github.com/mifunedev/agro/pull/1880)).
 
