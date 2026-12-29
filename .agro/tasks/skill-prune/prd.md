@@ -145,3 +145,5 @@ None. The operator decided on 2026-12-28:
 - The advisor did not run `next.sh --claim`, because its Stop hook escalates and the contract forbids that.
 - Finding, not changed: the hashes of `ci-status`, `delegate`, and `release` in `.agro/skills.lock` do not match their content.
 - Finding, not verified: the T3 Code server did not start with the new tmux command. A harmless command did.
+- `/code-review` ran two times. Pass 1 found 6 points: 5 repairs, and the stale routing hash that the replay replaced. Pass 2 found 1 gap in `/delegate` § Find the task checkout. The advisor read the diff of its repair.
+- A guard blocked the advisor from the removal of an untracked report folder outside the worktree. The folder stays for the operator.

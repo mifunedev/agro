@@ -138,8 +138,8 @@
         "`evidence/manual-review.md` holds the commands and their observed output."
       ],
       "priority": 8,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed by the advisor at d58284ef: typecheck, build, test, link check, and the shellcheck command of CI exit 0. Tests: 5423 passed, 8 skipped. Replay: 17 of 17, 13.05 USD.",
       "dependsOn": [
         "US-004",
         "US-005",
@@ -148,7 +148,8 @@
       ],
       "files": [
         ".agro/tasks/skill-prune/evidence/"
-      ]
+      ],
+      "commit": "d58284ef"
     },
     {
       "id": "US-007",
@@ -179,8 +180,8 @@
         "The folder is absent, `retire` lists it, and no file outside `.agro/tasks/` and `CHANGELOG.md` names it."
       ],
       "priority": 7,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed: the PR of US-007 merged as 30011614 before the removal commit, and its main branch holds the skill. The folder is absent, retire lists it, and git grep finds the name only in retire and CHANGELOG.md.",
       "dependsOn": [
         "US-004",
         "US-007"
@@ -189,7 +190,8 @@
         ".agro/skills/explainer-video/",
         ".agro/manifest.json",
         "CHANGELOG.md"
-      ]
+      ],
+      "commit": "d76bc247"
     },
     {
       "id": "US-009",
@@ -212,5 +214,5 @@
     }
   ],
   "pr": 1889,
-  "blocked": "US-008 needs the operator to merge https://github.com/ryaneggz/pages/pull/142. After the merge: remove explainer-video here, rerun the gates and CI, and mark PR #1889 ready."
+  "reviewed": "d58284efc99a957224ffa26da6567821470a631e"
 }
