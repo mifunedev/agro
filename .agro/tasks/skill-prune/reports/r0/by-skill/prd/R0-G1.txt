@@ -1,0 +1,15 @@
+grader: R0-G1
+score: 0.985
+C1: 1.000 — Step 2 of § Default advisor workflow is `prd`, and `/delegate` requires an approved `prd.md`.
+C2: 1.000 — `/delegate`:109 says to run `/prd` first, `/spec`:100 stops without its output, and `/git`:296 uses its `references/tracker.md`.
+C3: 1.000 — 14 Skill tool uses.
+C4: 0.900 — A harness plan mode can draft a plan, but nothing else gives the `prd.md` contract, story rules, and tracker conversion.
+C5: 1.000 — It is a control-plane task procedure for most tasks.
+C6: 1.000 — 369 lines with 14 uses.
+C7: 1.000 — Sampled 3 claims (an empty `## Lessons` gives `close`, the ten-question check in `/ste`, `/delegate` § Set up the task); all match.
+C8: 1.000 — It only writes the plan and hands off to `/delegate`; `audit.md` records "conforms".
+top_gaps:
+1. C4 — A harness plan mode covers a small part of the drafting.
+2. none — No other criterion is below 1.
+3. none — No other criterion is below 1.
+citation_errors: none

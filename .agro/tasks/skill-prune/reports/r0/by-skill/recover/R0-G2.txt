@@ -1,0 +1,16 @@
+grader: R0-G2
+score: 0.695
+C1: 0.000 — No default workflow source or AGENTS.md rule sends an agent to the skill.
+C2: 1.000 — recover-execute, a keep-list skill, requires steps 1 through 5 of its procedure and its rules, and fails without them.
+C3: 0.500 — No use and no read, but the first commit is 2026-12-26, so it starts at 0.5.
+C4: 0.900 — No replacement searches all harness stores and grounds the prompt in live Herdr state; harness resume commands cover a small part.
+C5: 0.900 — It restores agent sessions across harnesses on a node, which matches remote and unattended operation, but only after a drop.
+C6: 1.000 — 207 lines, no test files.
+C7: 1.000 — Sampled claims hold: the recover-execute handoff, the supervisor "Reconcile handles and resume" section, and the compact-handoff outputs.
+C8: 1.000 — Read-only and automatic; the Herdr actions moved to recover-execute, and audit.md records "conforms".
+top_gaps:
+1. C1 — No default workflow step or AGENTS.md rule names the skill.
+2. C3 — No recorded use yet; the score rests on the new-skill allowance.
+3. C4 — Built-in harness resume commands cover a small part of the procedure.
+citation_errors: none
+

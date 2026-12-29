@@ -1,0 +1,16 @@
+grader: R0-G2
+score: 1.000
+C1: 1.000 — Step 2 of the default advisor workflow, and /delegate runs it for a plan-less input.
+C2: 1.000 — delegate § Input runs /prd, git § Draft PR uses its tracker.md, and spec:100 requires its output.
+C3: 1.000 — 14 Skill tool uses.
+C4: 1.000 — No listed replacement writes the grounded prd.md, the slug rules and the tracker conversion.
+C5: 1.000 — It is the planning procedure for most tasks in the control plane.
+C6: 1.000 — 369 lines with 14 uses.
+C7: 1.000 — Sampled claims hold: references/tracker.md, the feat.md headings, and the handoff to /delegate § Set up the task.
+C8: 1.000 — It plans only and is automatic; audit.md records "conforms" after the split.
+top_gaps:
+1. none — No criterion is below 1.
+2. none — No criterion is below 1.
+3. none — No criterion is below 1.
+citation_errors: none
+

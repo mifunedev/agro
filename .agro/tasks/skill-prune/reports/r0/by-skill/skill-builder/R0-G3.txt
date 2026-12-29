@@ -1,0 +1,16 @@
+grader: R0-G3
+score: 0.578
+C1: 0.000 — No default workflow source and no AGENTS.md rule sends an agent to the skill.
+C2: 0.500 — .agro/scripts/registry-portability.md:215-217 points to its publishing step, and council :146 lists it as an owner; these are pointers only.
+C3: 0.500 — No use and no reads in the first table, but the first commit is 2026-12-28, so it starts at 0.5.
+C4: 1.000 — No listed replacement covers skill authoring with the AGRO side-effect rule, validation, and trigger tests.
+C5: 0.850 — It maintains the canonical .agro/skills primitives of the control plane, but only for skill-authoring tasks.
+C6: 0.500 — 524 lines with fewer than 5 uses.
+C7: 1.000 — .claude/skills and .agents/skills are symlinks, link-providers.sh supports --check, and both reference files exist.
+C8: 1.000 — No side effect and automatic mode; audit.md final result says it conforms.
+top_gaps:
+1. C1 — No default-workflow step or AGENTS.md rule sends an agent to it.
+2. C2 — Callers only point to it.
+3. C3 — No recorded use yet.
+citation_errors: none
+

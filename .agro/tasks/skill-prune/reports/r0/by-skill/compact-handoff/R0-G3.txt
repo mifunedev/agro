@@ -1,0 +1,16 @@
+grader: R0-G3
+score: 0.508
+C1: 0.000 — No source workflow or AGENTS.md rule names the skill; supervisor Duty 4 (:571-595) defines its own brief.md compaction and never calls it.
+C2: 0.200 — Only recover/SKILL.md:13 and :186 name it, as a boundary note and a boundary table row; no kept surface tells the reader to run it.
+C3: 0.500 — 4 typed uses and no other use in the first table, inside the 1 to 4 band.
+C4: 0.700 — The two-prompt output is unique, but the supervisor six-item carry-forward and re-grounding prompt cover part of the method for advisor sessions.
+C5: 0.650 — Session continuity helps any long task, but the procedure is a general conversation method with no AGRO-specific step.
+C6: 1.000 — 109 lines, no dedicated tests.
+C7: 1.000 — The checked claims match: text-only output, use of /compact, and arguments that agree with the examples.
+C8: 1.000 — No side effect and automatic mode; audit.md final result says it conforms.
+top_gaps:
+1. C1 — No default-workflow step or AGENTS.md rule sends an agent to the skill.
+2. C2 — The only caller lines are boundary notes in recover.
+3. C3 — 4 uses, one below the full anchor.
+citation_errors: none
+

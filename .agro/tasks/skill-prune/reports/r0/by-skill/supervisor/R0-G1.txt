@@ -1,0 +1,15 @@
+grader: R0-G1
+score: 0.875
+C1: 1.000 — It holds § Default advisor workflow, and the rubric names it as a skill that starts and holds an advisor session.
+C2: 1.000 — `/delegate`:239 says to follow its harness folder rules, `/herdr`:118-121 needs the path that its root block prints, and `AGENTS.md`:126 links to it.
+C3: 0.500 — 4 Skill tool uses and 51 reads, with no typed use and no script run.
+C4: 1.000 — No replacement covers the brief, bounded monitors, context budget, and escalation of advisor sessions.
+C5: 1.000 — It operates the control plane and the agent sessions on the node.
+C6: 0.500 — 726 lines plus a 186-line dedicated test, with 4 uses.
+C7: 1.000 — Sampled 3 claims (`autoCompactWindow` is 400000, § Auto-compaction window in `docs/harnesses/claude-code.md`, `/delegate` § Set up the task creates `prd.json`); all match.
+C8: 1.000 — It starts agents and sends text to panes, and is manual-only; `audit.md` records "conforms".
+top_gaps:
+1. C3 — 4 uses, one below the full anchor.
+2. C6 — 912 lines with the test and fewer than 5 uses.
+3. none — No other criterion is below 1.
+citation_errors: none

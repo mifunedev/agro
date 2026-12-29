@@ -1,0 +1,16 @@
+grader: R0-G3
+score: 0.678
+C1: 0.500 — Only a conditional pointer in git § Releases (:280) sends the agent to it; the default advisor workflow ends at PR ready.
+C2: 0.700 — git :280 and docs/contributing.md:107-108 name it as the owner of the promotion procedure; both are pointers, but no one-line equal replacement exists.
+C3: 0.500 — 2 Skill tool uses and 24 reads.
+C4: 0.900 — git § Releases describes the pipeline, but the preflight, promotion, and verification procedure exists only here.
+C5: 0.750 — It ships the AGRO image and CLI with AGRO-specific steps, but it is a maintainer procedure and not a procedure for most tasks.
+C6: 1.000 — 212 lines; the release tests cover scripts, not the skill.
+C7: 0.000 — Two claims are stale: the shim at .agro/cli/legacy/ (:28, :50) and version-parity.sh (:44) do not exist; the release.yml branch claim is correct.
+C8: 1.000 — It pushes to the release branch and is manual-only; audit.md final result says it conforms.
+top_gaps:
+1. C1 — Only a conditional pointer in git reaches it.
+2. C3 — Only 2 uses.
+3. C7 — It describes a removed shim directory and a removed parity script.
+citation_errors: .agro/skills/release/SKILL.md:28 and :50 cite .agro/cli/legacy/, which is absent; .agro/skills/release/SKILL.md:44 cites version-parity.sh, which is absent
+

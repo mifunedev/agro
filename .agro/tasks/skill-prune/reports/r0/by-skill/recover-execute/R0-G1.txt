@@ -1,0 +1,15 @@
+grader: R0-G1
+score: 0.665
+C1: 0.000 — No default workflow source sends the agent or the operator to it.
+C2: 1.000 — `/recover` tells the operator to type `/recover-execute` for a Herdr recovery (SKILL.md:176-178), and that instruction fails without the skill.
+C3: 0.500 — No use and 0 reads, but the first commit is 2026-12-29, so the new-skill start applies.
+C4: 0.700 — `/herdr` and the Herdr CLI cover the single pane commands, but not the ordered replacement, checks, and stop rules.
+C5: 0.900 — It operates agent sessions in Herdr on the node, but only after a dropped session.
+C6: 1.000 — 74 lines and no dedicated test.
+C7: 1.000 — Sampled 3 claims (the `/recover` procedure and rules anchors, the two-step `herdr agent send` then Enter, `herdr agent wait --status idle`); all match.
+C8: 1.000 — Side effects with `disable-model-invocation: true`; `audit.md` records "conforms".
+top_gaps:
+1. C1 — No default workflow step or `AGENTS.md` rule names the skill.
+2. C3 — No recorded use; only the new-skill rule gives credit.
+3. C4 — The Herdr commands exist in `/herdr` and the CLI.
+citation_errors: none

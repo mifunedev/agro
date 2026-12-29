@@ -1,0 +1,169 @@
+=== compact-handoff
+grader: R0-G3
+score: 0.508
+C1: 0.000 — No source workflow or AGENTS.md rule names the skill; supervisor Duty 4 (:571-595) defines its own brief.md compaction and never calls it.
+C2: 0.200 — Only recover/SKILL.md:13 and :186 name it, as a boundary note and a boundary table row; no kept surface tells the reader to run it.
+C3: 0.500 — 4 typed uses and no other use in the first table, inside the 1 to 4 band.
+C4: 0.700 — The two-prompt output is unique, but the supervisor six-item carry-forward and re-grounding prompt cover part of the method for advisor sessions.
+C5: 0.650 — Session continuity helps any long task, but the procedure is a general conversation method with no AGRO-specific step.
+C6: 1.000 — 109 lines, no dedicated tests.
+C7: 1.000 — The checked claims match: text-only output, use of /compact, and arguments that agree with the examples.
+C8: 1.000 — No side effect and automatic mode; audit.md final result says it conforms.
+top_gaps:
+1. C1 — No default-workflow step or AGENTS.md rule sends an agent to the skill.
+2. C2 — The only caller lines are boundary notes in recover.
+3. C3 — 4 uses, one below the full anchor.
+citation_errors: none
+
+=== delegate
+grader: R0-G3
+score: 0.975
+C1: 1.000 — Step 3 of the default advisor workflow (supervisor/SKILL.md:334), and AGENTS.md:69 names it the canonical delegation procedure.
+C2: 1.000 — The supervisor brief, the prd handoff (:236-238), git (:337, :344), and task-next-stop.sh depend on the skill or its next.sh.
+C3: 1.000 — 7 Skill tool uses plus 38 script runs.
+C4: 1.000 — No replacement covers the wave, acceptance, repair, and state-script procedure.
+C5: 1.000 — It is the control-plane task procedure for story execution.
+C6: 1.000 — 1664 lines with more than 5 uses, below the 3000-line limit; the other test files that name it are shared.
+C7: 1.000 — The state order matches next.sh, CLAUDE_CODE_SUBAGENT_MODEL is in .claude/settings.json:4, and the linked git section exists.
+C8: 0.500 — It pushes and runs gh pr ready but stays automatic; audit.md and gate.md defer it with a reason.
+top_gaps:
+1. C8 — Side effects with automatic mode, recorded as deferred.
+2. none
+3. none
+citation_errors: none
+
+=== git
+grader: R0-G3
+score: 0.925
+C1: 1.000 — Each standard task uses it: delegate § Set up the task (:171) runs its Draft PR section, and Close (:437) runs its Ready for review step.
+C2: 1.000 — delegate :171 and :437, and worktrees, rely on its sections; those instructions fail without the skill.
+C3: 1.000 — 2 Skill tool uses plus 31 script runs.
+C4: 1.000 — No replacement covers the AGRO issue, branch, draft PR, readiness, and guard-shim procedure.
+C5: 1.000 — It is a task procedure for most tasks and carries the guard rules of the control plane.
+C6: 1.000 — 694 lines with more than 5 uses.
+C7: 0.000 — Two claims are stale: version-parity.sh (:233) does not exist, and the retained shim at .agro/cli/legacy/ (:234, :252) does not exist; the close-issues workflow claim is correct.
+C8: 0.500 — It opens issues, pushes, and deletes branches but stays automatic; audit.md and gate.md defer it with a reason.
+top_gaps:
+1. C7 — § Releases describes a removed script and a removed shim directory.
+2. C8 — Side effects with automatic mode, recorded as deferred.
+3. none
+citation_errors: .agro/skills/git/SKILL.md:233 names version-parity.sh, which is absent (only __tests__/version-parity-contract.test.ts exists); .agro/skills/git/SKILL.md:234 and :252 say the shim remains at .agro/cli/legacy/, which is absent, and version-parity-contract.test.ts:50 reports that directory as a violation
+
+=== prd
+grader: R0-G3
+score: 1.000
+C1: 1.000 — Step 2 of the default advisor workflow (supervisor/SKILL.md:332).
+C2: 1.000 — delegate :109 runs /prd first, and git :295-296 converts the plan with its references/tracker.md; both fail without the skill.
+C3: 1.000 — 14 Skill tool uses.
+C4: 1.000 — No replacement covers the grounded plan, slug rules, and tracker conversion contract.
+C5: 1.000 — It is the planning procedure for most tasks and writes the .agro/tasks contract.
+C6: 1.000 — 369 lines with 14 uses.
+C7: 1.000 — The ste checker path exists, next.sh prints close when Lessons is empty, and the delegate handoff section exists.
+C8: 1.000 — It plans only and hands off to /delegate; audit.md final result says it conforms.
+top_gaps:
+1. none
+2. none
+3. none
+citation_errors: none
+
+=== recover
+grader: R0-G3
+score: 0.725
+C1: 0.000 — No default workflow source and no AGENTS.md rule sends an agent to the skill.
+C2: 1.000 — The keep-list skill recover-execute requires steps 1 through 5 of /recover first (:21-25) and fails without it.
+C3: 0.500 — No use and no reads, but the first commit is 2026-12-26, so it starts at 0.5.
+C4: 1.000 — No replacement covers cross-harness session search with a live Herdr check and a grounded prompt.
+C5: 1.000 — It operates on agent sessions of the node across installed harnesses and Herdr, which matches the durable-session purpose.
+C6: 1.000 — 207 lines, no dedicated tests.
+C7: 1.000 — The agy binary is in the harness catalog, the supervisor section "Reconcile handles and resume" exists, and /recover-execute exists.
+C8: 1.000 — Read-only and automatic; audit.md final result says it conforms after the split.
+top_gaps:
+1. C1 — No default-workflow step or AGENTS.md rule routes a dropped session to the skill.
+2. C3 — No recorded use yet.
+3. none
+citation_errors: none
+
+=== recover-execute
+grader: R0-G3
+score: 0.680
+C1: 0.000 — No default workflow source and no AGENTS.md rule sends an agent to the skill.
+C2: 1.000 — recover/SKILL.md:176-178 tells the operator to type /recover-execute and forbids those steps in /recover, so the instruction fails without it.
+C3: 0.500 — No use, but the first commit is 2026-12-29, so it starts at 0.5.
+C4: 0.700 — /herdr documents each tab, pane, and agent command; the ordered replacement, duplicate check, and failure stop are unique.
+C5: 1.000 — It operates live agent sessions on the node through Herdr.
+C6: 1.000 — 74 lines, no dedicated tests.
+C7: 1.000 — The linked /recover procedure and rules exist, and the herdr tab create and agent wait forms match the herdr command map.
+C8: 1.000 — Side effects with manual-only mode; audit.md final result says it conforms.
+top_gaps:
+1. C1 — No default-workflow step or AGENTS.md rule reaches the skill.
+2. C3 — No recorded use yet.
+3. C4 — /herdr covers the individual commands.
+citation_errors: none
+
+=== release
+grader: R0-G3
+score: 0.678
+C1: 0.500 — Only a conditional pointer in git § Releases (:280) sends the agent to it; the default advisor workflow ends at PR ready.
+C2: 0.700 — git :280 and docs/contributing.md:107-108 name it as the owner of the promotion procedure; both are pointers, but no one-line equal replacement exists.
+C3: 0.500 — 2 Skill tool uses and 24 reads.
+C4: 0.900 — git § Releases describes the pipeline, but the preflight, promotion, and verification procedure exists only here.
+C5: 0.750 — It ships the AGRO image and CLI with AGRO-specific steps, but it is a maintainer procedure and not a procedure for most tasks.
+C6: 1.000 — 212 lines; the release tests cover scripts, not the skill.
+C7: 0.000 — Two claims are stale: the shim at .agro/cli/legacy/ (:28, :50) and version-parity.sh (:44) do not exist; the release.yml branch claim is correct.
+C8: 1.000 — It pushes to the release branch and is manual-only; audit.md final result says it conforms.
+top_gaps:
+1. C1 — Only a conditional pointer in git reaches it.
+2. C3 — Only 2 uses.
+3. C7 — It describes a removed shim directory and a removed parity script.
+citation_errors: .agro/skills/release/SKILL.md:28 and :50 cite .agro/cli/legacy/, which is absent; .agro/skills/release/SKILL.md:44 cites version-parity.sh, which is absent
+
+=== rsi
+grader: R0-G3
+score: 0.398
+C1: 0.000 — No default workflow source and no AGENTS.md rule sends an agent to the skill.
+C2: 0.200 — grade :14 and :445 and improve :11 are boundary notes, and state-machines :316 describes a future gate; no surface tells the reader to run it.
+C3: 0.000 — No use and no reads, with a first commit of 2026-10-18.
+C4: 0.900 — No replacement runs metric loops with a hidden holdout and a ledger; /grade rounds overlap only in the general idea of measured improvement.
+C5: 0.550 — It is a general optimization method for some tasks, with AGRO worktree, ledger, and guard-shim steps.
+C6: 0.500 — 369 lines with no use.
+C7: 1.000 — The .gitignore claim, the /delegate "no separate ledger" quote, and the linked worktrees CREATE and REMOVE sections match.
+C8: 1.000 — It creates branches and discards changes and is manual-only; audit.md final result says it conforms.
+top_gaps:
+1. C1 — No role in the default workflow.
+2. C3 — No use and no reads since 2026-10-18.
+3. C2 — Only boundary notes name it.
+citation_errors: none
+
+=== skill-builder
+grader: R0-G3
+score: 0.578
+C1: 0.000 — No default workflow source and no AGENTS.md rule sends an agent to the skill.
+C2: 0.500 — .agro/scripts/registry-portability.md:215-217 points to its publishing step, and council :146 lists it as an owner; these are pointers only.
+C3: 0.500 — No use and no reads in the first table, but the first commit is 2026-12-28, so it starts at 0.5.
+C4: 1.000 — No listed replacement covers skill authoring with the AGRO side-effect rule, validation, and trigger tests.
+C5: 0.850 — It maintains the canonical .agro/skills primitives of the control plane, but only for skill-authoring tasks.
+C6: 0.500 — 524 lines with fewer than 5 uses.
+C7: 1.000 — .claude/skills and .agents/skills are symlinks, link-providers.sh supports --check, and both reference files exist.
+C8: 1.000 — No side effect and automatic mode; audit.md final result says it conforms.
+top_gaps:
+1. C1 — No default-workflow step or AGENTS.md rule sends an agent to it.
+2. C2 — Callers only point to it.
+3. C3 — No recorded use yet.
+citation_errors: none
+
+=== supervisor
+grader: R0-G3
+score: 0.875
+C1: 1.000 — It holds § Default advisor workflow, and the anchor names it as a skill that starts and holds an advisor session.
+C2: 1.000 — delegate :239-240, herdr :120-121, and AGENTS.md:125-126 send the reader to its harness folder rules, and the herdr step needs its root block.
+C3: 0.500 — 4 Skill tool uses and 51 reads, inside the 1 to 4 band.
+C4: 1.000 — No replacement covers advisor launch, briefing, bounded monitoring, context budget, and escalation; /herdr covers only pane commands.
+C5: 1.000 — It operates unattended agent sessions on an isolated node.
+C6: 0.500 — 726 lines plus 186 dedicated test lines with 4 uses.
+C7: 1.000 — autoCompactWindow is 400000 in .claude/settings.json:163, docs/harnesses/claude-code.md:68 has the cited section, and the escalate script exists.
+C8: 1.000 — It starts agents and is manual-only; audit.md final result says it conforms.
+top_gaps:
+1. C3 — 4 uses, one below the full anchor.
+2. C6 — 912 lines with fewer than 5 uses.
+3. none
+citation_errors: none

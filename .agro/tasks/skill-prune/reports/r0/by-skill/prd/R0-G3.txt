@@ -1,0 +1,16 @@
+grader: R0-G3
+score: 1.000
+C1: 1.000 — Step 2 of the default advisor workflow (supervisor/SKILL.md:332).
+C2: 1.000 — delegate :109 runs /prd first, and git :295-296 converts the plan with its references/tracker.md; both fail without the skill.
+C3: 1.000 — 14 Skill tool uses.
+C4: 1.000 — No replacement covers the grounded plan, slug rules, and tracker conversion contract.
+C5: 1.000 — It is the planning procedure for most tasks and writes the .agro/tasks contract.
+C6: 1.000 — 369 lines with 14 uses.
+C7: 1.000 — The ste checker path exists, next.sh prints close when Lessons is empty, and the delegate handoff section exists.
+C8: 1.000 — It plans only and hands off to /delegate; audit.md final result says it conforms.
+top_gaps:
+1. none
+2. none
+3. none
+citation_errors: none
+

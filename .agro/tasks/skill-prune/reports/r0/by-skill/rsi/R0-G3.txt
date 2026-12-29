@@ -1,0 +1,16 @@
+grader: R0-G3
+score: 0.398
+C1: 0.000 — No default workflow source and no AGENTS.md rule sends an agent to the skill.
+C2: 0.200 — grade :14 and :445 and improve :11 are boundary notes, and state-machines :316 describes a future gate; no surface tells the reader to run it.
+C3: 0.000 — No use and no reads, with a first commit of 2026-10-18.
+C4: 0.900 — No replacement runs metric loops with a hidden holdout and a ledger; /grade rounds overlap only in the general idea of measured improvement.
+C5: 0.550 — It is a general optimization method for some tasks, with AGRO worktree, ledger, and guard-shim steps.
+C6: 0.500 — 369 lines with no use.
+C7: 1.000 — The .gitignore claim, the /delegate "no separate ledger" quote, and the linked worktrees CREATE and REMOVE sections match.
+C8: 1.000 — It creates branches and discards changes and is manual-only; audit.md final result says it conforms.
+top_gaps:
+1. C1 — No role in the default workflow.
+2. C3 — No use and no reads since 2026-10-18.
+3. C2 — Only boundary notes name it.
+citation_errors: none
+
