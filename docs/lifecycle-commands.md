@@ -1628,9 +1628,9 @@ Before `create` makes or mounts the default folder, it writes the empty marker
 file `<folder>.node-home` next to the folder. The node cannot change the marker,
 because the marker is outside the mounted folder. While the folder and the marker
 exist, `agro workspace create` and `agro harness install --host` refuse the
-folder and each path below it, and `agro workspace list` omits it. This check stops `agro harness install`
-from running a script of the node on the host. `create` writes no marker for a
-folder in `--volume`.
+folder and each path below it, and `agro workspace list` omits it. This check
+stops `agro harness install` from running a script of the node on the host.
+`create` writes no marker for a folder in `--volume`.
 
 For a host path in `--volume`, these rules apply:
 
@@ -1644,8 +1644,9 @@ For a host path in `--volume`, these rules apply:
   folder.
 - Without `--allow-host-home`, `create` refuses a whole host home: `/root`,
   `/home`, `/home/<x>`, `/Users`, and `/Users/<x>`. On the host, `create` also
-  refuses your home, the real path of your home, and each parent of these paths. In a brain container, the CLI
-  does not know the host home, so the CLI refuses only the listed paths.
+  refuses your home, the real path of your home, and each parent of these paths.
+  In a brain container, the CLI does not know the host home, so the CLI refuses
+  only the listed paths.
 
 **Warning:** with `--allow-host-home`, the node can change and delete each file
 in the host home, SSH keys and logins included. Give a folder inside the home
@@ -1703,8 +1704,12 @@ The host folder has this lifecycle:
 
 - `recreate` mounts the same folder again. When the folder is missing,
   `recreate` exits 1 before it stops the node.
-- When the folder is missing, `resume` exits 1 before it starts the node. Docker
-  also does not make the missing folder at a restart, so the node does not start.
+- `resume` always checks the folder. When the folder is missing, `resume` exits 1
+  before it starts the node.
+- When Docker itself restarts the node, no `agro` check runs. On Docker Desktop, the
+  restart can start the node on a new empty folder. On native Linux, the
+  documentation of Docker says that Docker refuses a missing folder. No run
+  confirmed the native Linux case.
 - No verb deletes a host folder. `destroy` removes the container and keeps the
   folder. The next `create` with the same name needs `--volume <folder>`,
   because the default folder has content.
