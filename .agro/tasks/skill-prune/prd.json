@@ -78,8 +78,8 @@
         "`CHANGELOG.md` has an entry for each removal under `## [Unreleased]`."
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed by the advisor on the merged branch: link check exit 0; typecheck and build exit 0; tests 5422 pass, 1 fail: the routing hash, which the approved replay repairs in US-006; git grep finds a removed skill only in retire. Reasoned: docs give one tmux start command without a log file. Worker checked the HERDR_* removal in tmux with a harmless command, not with the real server.",
       "dependsOn": [
         "US-003"
       ],
@@ -93,7 +93,8 @@
         "docs/",
         "README.md",
         "CHANGELOG.md"
-      ]
+      ],
+      "commit": "a1081d1d"
     },
     {
       "id": "US-005",
@@ -107,8 +108,8 @@
         "The diff has no unapproved change."
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Reasoned from the full diff: consequence rule, no flag on rsi and supervisor, flag on release and validate-agro, recover holds the guards, no parser in delegate. Executed: the same gates as US-004.",
       "dependsOn": [
         "US-003"
       ],
@@ -124,7 +125,8 @@
         ".agro/skills/cloudflared/",
         ".agro/skills/ci-status/",
         ".agro/scripts/__tests__/audit-skill-scripts.test.ts"
-      ]
+      ],
+      "commit": "19bef70c"
     },
     {
       "id": "US-006",
@@ -197,14 +199,15 @@
         "No commit of this branch changes the workflow for the proposal."
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Reasoned: each result cites a PR, a file, or the private evidence record. The diff has no workflow edit for the proposal.",
       "dependsOn": [
         "US-003"
       ],
       "files": [
         ".agro/tasks/skill-prune/"
-      ]
+      ],
+      "commit": "58bd36a1"
     }
   ],
   "pr": 1889
