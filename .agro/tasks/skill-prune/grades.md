@@ -109,3 +109,25 @@ Verified finding: `fold-options.md` and `evidence/callers.md` miss an eighth tes
 ## Process deviation
 
 Round 1 and the fold round ran at the same time, so 6 graders ran in parallel. The operator limit is 3 graders at a time. The supervisor repeated the limit on 2026-12-28. Each later round runs alone.
+
+## Pages round 0 — explainer-video with the page reference (skill rubric v2)
+
+Artifact: `.agro/skills/explainer-video/` at `a75929f` on the local branch `page/explainer-video-skill` of the private repository `ryaneggz/pages`. Rubric: `.agro/tasks/skill-builder-eval/rubric-v2.md` at `b6393845`.
+Personas: none. Batch: 3 graders, with no other grader round at the same time. The full reports stay out of this public repository.
+
+| Measure | G1 | G2 | G3 | Mean | SD |
+|---|---:|---:|---:|---:|---:|
+| Full rubric, 14 criteria | 0.284 | 0.281 | 0.282 | 0.282 | 0.002 |
+| Criteria that fit: C1, C2, C4, C14, C18, with weight 0.32 scaled to 1 | 0.855 | 0.855 | 0.847 | 0.853 | 0.005 |
+
+Mean per criterion that fits: C1 1.000 · C2 0.929 · C4 0.387 · C14 1.000 · C18 1.000.
+
+Arithmetic check: all 3 reports ok. Outliers: none.
+
+The rubric measures a skill that teaches skill authoring, so 9 criteria do not fit a video skill. The supervisor accepted the report of both scores. C4 also has 2 of 5 items that only a skill-authoring skill can earn.
+
+Citations: each grader checked more than 40 citations of the page reference and found none false.
+
+Deviation: G2 read the subject files from the working tree, against the read rule. The tree was clean at `a75929f`, so the content is the same, and the report stands.
+
+Decision: repair the verified findings before the PR opens.
