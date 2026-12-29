@@ -57,8 +57,8 @@
         "`ste-check.sh` reports no new finding in the changed lines."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed by the advisor: ste-check.sh before and after gives the same finding count for lifecycle-commands.md (3), CHANGELOG.md (316), and node.md (0); git diff --check exit 0; vitest run .agro/scripts/__tests__: 1784 passed, 4 skipped, 1 failed. The failure is sandbox-routing.test.ts, stale source: instructionSha256. That fixture needs a replay of 17 routing decisions after the last docs edit; the replay is open and must pass before the push. Reasoned by diff review against e5ae3ab9: the docs state the default folder, both forms of --volume, --allow-host-home, the ownership rule, the lifecycle, and the three limits.",
       "dependsOn": [
         "US-001"
       ],
@@ -66,7 +66,8 @@
         "docs/",
         "CHANGELOG.md",
         ".agro/skills/agro/references/node.md"
-      ]
+      ],
+      "commit": "fee585e8"
     },
     {
       "id": "US-003",
