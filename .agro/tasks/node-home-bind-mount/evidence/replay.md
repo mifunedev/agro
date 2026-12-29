@@ -1,4 +1,27 @@
-# Sandbox-routing replay (#1892)
+# Sandbox-routing replays (#1892)
+
+Two paid replays ran. The second one covers the final text. Both had 17 of 17 matches.
+
+## Second replay: the final text
+
+The operator approved one more replay with a cap of 15 USD, because round 5 changed the hashed docs.
+
+- Frozen text: commit `f2d5ba68`. `instructionSha256` is `87a47d2b98ac99d60c859e544cc8b3d745703b4e0d705fbcc8cd31af7d4678f8`. `casesSha256` did not change.
+- Model: `claude-opus-5-5`. Parallelism: 4.
+- Stop rule: before each batch, the spent cost plus the largest case cost for each open case is at most 15 USD. The largest known cost at the start was 0.8365 USD, from the first replay. The rule did not change during the run.
+
+| Batch | Cases | Projected total before the batch (USD) | Cumulative cost (USD) |
+|---|---|---:|---:|
+| 1 | R1 to R4 | 14.22 | 3.3228 |
+| 2 | R5 to R8 | 14.20 | 6.5185 |
+| 3 | R9 to R12 | 14.05 | 9.6869 |
+| 4 | R13 to R17 | 13.87 | 13.6295 |
+
+Result: 17 of 17 cases match the oracles. Each case ran one time, with no error and no timeout. The records are in `replay/`.
+
+## First replay: the text of round 3
+
+The records are in `replay/first/`.
 
 The operator approved one paid replay with a cap of 14 USD on 2026-12-29. The supervisor relayed the approval.
 

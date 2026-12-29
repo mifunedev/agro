@@ -932,7 +932,7 @@ The control covers `agro harness install --host`. No control ran for `t3-mobile`
 - The third run compared the file names after `resume`, not the file contents.
 - The refusal of `agro harness install --host` ran live with `--path` and with the recorded root, not with `--workspace` or with a linked default workspace. That run used a folder that the script made, not the home of a running node.
 - The sixth run used code from before the last fixes of round 5. Only unit tests cover the dangling link into the tree, the linked control folder, and the user home as the current folder of `npm` and `npx`.
-- `agro vendor` has no check of the nodes tree.
+- The refusal of `agro vendor` did not run live. Only unit tests cover it.
 - The second run did not repeat each check of the first run, and did not read the files in the fork.
 - The `harness` case used a folder with one file that the advisor wrote, not a checkout from `agro workspace create`.
 
