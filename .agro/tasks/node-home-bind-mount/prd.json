@@ -31,7 +31,7 @@
       ],
       "priority": 1,
       "passes": false,
-      "notes": "Executed by the advisor in the task worktree at e5ae3ab9: pnpm run typecheck exit 0; vitest --shard=1/2 exit 0 (2567 passed, 1 skipped); vitest --shard=2/2 exit 0 (2950 passed, 7 skipped). Red test: with the six production files of dab68f54, 23 tests of hands-docker.test.ts fail and docker-provider.test.ts does not load, exit 1. Each criterion has a test in the blocks docker provider host folder home and agro node with the home in a host folder. Reasoned by diff review: no path deletes a host folder or passes one to docker volume rm. Not yet executed: a real node (US-003). Reopened: the security review found that a default node home can pass as a trusted host workspace, and /simplify gave five cleanups. Round 1 repair 94d1ed9b and ebb47b77. Executed by the advisor: typecheck exit 0; vitest run --shard=1/2 exit 0 (2575 passed, 1 skipped); --shard=2/2 exit 1 (2958 passed, 7 skipped, 1 failed: the stale routing fixture). A second scratch node run: marker written, workspace create and list refuse the node home, in-use refusal, recreate, fork, destroy. Unit test only: the refusal of agro harness install --host. Reopened, round 2: /code-review findings.",
+      "notes": "Executed by the advisor in the task worktree at e5ae3ab9: pnpm run typecheck exit 0; vitest --shard=1/2 exit 0 (2567 passed, 1 skipped); vitest --shard=2/2 exit 0 (2950 passed, 7 skipped). Red test: with the six production files of dab68f54, 23 tests of hands-docker.test.ts fail and docker-provider.test.ts does not load, exit 1. Each criterion has a test in the blocks docker provider host folder home and agro node with the home in a host folder. Reasoned by diff review: no path deletes a host folder or passes one to docker volume rm. Not yet executed: a real node (US-003). Reopened: the security review found that a default node home can pass as a trusted host workspace, and /simplify gave five cleanups. Round 1 repair 94d1ed9b and ebb47b77. Executed by the advisor: typecheck exit 0; vitest run --shard=1/2 exit 0 (2575 passed, 1 skipped); --shard=2/2 exit 1 (2958 passed, 7 skipped, 1 failed: the stale routing fixture). A second scratch node run: marker written, workspace create and list refuse the node home, in-use refusal, recreate, fork, destroy. Unit test only: the refusal of agro harness install --host. Reopened, round 2: /code-review findings. Round 2 repair dee1f362. Executed by the advisor: typecheck exit 0; shard 1 exit 0 (2578 passed); shard 2 exit 1 (2971 passed, 1 failed: the stale routing fixture); a third scratch node run. Not accepted: the second review pass found two defects, see Lessons.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/lib/hands/docker-provider.ts",
@@ -46,7 +46,7 @@
         ".agro/cli/src/lib/host-workspace.ts",
         ".agro/cli/src/commands/self-upgrade.ts"
       ],
-      "commit": "ebb47b77",
+      "commit": "dee1f362",
       "rounds": 2
     },
     {
@@ -95,5 +95,6 @@
       ],
       "commit": "fbb0bbc3"
     }
-  ]
+  ],
+  "blocked": "Paused for compaction by supervisor direction. Two decisions: (1) US-001 needs repair round 3 for two findings of the second review, and rounds is already 2; (2) the sandbox-routing fixture needs a paid replay of 17 cases, about 13 USD, after the last docs edit. Clear this field to resume."
 }
