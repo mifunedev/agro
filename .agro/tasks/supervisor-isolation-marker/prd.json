@@ -76,5 +76,6 @@
       "commit": "48bcd1fc07f7959871a5f42b1ca24ce8245c52c3"
     }
   ],
-  "pr": 1897
+  "pr": 1897,
+  "blocked": "paused for supervisor compaction; resume from brief.md"
 }
