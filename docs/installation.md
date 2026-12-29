@@ -368,7 +368,7 @@ To remove `desktop`:
 
 One mount at `/home/mifune` holds every agent login, the GitHub CLI token, the
 SSH keys, shell history, and every install. For a new docker
-node on the host, the mount is the host folder `~/.agro/workspaces/<name>` by
+node on the host, the mount is the host folder `~/.agro/nodes/<name>` by
 default. `agro node create --volume` selects another folder or a volume. See
 [The home of a docker node](lifecycle-commands.md#the-home-of-a-docker-node). For a
 registry sandbox, the default mount is the Docker named volume

@@ -156,8 +156,8 @@ Write a console node index without `#`; an unquoted `#7` starts a shell comment.
 
 [The home of a docker node](../../../../docs/lifecycle-commands.md#the-home-of-a-docker-node) owns the rules.
 
-- On the host, `agro node create --provider docker` without `--volume` uses the host folder `${AGRO_HOME:-~/.agro}/workspaces/<name>`.
-  The CLI makes a missing folder and refuses a folder with content.
+- On the host, `agro node create --provider docker` without `--volume` uses the host folder `${AGRO_HOME:-~/.agro}/nodes/<name>`.
+  The CLI makes a missing folder and refuses a folder with content or a symbolic link.
 - In a brain container without `--volume`, and for each `fork`, the home is the named volume `<name>_workspace`.
 - `--volume <volume>` mounts an existing volume. `--volume <absolute path>` mounts an existing folder on the Docker host.
 - Add `--allow-host-home` only on an explicit operator request for that path. The node can then change each file in the host home.
@@ -165,7 +165,7 @@ Write a console node index without `#`; an unquoted `#7` starts a shell comment.
 - If the CLI prints a `chown` command, report the command to the operator. Do not run the command.
 - No verb deletes a host folder. After a destroy, report the folder path to the operator. Do not delete the folder.
   The next create with that name needs `--volume <folder>`.
-- The file `<folder>.node-home` marks a default folder as a node home. The host workspace commands refuse that folder. Do not delete the marker.
+- The node can write to its home. Do not give `--volume` a folder whose scripts the host runs, for example a host workspace.
 
 ### Put a project on an existing node
 

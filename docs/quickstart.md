@@ -35,7 +35,7 @@ agro node create --provider docker --name <name> --profile brain
 ```
 
 The brain runs the published image and needs no project checkout. Its home is the
-host folder `~/.agro/workspaces/<name>`. See
+host folder `~/.agro/nodes/<name>`. See
 [Installation → Create the sandbox](./installation.md#create-the-sandbox).
 
 ## 3. Enter the sandbox

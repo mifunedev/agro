@@ -690,7 +690,8 @@ agro workspace list --json                # the same rows as JSON
   workspace that `harnessRoot` names. An empty registry prints one hint that
   names `agro workspace create`.
 - `create` refuses a target directory equal to the state home `~/.agro`.
-- `create` refuses the default home folder of a docker node, and `list` omits it.
+- `create` refuses a path in `~/.agro/nodes`, and `list` omits a link into it. See
+  [The home of a docker node](#the-home-of-a-docker-node).
   See [the home of a docker node](#the-home-of-a-docker-node).
 
 `agro harness install --host` creates no workspace. The command resolves an
@@ -1616,7 +1617,7 @@ selects the home:
 
 | Where `create` runs | `--volume` | Home |
 |---|---|---|
-| on the host | absent | the host folder `~/.agro/workspaces/<name>`, or `$AGRO_HOME/workspaces/<name>` when `AGRO_HOME` has a value |
+| on the host | absent | the host folder `~/.agro/nodes/<name>`, or `$AGRO_HOME/nodes/<name>` when `AGRO_HOME` has a value |
 | in a brain container | absent | the named volume `<name>_workspace` |
 | on the host or in a brain container | a volume name | that existing volume |
 | on the host or in a brain container | an absolute path | that folder on the Docker host |
@@ -1624,13 +1625,11 @@ selects the home:
 `create` makes the default folder when the folder is missing. For a host folder,
 `create` prints `home folder: <path>`. A node that exists keeps its volume.
 
-Before `create` makes or mounts the default folder, it writes the empty marker
-file `<folder>.node-home` next to the folder. The node cannot change the marker,
-because the marker is outside the mounted folder. While the marker exists,
-`agro workspace create` and `agro harness install --host` refuse the folder and
-each path below it, and `agro workspace list` omits it. This check
-stops `agro harness install` from running a script of the node on the host.
-`create` writes no marker for a folder in `--volume`.
+The node homes have their own folder, because the host runs scripts from
+`~/.agro/workspaces` and a node can write to its home. When a host command needs a
+project or a harness root, the command refuses a path in `~/.agro/nodes`, also
+through a link. `agro vendor` has no such check. Do not run `agro vendor` in a
+node home.
 
 For a host path in `--volume`, these rules apply:
 
@@ -1652,9 +1651,9 @@ For a host path in `--volume`, these rules apply:
 in the host home, SSH keys and logins included. Give a folder inside the home
 instead.
 
-**Warning:** when the folder in `--volume` is a host checkout, the node can change
-files that the host later runs, for example scripts and git hooks. Do not give a
-checkout that you use on the host.
+**Warning:** the node can write to a folder in `--volume`, and AGRO does not protect
+the host from that folder. Do not give a folder whose scripts or git hooks the host
+runs, for example a host workspace.
 
 The content of the folder sets the owner:
 
@@ -1684,9 +1683,8 @@ The host folder has three limits:
 2. **`fork` always makes a named volume.** `fork` copies the home into
    `<new>_workspace`, also on the host and also from a host folder.
 3. **The default folder must be empty.** `create` refuses the default folder when
-   the folder has content. For example, a node with the name `harness` conflicts with
-   the `agro workspace` checkout `~/.agro/workspaces/harness`. Use another node
-   name, or give `--volume`.
+   the folder has content or is a symbolic link. Use another node name, or give the
+   real path with `--volume`. `~/.agro` and `~/.agro/nodes` can be links.
 
 The checks have these known limits:
 
@@ -1716,9 +1714,8 @@ The host folder has this lifecycle:
   because the default folder has content.
 - `--keep-volume` has no effect on the host folder of a brain. For a hand or a
   base, `--keep-volume` exits 1.
-- No verb deletes the marker. The marker blocks the path until you delete the file.
-- To delete the data, first destroy the node. Then remove the folder on the host,
-  and last the marker `<folder>.node-home`. The deletion is permanent.
+- To delete the data, first destroy the node. Then remove the folder on the host.
+  The deletion is permanent.
 
 ## Apps and domains: `agro app` and `agro domain`
 
