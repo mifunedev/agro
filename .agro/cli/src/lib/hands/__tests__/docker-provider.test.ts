@@ -5579,30 +5579,35 @@ describe("docker provider host folder home", () => {
     expect(argv).toContain(`agro.hand.volume=${PATH_HOME}`);
   });
 
-  it.each([
-    ["exited", ["start"]],
-    ["paused", ["unpause"]],
-  ])("resume of a node that is %s checks the folder before the start", async (state, [verb]) => {
-    const script = (): Script => ({ [inspect("alpha")]: labeled({ state }), [key(verb, ID)]: ok(), [probe(ID)]: ok() });
+  it("resume of a stopped node on the host checks the folder before the start", async () => {
+    const script = (): Script => ({ [inspect("alpha")]: labeled({ state: "exited" }), [key("start", ID)]: ok(), [probe(ID)]: ok() });
     const present = setup(script(), {}, { [PATH_HOME]: FOLDER });
     expect(await present.provider.resume("alpha")).toEqual({ ok: true, value: undefined });
     const missing = setup(script());
     expect(await missing.provider.resume("alpha")).toEqual({ ok: false, error: `the home folder ${PATH_HOME} of hand alpha is missing on the host` });
-    expect(missing.calls.some((c) => c.args[0] === verb)).toBe(false);
+    expect(missing.calls.some((c) => c.args[0] === "start")).toBe(false);
   });
 
-  it("resume in a brain container probes the folder before the start", async () => {
+  it("resume of a paused node on the host unpauses the node when the folder is missing", async () => {
+    const { provider, calls } = setup({ [inspect("alpha")]: labeled({ state: "paused" }), [key("unpause", ID)]: ok(), [probe(ID)]: ok() });
+    expect(await provider.resume("alpha")).toEqual({ ok: true, value: undefined });
+    expect(calls.some((c) => key(...c.args) === key("unpause", ID))).toBe(true);
+  });
+
+  it("resume in a brain container starts the node and runs no helper container", async () => {
     const { provider, calls } = setup(
       {
         ...brainNets("agro-sbx-local_default"),
         [inspect("alpha")]: labeled({ state: "exited", mode: "container" }),
         [key(...folderProbeArgv(PATH_HOME))]: { status: 1 },
+        [key("start", ID)]: ok(),
+        [probe(ID)]: ok(),
       },
       { inContainer: () => true },
     );
-    expect((await provider.resume("alpha")).ok).toBe(false);
-    expect(dockerRuns(calls)).toEqual([folderProbeArgv(PATH_HOME)]);
-    expect(calls.some((c) => c.args[0] === "start")).toBe(false);
+    expect(await provider.resume("alpha")).toEqual({ ok: true, value: undefined });
+    expect(dockerRuns(calls)).toEqual([]);
+    expect(calls.some((c) => key(...c.args) === key("start", ID))).toBe(true);
   });
 
   it("recreate exits before it stops the node when the folder is missing", async () => {

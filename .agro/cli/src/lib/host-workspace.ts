@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, st
 import { dirname, join, resolve } from "node:path";
 import { NAMES, REGISTRY_SUBDIR } from "./layout.js";
 import { spawnRunner, type LifecycleRunner, type RunResult } from "./execution/runner.js";
-import { isNodeHome, nodeHomeMarker, workspacesRoot } from "./host-config.js";
+import { isNodeHome, removeStaleNodeHomeMarkers, workspacesRoot } from "./host-config.js";
 import { SANDBOX_NAME_PATTERN } from "./registry.js";
 import { isDirectory } from "./project.js";
 
@@ -92,7 +92,7 @@ export function ensureHostWorkspace(
 
   const stats = statSync(root, { throwIfNoEntry: false });
   if (stats === undefined) {
-    rmSync(nodeHomeMarker(root), { force: true });
+    removeStaleNodeHomeMarkers(root);
     mkdirSync(dirname(root), { recursive: true });
     cloneInto(root, run, root, ref);
     return { root, action: "cloned" };

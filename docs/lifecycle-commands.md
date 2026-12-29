@@ -1704,10 +1704,11 @@ The host folder has this lifecycle:
 
 - `recreate` mounts the same folder again. When the folder is missing,
   `recreate` exits 1 before it stops the node.
-- `resume` always checks the folder. When the folder is missing, `resume` exits 1
-  before it starts the node.
-- When Docker itself restarts the node, no `agro` check runs. On Docker Desktop, the
-  restart can start the node on a new empty folder. On native Linux, the
+- On the host, `resume` checks the folder of a stopped node. When the folder is
+  missing, `resume` exits 1 before it starts the node.
+- `resume` does no check for a paused node or in a brain container. When Docker
+  itself restarts the node, no `agro` check runs. Without the check, Docker Desktop
+  can start a stopped node on a new empty folder. On native Linux, the
   documentation of Docker says that Docker refuses a missing folder. No run
   confirmed the native Linux case.
 - No verb deletes a host folder. `destroy` removes the container and keeps the

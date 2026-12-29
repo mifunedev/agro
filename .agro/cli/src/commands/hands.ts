@@ -516,7 +516,8 @@ of the source into the new volume <new>_workspace. The fork keeps the CPU
 and memory limits of the source unless --spec, --cpus, or --memory is given.
 \`pause\` runs \`docker stop\`.
 \`resume\` runs \`docker start\`, or \`docker unpause\` for a paused container.
-It exits 1 first when the host folder of the home is missing.
+For a stopped node on the host, it exits 1 first when the host folder of the
+home is missing.
 \`destroy\` runs \`docker rm -f\` and asks for confirmation unless --yes is
 given. It also removes the mounted home volume when the volume labels
 ${HAND_LABEL} and agro.hand.name=<name> name the hand and --volume did

@@ -8,6 +8,7 @@ import {
   readFileSync,
   realpathSync,
   renameSync,
+  rmSync,
   statSync,
   unlinkSync,
   writeFileSync,
@@ -127,6 +128,12 @@ export function isNodeHome(path: string): boolean {
   const folders = withAncestors(resolve(path));
   const nearest = folders.find((folder) => existsSync(folder)) ?? "/";
   return [...folders, ...withAncestors(realpathSync(nearest))].some((folder) => existsSync(folder) && existsSync(nodeHomeMarker(folder)));
+}
+
+export function removeStaleNodeHomeMarkers(path: string): void {
+  for (const folder of withAncestors(resolve(path))) {
+    if (!existsSync(folder)) rmSync(nodeHomeMarker(folder), { force: true });
+  }
 }
 
 function withAncestors(path: string): string[] {

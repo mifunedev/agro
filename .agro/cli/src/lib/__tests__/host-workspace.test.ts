@@ -199,4 +199,26 @@ describe("the home of a docker node", () => {
     expect(listHostWorkspaces(env, stateHome)).toEqual(["alpha"]);
     expect(resolveExistingWorkspace("agro", root, env, stateHome)).toEqual({ ok: true, root });
   });
+
+  it("no longer blocks a path below the folder when the folder is gone", () => {
+    const { stateHome, root: gone, marker, env } = nodeHome("foo");
+    rmSync(gone, { recursive: true });
+    const root = join(gone, "sub");
+
+    expect(ensureHostWorkspace(root, fakeRunner().run)).toEqual({ root, action: "cloned" });
+    expect(existsSync(marker)).toBe(false);
+    expect(ensureHostWorkspace(root, fakeRunner().run)).toEqual({ root, action: "reused" });
+    expect(resolveExistingWorkspace("agro", root, env, stateHome)).toEqual({ ok: true, root });
+  });
+
+  it("keeps the marker of an existing folder above a missing path with a stale marker", () => {
+    const { root, marker } = nodeHome("foo");
+    const stale = join(root, "gone.node-home");
+    writeFileSync(stale, "");
+    const runner = fakeRunner();
+
+    expect(() => ensureHostWorkspace(join(root, "gone", "sub"), runner.run)).toThrow("belongs to the home of a docker node");
+    expect(runner.calls).toEqual([]);
+    expect([existsSync(marker), existsSync(stale)]).toEqual([true, true]);
+  });
 });

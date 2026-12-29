@@ -1917,7 +1917,10 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
         "resume",
         ref,
         (container) => [container.state === "paused" ? ["unpause", container.id] : ["start", container.id]],
-        (container) => (container.hostFolder === undefined ? OK : requireHome(container, { socket: container.socket, home: container.hostFolder })),
+        (container) =>
+          container.hostFolder === undefined || container.state === "paused" || deps.inContainer()
+            ? OK
+            : requireHome(container, { socket: container.socket, home: container.hostFolder }),
       );
       if (!resumed.ok) return resumed;
       return profileOf(resumed.value) === "base" ? OK : waitForSshd(resumed.value.id, resumed.value.handName);
