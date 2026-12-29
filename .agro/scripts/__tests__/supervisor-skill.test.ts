@@ -173,12 +173,14 @@ describe("supervisor resource guard", () => {
       "code `2`",
       "free -h",
       "df -h /",
-      "Tier-1 reclaim",
       "Herdr",
       "Survivability priority",
       "OOM-priority",
     ]) {
       expect(section).toContain(marker);
     }
+    expect(section.replace(/\s+/g, " ")).toContain(
+      "Remove regenerable build caches and `/tmp` caches older than 24 hours without disturbing running Herdr tabs or sessions.",
+    );
   });
 });
