@@ -1951,8 +1951,7 @@ function imageRoute(bin: string, hand: Hand, route: HandRoute, target: string): 
   const keepsImage = `${bin} node recreate keeps the image of the node`;
   if (hand.profile === "brain" && route.providerId === "console") return consoleBrainImageRoute(name);
   if (hand.profile === "brain" && route.providerId === "docker") {
-    const replaceBrain = dockerBrainImageRoute(bin, name).replace("<volume>", hand.hostFolder ?? "<volume>");
-    return `on the host: ${bin} update --version ${target}, then ${replaceBrain}; ${keepsImage}`;
+    return `on the host: ${bin} update --version ${target}, then ${dockerBrainImageRoute(bin, name, hand.hostFolder)}; ${keepsImage}`;
   }
   const flags = `--provider ${route.providerId}${route.operator ? " --operator" : ""}`;
   const [homeOnDestroy, mountHome] =

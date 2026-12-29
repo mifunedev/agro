@@ -323,10 +323,10 @@ function stageRunningVersion(home: string, version: string, deps: SelfUpgradeDep
   }
 }
 
-export function dockerBrainImageRoute(bin: string, name: string): string {
+export function dockerBrainImageRoute(bin: string, name: string, home = "<volume>"): string {
   return (
     `copy the flags of the brain (spec, cpus, memory, and desc) from ${bin} node list --json; ` +
-    `then ${bin} node destroy ${name} --provider docker --keep-volume, then ${bin} node create --provider docker --name ${name} --profile brain --volume <volume>`
+    `then ${bin} node destroy ${name} --provider docker --keep-volume, then ${bin} node create --provider docker --name ${name} --profile brain --volume ${home}`
   );
 }
 
@@ -353,7 +353,7 @@ function stagedUpdate(opts: SelfUpgradeOptions, deps: SelfUpgradeDeps, io: SelfU
         `next (docker brain, on the host): ${bin} update --version ${target}, then ${dockerBrainImageRoute(bin, name)}\n` +
         `next (console brain): ${consoleBrainImageRoute(name)}\n` +
         `next (hand, from its brain): ${bin} update --version ${target}, then ${bin} node fetch ${name} --provider <provider> --project <owner>/<repo> for each project; ` +
-        `destroy deletes the hand home, so push or fetch any other work first; ` +
+        `destroy deletes a home volume and keeps a host folder, so push or fetch any other work first; ` +
         `copy the flags of the hand (spec, profile, desc, and app options) from ${bin} node list --json; ` +
         `then ${bin} node destroy ${name} --provider <provider>, then ${bin} node create --provider <provider> --name ${name} --project <owner>/<repo>\n`,
     );

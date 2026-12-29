@@ -438,7 +438,7 @@ agro update: NEEDS-IMAGE: agro <version> needs baselayer contract <N>; this node
 next: agro node recreate keeps the image of the node; replace the node to get a new image
 next (docker brain, on the host): agro update --version <version>, then copy the flags of the brain (spec, cpus, memory, and desc) from agro node list --json; then agro node destroy <name> --provider docker --keep-volume, then agro node create --provider docker --name <name> --profile brain --volume <volume>
 next (console brain): <name> is a console brain and keeps its image; a new image means moving the work off the brain and replacing the brain, with operator approval
-next (hand, from its brain): agro update --version <version>, then agro node fetch <name> --provider <provider> --project <owner>/<repo> for each project; destroy deletes the hand home, so push or fetch any other work first; copy the flags of the hand (spec, profile, desc, and app options) from agro node list --json; then agro node destroy <name> --provider <provider>, then agro node create --provider <provider> --name <name> --project <owner>/<repo>
+next (hand, from its brain): agro update --version <version>, then agro node fetch <name> --provider <provider> --project <owner>/<repo> for each project; destroy deletes a home volume and keeps a host folder, so push or fetch any other work first; copy the flags of the hand (spec, profile, desc, and app options) from agro node list --json; then agro node destroy <name> --provider <provider>, then agro node create --provider <provider> --name <name> --project <owner>/<repo>
 ```
 
 `<name>` is `SANDBOX_NAME` of the node, else the literal `<name>`. A

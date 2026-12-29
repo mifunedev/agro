@@ -5221,16 +5221,13 @@ describe("docker provider host folder home", () => {
   const HOST_NET = ["-p", "127.0.0.1::22"];
   const REWRITTEN = "/run/desktop/mnt/host/wsl/docker-desktop-bind-mounts/Ubuntu/0f";
   const bound = (source = PATH_HOME) => ({ Type: "bind", Source: source, Destination: "/home/sandbox", RW: true });
-  const labelUsers = (folder: string) => key("ps", "-a", "--filter", `label=agro.hand.volume=${folder}`, "--format", "{{.Names}}");
-  const mountUsers = (folder: string) =>
-    key("ps", "-a", "--no-trunc", "--filter", `volume=${folder}`, "--format", "{{.Names}}\t{{.Mounts}}");
-  const unused = (folder: string): Script => ({ [labelUsers(folder)]: ok(""), [mountUsers(folder)]: ok("") });
+  const FOLDER_USERS = key("ps", "-a", "--no-trunc", "--format", '{{.Names}}\t{{.Label "agro.hand.volume"}}\t{{.Mounts}}');
   const cliProbe = key("exec", "--user", "sandbox", "alpha", "test", "-x", "/home/sandbox/.local/bin/agro");
   const argvOf = (folder: string, network = HOST_NET, profile: Profile = "hand") =>
     withHomeFolder(runArgv("alpha", "n4", network, IMAGE, profile), "alpha_workspace", folder);
   const folderScript = (folder = PATH_HOME, extra: Script = {}): Script =>
     createScript("alpha", {
-      ...unused(folder),
+      [FOLDER_USERS]: ok("other\tmounted\tother_data\n"),
       [key(...prepareArgv(folder))]: ok(),
       [key(...argvOf(folder))]: ok(`${ID}\n`),
       [cliProbe]: ok(),
@@ -5438,12 +5435,12 @@ describe("docker provider host folder home", () => {
     expect(nodeRuns(calls)).toEqual([argvOf(volume)]);
   });
 
-  it.each<[string, Script, string]>([
-    ["the label", { [labelUsers(PATH_HOME)]: ok("beta\n") }, "beta"],
-    ["the mount", { [mountUsers(PATH_HOME)]: ok(`web\t/etc/web,${PATH_HOME}\n`) }, "web"],
-    ["both", { [labelUsers(PATH_HOME)]: ok("beta\n"), [mountUsers(PATH_HOME)]: ok(`beta\t${PATH_HOME}\nweb\t${PATH_HOME}\n`) }, "beta, web"],
+  it.each<[string, string, string]>([
+    ["the label", `beta\t${PATH_HOME}\t${REWRITTEN}\n`, "beta"],
+    ["the mount", `web\t\t/etc/web,${PATH_HOME}\n`, "web"],
+    ["both", `web\t\t${PATH_HOME}\nbeta\t${PATH_HOME}\t${PATH_HOME}\nnear\t${PATH_HOME}2\t${PATH_HOME}/sub\n`, "beta, web"],
   ])("refuses a folder that a container uses by %s", async (_, users, names) => {
-    const { provider, calls } = setup(folderScript(PATH_HOME, users), {}, { [PATH_HOME]: FOLDER });
+    const { provider, calls } = setup(folderScript(PATH_HOME, { [FOLDER_USERS]: ok(users) }), {}, { [PATH_HOME]: FOLDER });
     expect(await provider.create({ name: "alpha", volume: PATH_HOME }, silent)).toEqual({
       ok: false,
       error: `refusing to mount host folder ${PATH_HOME}: it is in use by ${names}; remove the container and keep the folder: docker rm -f <container> for a hand, or on the host, agro node destroy <name> --provider docker for a brain and agro node destroy <name> --keep-volume for a registered sandbox`,
@@ -5452,7 +5449,7 @@ describe("docker provider host folder home", () => {
   });
 
   it("ignores a container that mounts another source at the same path in the container", async () => {
-    const { provider } = setup(folderScript(PATH_HOME, { [mountUsers(PATH_HOME)]: ok("web\tweb_data\n") }), {}, { [PATH_HOME]: FOLDER });
+    const { provider } = setup(folderScript(PATH_HOME, { [FOLDER_USERS]: ok("web\t\tweb_data\n") }), {}, { [PATH_HOME]: FOLDER });
     expect((await provider.create({ name: "alpha", volume: PATH_HOME }, silent)).ok).toBe(true);
   });
 

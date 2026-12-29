@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type { LifecycleRunner, RunResult } from "../../lib/execution/runner.js";
 import {
   BRAIN_FORMAT,
+  FOLDER_USERS_FORMAT,
   INSPECT_FORMAT,
   LIST_FORMAT,
   MOUNTS_FORMAT,
@@ -177,9 +178,8 @@ function fakeDocker(options: FakeOptions = {}) {
     if (first === "image" && second === "inspect" && options.imageMissing) return { status: 1, stderr: "Error: No such image\n" };
     if (first === "context" && second === "inspect") return ok("unix:///var/run/docker.sock\n");
     if (first === "ps" && args.some((arg) => arg.startsWith("volume="))) return ok(options.volumeUsers ?? "");
-    const folderUsed = args.find((arg) => arg.startsWith("label=agro.hand.volume="))?.slice("label=agro.hand.volume=".length);
-    if (first === "ps" && folderUsed !== undefined) {
-      return ok(hands.filter((hand) => hand.hostFolder === folderUsed).map((hand) => `${hand.name}\n`).join(""));
+    if (first === "ps" && args.includes(FOLDER_USERS_FORMAT)) {
+      return ok(hands.map((hand) => `${hand.name}\t${hand.hostFolder ?? ""}\t\n`).join(""));
     }
     if (first === "ps" && args.includes("-q")) return ok(hands.map((hand) => hand.id).join("\n"));
     if (first === "ps") {
