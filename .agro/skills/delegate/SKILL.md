@@ -132,11 +132,13 @@ approval, ask the operator and stop. With `--dry-run`, do none of these steps.
    Start at the first missing step. Do not repeat a completed step:
    - Issue: `branchName` in `prd.json` holds `<N>`. If `prd.json` is missing,
      search the open issues for this task before you open an issue.
-   - Branch: if the task branch exists locally or on `origin`, check out that
-     branch.
-   - PR: if `gh pr list --head <branchName>` shows a PR, use that PR.
-2. Write the PR number to `pr` in `prd.json`.
-3. Continue with § Task lifecycle: run the claim, then the first wave.
+   - Branch: if the task branch exists locally or on `origin`, do the
+     tracked-files check of step 2 of that section. Then check out that branch.
+   - PR: run `gh pr list --head <branchName> --state all`. If the PR is open,
+     use that PR. If `pr` is missing, write and commit `pr` as in step 4 of that
+     section. For a merged or closed PR, open no second PR and ask the
+     operator.
+2. Continue with § Task lifecycle: run the claim, then the first wave.
 
 ## Dispatch record
 

@@ -16,4 +16,4 @@ Emit `PRS-AUDIT-COMPLETE` only after successful classification of every selected
 
 `--deep` is a separate bounded escalation for at most five CI-failing, conflicting, or changes-requested PRs. It cannot alter baseline classification. Diff correctness is outside audit scope; do not invent a review command.
 
-This route writes nothing to GitHub. For a write, give the operator the command from the write table in [`SKILL.md`](../SKILL.md), with the same options, then stop. Never call `gh pr ready` or merge.
+This route writes nothing to GitHub. For a write, give the operator the command from the write table in [`SKILL.md`](../SKILL.md), then stop. Copy only `--repo`, `--label`, `--author` or `--mine`, `--base`, and `--stale-days` from this audit. Never call `gh pr ready` or merge.

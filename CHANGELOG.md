@@ -15,6 +15,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 - **BREAKING:** Type `/behavioral-training`, `/explainer-video`, `/release`, `/rsi`, `/supervisor`, or `/validate-agro` to start it; an agent cannot start these six skills ([#1887](https://github.com/mifunedev/agro/pull/1887)).
 - Move the GitHub writes of `/audit`, the Docker reclaim of `/health-check`, and the Herdr steps of `/recover` to the manual `/audit-apply`, `/health-check-reclaim`, and `/recover-execute` ([#1887](https://github.com/mifunedev/agro/pull/1887)).
 - Let an agent load `/compact-handoff` automatically, because the skill only prints text ([#1887](https://github.com/mifunedev/agro/pull/1887)).
+- Stop `git fetch` in `/audit drift`, which now reports the time of the last fetch with each result ([#1887](https://github.com/mifunedev/agro/pull/1887)).
 
 ### Removed
 

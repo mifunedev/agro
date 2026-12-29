@@ -329,6 +329,9 @@ approval rule.
    gh pr create --draft --base $BASE --title "FROM <prefix>/<N>-<slug> TO $BASE" --body-file <pr-body.md>
    ```
 
+   Write the PR number to `pr` in `prd.json`, because `next.sh` blocks without
+   this number. Commit `prd.json` and do not push this commit.
+
 The advisor commits each accepted story to this branch and does not push it.
 After step 3, the advisor pushes the task branch only when
 `bash .agro/skills/delegate/scripts/next.sh` prints `push`.

@@ -329,7 +329,9 @@ run branch is the only trusted state. Read nothing else.
 1. The operator runs [`/prd`](../prd/SKILL.md) with one story for the whole run:
    `US-001 Run <N> loops on <scope-paths>`. The criteria are binary. The ledger
    has `<N>` loop rows. The evaluator diff exits 0. The metric and the holdout
-   rerun on the task branch and match the current best.
+   rerun on the task branch and match the current best. Write in
+   `## Out of Scope` of the plan: "`/delegate` does not run `US-001`. The
+   operator types `/rsi`."
 2. The operator approves `prd.md` for `/rsi`, and asks only for
    [`/git` § Draft PR for a task](../git/SKILL.md#draft-pr-for-a-task).
 3. The agent does the steps of that section. The steps open the issue, create
@@ -360,8 +362,8 @@ own `--slug`. Each run then writes its own ledger.
 - Never edit `.agro/skills/rsi/`.
 - Never edit an evaluator path.
 - Never edit a path outside `<scope-paths>`.
-- Never push, never open a PR, and never create an issue. The operator continues
-  with `/git`.
+- During the loops, never push, never open a PR, and never create an issue. The
+  operator continues with `/git`.
 - Never write `prd.json` on the local path.
 - Version 1 does not improve the improver. The procedure and the evaluator stay
   fixed for the whole run.
