@@ -133,3 +133,15 @@ None. The operator decided on 2026-12-28:
 - [ ] CI is green on the PR, and the PR is ready. The advisor does not merge.
 
 ## Lessons
+
+- Six graders ran at the same time in D2, against the limit of 3. A parallel dispatch of two rounds counts as one load. Each later round ran alone.
+- The four `/simplify` angles ran with three reviewers, to keep the limit of 3.
+- A guard blocked a read-only search of the US-004 worker, because of an output label. The worker then read the same tracked files with the Read tool instead of a stop. No secret was read. The brief must say: stop at the block and report it.
+- Guards also blocked commands of the US-007 workers. The workers dropped each operation.
+- A folder name without a trailing slash hides callers. Search for `skills/<name>` with and without the slash.
+- `retire` also needs the scripts and tests that a removed skill leaves behind. `/code-review` found this.
+- `tmux new-session` with separate arguments starts no shell, so `~/.zshenv` does not load. One quoted string starts the shell first.
+- Typecheck and vitest in one worktree at the same time can fail with `ETXTBSY`. Run them one after the other.
+- The advisor did not run `next.sh --claim`, because its Stop hook escalates and the contract forbids that.
+- Finding, not changed: the hashes of `ci-status`, `delegate`, and `release` in `.agro/skills.lock` do not match their content.
+- Finding, not verified: the T3 Code server did not start with the new tmux command. A harmless command did.

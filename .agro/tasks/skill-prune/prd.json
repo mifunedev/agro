@@ -160,14 +160,15 @@
         "At most 3 graders in 1 batch score the skill with `.agro/tasks/skill-builder-eval/rubric-v2.md` before the PR opens."
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed: https://github.com/ryaneggz/pages/pull/142 is open and ready, with commits f6faef5, a75929f, and b980ebf there. Three graders in 1 batch scored a75929f before the PR opened: full rubric 0.282, criteria that fit 0.853. Reasoned: each grader checked more than 40 citations and found none false. Not verified: a page built with the procedure, because no browser starts on this node.",
       "dependsOn": [
         "US-003"
       ],
       "files": [
         ".agro/tasks/skill-prune/"
-      ]
+      ],
+      "commit": "a6ba026a"
     },
     {
       "id": "US-008",
@@ -210,5 +211,6 @@
       "commit": "58bd36a1"
     }
   ],
-  "pr": 1889
+  "pr": 1889,
+  "blocked": "US-008 needs the operator to merge https://github.com/ryaneggz/pages/pull/142. After the merge: remove explainer-video here, rerun the gates and CI, and mark PR #1889 ready."
 }
