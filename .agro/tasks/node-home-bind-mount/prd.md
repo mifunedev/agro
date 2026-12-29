@@ -29,12 +29,12 @@ Status: APPROVED by the operator
 
 ### US-002: Document the host folder home
 
-- [ ] `docs/lifecycle-commands.md` states the default folder, the host path form of `--volume`, and `--allow-host-home`.
-- [ ] `docs/lifecycle-commands.md` states the ownership rule and the behavior of `recreate`, `fork`, and `destroy`.
+**Description:** As an operator, I want the docs to state where a node keeps its home so that I can find and delete the data.
 
 **Acceptance Criteria:**
 
-- [ ] `docs/lifecycle-commands.md` states the default folder, the host path form of `--volume`, `--allow-host-home`, the ownership rule, and the behavior of `recreate`, `fork`, and `destroy`.
+- [ ] `docs/lifecycle-commands.md` states the default folder, the host path form of `--volume`, and `--allow-host-home`.
+- [ ] `docs/lifecycle-commands.md` states the ownership rule and the behavior of `recreate`, `fork`, and `destroy`.
 - [ ] The docs and `.agro/skills/agro/references/node.md` no longer say that a new docker node always uses a named volume.
 - [ ] `CHANGELOG.md` has an entry under `## [Unreleased]` that marks the new default.
 - [ ] `ste-check.sh` reports no new finding in the changed lines.

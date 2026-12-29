@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "bug/1892-node-home-bind-mount",
+  "description": "Bind the home of a docker node to a host folder: default ~/.agro/workspaces/<name> on the host, and an absolute path in --volume.",
+  "review": true,
+  "pr": 1893,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Bind a host folder at the home of a docker node",
+      "description": "As an operator, I want the home of a docker node in a host folder so that I can read its files.",
+      "acceptanceCriteria": [
+        "On the host, `agro node create --provider docker --name <name>` without `--volume` makes `${AGRO_HOME:-~/.agro}/workspaces/<name>` and mounts it at the home of the node user.",
+        "`create` without `--volume` exits 1 before any change when that folder holds a file. The error names `--volume <folder>`.",
+        "In a brain container, `create` without `--volume` makes and mounts the named volume `<name>_workspace`, as before.",
+        "`create --volume <volume>` with a volume name sends the same `docker run` arguments as before.",
+        "`create --volume <absolute path>` mounts that host folder at the home of the node user, on the host and in a brain container.",
+        "`create --volume` exits 1 before any change for a relative path, a missing folder, a file, and `/`.",
+        "`create --volume` exits 1 before any change for a path with a character outside `A-Z a-z 0-9 . _ / @ + -`.",
+        "`create --volume` exits 1 for the whole host home, unless the operator passes `--allow-host-home`. The whole host home is one of these: the home of the caller on the host, a parent of it, `/root`, `/home`, `/home/<x>`, `/Users`, or `/Users/<x>`.",
+        "`create --volume <path>` exits 1 when a container already uses the folder. The error names the container.",
+        "When the folder is empty, `create` gives it to the node user and copies the home files of the image into it. When the folder has content, `create` changes no owner, and it exits 1 if the node user does not own the folder. The error names the `chown` command.",
+        "The container label `agro.hand.volume` holds the path that the operator gave. `recreate` mounts that path again and exits 1 before it stops the node when the folder is missing.",
+        "`fork` copies a host folder home into the new named volume `<new>_workspace`.",
+        "No verb deletes a host folder. The destroy prompt of a brain says that the folder stays.",
+        "The `next:` line of `agro node update` for a hand with a host folder home adds `--volume <path>` to the `create` command.",
+        "The new tests fail on the base commit and pass on the story commit.",
+        "`pnpm run typecheck` and the CLI test suite exit 0."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/lib/hands/provider.ts",
+        ".agro/cli/src/lib/host-config.ts",
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/commands/lifecycle.ts",
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/src/lib/hands/__tests__/",
+        ".agro/cli/src/commands/__tests__/",
+        ".agro/cli/src/__tests__/"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "Document the host folder home",
+      "description": "As an operator, I want the docs to state where a node keeps its home so that I can find and delete the data.",
+      "acceptanceCriteria": [
+        "`docs/lifecycle-commands.md` states the default folder, the host path form of `--volume`, and `--allow-host-home`.",
+        "`docs/lifecycle-commands.md` states the ownership rule and the behavior of `recreate`, `fork`, and `destroy`.",
+        "The docs and `.agro/skills/agro/references/node.md` no longer say that a new docker node always uses a named volume.",
+        "`CHANGELOG.md` has an entry under `## [Unreleased]` that marks the new default.",
+        "`ste-check.sh` reports no new finding in the changed lines."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        "docs/",
+        "CHANGELOG.md",
+        ".agro/skills/agro/references/node.md"
+      ]
+    },
+    {
+      "id": "US-003",
+      "title": "Record the real run",
+      "description": "As a reviewer, I want a transcript of a real node so that I can confirm the mount in both directions.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/node-home-bind-mount/evidence/manual-review.md` holds the reproduction: the old command, its output before and after `b5df39f2`, and the failure on the current release.",
+        "The transcript creates a `scratch-` node on a host folder, writes a file on each side, and reads it on the other side.",
+        "The transcript recreates the node and reads the files again.",
+        "The transcript shows the default folder in host mode.",
+        "The transcript destroys each `scratch-` node, and the host folder still holds the files."
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        ".agro/tasks/node-home-bind-mount/evidence/manual-review.md"
+      ]
+    }
+  ]
+}
