@@ -182,6 +182,16 @@ describe("drift last fetch time", () => {
     expect(report()[2]).toBe(fetched("origin/task/1.b"));
   });
 
+  it("keeps the origin/development time on an unpushed branch and on a detached HEAD", () => {
+    git(clone, "checkout", "-q", "-b", "task/1-unpushed");
+    git(clone, "fetch", "-q", "--multiple", "upstream", "origin");
+    ageFetchHead();
+    const both = [fetched("origin/development"), fetched("upstream/development")];
+    expect(report()).toEqual([...both, unknown("origin/task/1-unpushed")]);
+    git(clone, "checkout", "-q", "--detach");
+    expect(report()).toEqual([...both, unknown("origin/")]);
+  });
+
   it("gives an upstream that does not exist no time", () => {
     git(clone, "remote", "remove", "upstream");
     git(clone, "fetch", "-q", "origin");

@@ -68,11 +68,15 @@ Do this sequence for `pr` and `prs`:
 1. Acquire and classify. Build the plan from the classifier JSON.
 2. Print the exact preview. With `--dry-run`, stop here.
 3. Ask for confirmation.
-4. Immediately before the first write to a target, reacquire and classify that target one time under
-   the same run, tagged `freshPreAction: true`. If the new result changes the plan, go back to step 2.
-5. Do all confirmed actions for that target in sequence, with `close` last. Read back each result.
-   Do not reacquire between these actions. A comment or a label from this run sets a new
-   `updatedAt`, and that update does not change the plan.
+4. Immediately before the first write to a target, reacquire and classify one time under the same
+   run, tagged `freshPreAction: true`. For `pr`, use the `pr` command. For `prs`, use the `prs`
+   command of step 1 with the same filters, and compare only the entry of the target. The classifier
+   finds `duplicate-issue-reference` only in a full queue snapshot. If the new entry changes the
+   plan for the target or is absent, go back to step 2.
+5. Do all confirmed actions for that target in this order: `close`, `proof`, `labels`. Do `close`
+   directly after step 4, because a comment or a label from this run sets a new `updatedAt`. Do not
+   reacquire between these actions. Read back each result. If `close` fails, report the failure and
+   do the other confirmed actions.
 6. Do steps 4 and 5 for the next target.
 
 ## `pr --proof`

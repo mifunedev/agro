@@ -129,16 +129,34 @@ the worktrees before you decide that `prd.json` is missing and before you check
 out the branch:
 
 ```bash
-git worktree list --porcelain | grep -E -B2 '^branch refs/heads/[^/]+/[0-9]+-<slug>$'
+slug='<slug>'
+plan=".agro/tasks/$slug/prd.json"
+known=$(jq -r '.branchName // empty' "$plan" 2>/dev/null)
+git worktree list --porcelain | while read -r key value; do
+  if [ "$key" = worktree ]; then dir=$value; fi
+  if [ "$key" != branch ]; then continue; fi
+  held=${value#refs/heads/}
+  planned=$( (cat "$dir/$plan" 2>/dev/null || git show "$held:$plan" 2>/dev/null) | jq -r '.branchName // empty' 2>/dev/null)
+  found=
+  if [ "$planned" = "$held" ]; then found=task
+  elif [ "$known" = "$held" ]; then found=branch
+  elif [ -z "$known" ] && echo "$held" | grep -Eq "^[^/]+/[0-9]+-$slug\$"; then found=branch
+  fi
+  if [ -n "$found" ] && [ ! -d "$dir" ]; then found="$found missing-path"; fi
+  if [ -n "$found" ]; then echo "$found: $held $dir"; fi
+done
 ```
 
-If `prd.json` exists in the current checkout, search for its `branchName`
-instead: `grep -Fx -B2 'branch refs/heads/<branchName>'`.
+A `task` line means that the `branchName` in `prd.json` is the branch of that
+worktree. A `branch` line matches only the branch name. If a `task` line exists,
+ignore the `branch` lines. Then use the remaining lines:
 
-- One match: the path on the `worktree` line is the task checkout. Read
-  `prd.json` there, and do all steps for the task branch there without a checkout.
-- More than one match: ask the operator which branch holds the task.
-- No match: the current checkout is the task checkout.
+- One line: the path is the task checkout. Read `prd.json` there, and do all
+  steps for the task branch there without a checkout.
+- One line with `missing-path`: stop the setup. Tell the operator the path, and
+  ask the operator to repair or prune the worktree.
+- More than one line: ask the operator which branch holds the task.
+- No line: the current checkout is the task checkout.
 
 ## Set up the task
 

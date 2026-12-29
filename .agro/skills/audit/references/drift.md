@@ -45,7 +45,8 @@ contain a credential.
 
 - Class A has a last fetch time only when `origin/development` and
   `upstream/development` have one. Otherwise, the time of class A is `unknown`.
-- Class B uses the time of `origin/<branch>`.
+- Class B uses the time of `origin/<branch>`. When Step B-3 gives `not applicable`, class B
+  has no time of its own and reports the time of `origin/development`.
 
 A class with an `unknown` time and without a finding prints `unknown` and not `OK`,
 because an old cache can hide drift.
@@ -186,8 +187,18 @@ REF-AGE (B): origin/<branch> <hash>, commit date <date>; last fetch <time | unkn
   Recommended: <fetch command>
 ```
 
-If `git log` fails, the cache has no `origin/<branch>`. Print the next lines,
-skip Step B-4, and continue with Step B-5:
+If `$BRANCH` is empty (a detached HEAD), or if `git log` fails and
+`origin/development` has a last fetch time, behind/ahead is `not applicable`.
+A fetch cannot change this result. Print one of the next lines, skip Step B-4,
+and continue with Step B-5:
+
+```
+(B) Branch-behind drift: not applicable, HEAD is detached; origin/development last fetch <time | unknown>
+(B) Branch-behind drift: not applicable, origin/<branch> is not in the local cache; origin/development last fetch <time>
+```
+
+If `git log` fails and `origin/development` has no last fetch time, print the next
+lines, skip Step B-4, and continue with Step B-5:
 
 ```
 DRIFT-CHECK (B): origin/<branch> is not in the local cache — behind/ahead unknown
@@ -231,7 +242,7 @@ DRIFT-CHECK (B): working tree is dirty — N uncommitted change(s)
 When behind count > 0, print:
 
 ```
-  Recommended: git pull --ff-only origin/<branch>
+  Recommended: git pull --ff-only origin <branch>
 ```
 
 ---
@@ -241,6 +252,7 @@ When behind count > 0, print:
 - Each class that has its refs in the cache prints one `REF-AGE (<letter>): ...` line for each ref, then the recommended fetch command. The `REF-AGE` lines are not findings.
 - After these lines, each class prints exactly one summary line when clean: `(A) Framework drift: OK as of last fetch <time>`, `(B) Branch-behind drift: OK as of last fetch <time>`.
 - When the last fetch time of a class is unknown, the class prints `(<letter>) <class>: unknown, last fetch unknown` as its summary line if the class has no finding. The summary line is then not a finding and does not cause the aggregate line.
+- When behind/ahead is `not applicable`, class B prints the `not applicable` line of Step B-3 and no `REF-AGE` line. The `not applicable` line is not a finding and does not cause the aggregate line. Class B still prints the findings of Steps B-2 and B-5.
 - When a class has findings, it prints one or more `DRIFT-CHECK (<letter>): ...` detail lines followed by a `Recommended:` block.
 - When at least one class is non-clean, print a final aggregate line:
 
