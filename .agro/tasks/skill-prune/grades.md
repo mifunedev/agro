@@ -72,7 +72,7 @@ Outlier: R1-G2 gives `audit` 0.483, which is 0.055 below the median 0.538. The r
 | behavioral-training | 0.458 | remove | yes | 0 uses, about 12900 lines with tests. `docs/integrations/langfuse.md:335-385` runs its script |
 | typesafe-ai | 0.413 | remove | no | 1 use in October |
 | state-machines | 0.333 | remove | no | 0 uses. `agro-pdd-kit` plans an unapproved port of it |
-| explainer-video | 0.329 | remove | no | New on 2026-12-27. See the limit below |
+| explainer-video | 0.329 | remove, move to `ryaneggz/pages` | no | The operator decided the move. See `evidence/explainer-video-move.md` |
 | langfuse | not graded | remove | no | The operator decided |
 
 ### Findings that the advisor verified
@@ -82,7 +82,9 @@ Outlier: R1-G2 gives `audit` 0.483, which is 0.055 below the median 0.538. The r
 - `cloudflared/SKILL.md:100` names a `~/.cloudflared` volume. `.devcontainer/docker-compose.yml` has no such volume.
 - Of the skills with a remove verdict, only `t3` is named in the hash-pinned files: `agro/SKILL.md:14`, `agro/references/harness.md:7`, and `agro/references/tool.md:34`.
 
-Not verified by the advisor: `ci-status/SKILL.md:112` (incomplete CI paths) and `health-check/SKILL.md:21` (the socket claim is stale for a brain).
+- `ci-status/SKILL.md:112` omits paths of the `on:` filter of `ci-harness.yml`, for example `.pi/**`, `agro.json`, `vitest.config.ts`, and `AGENTS.md`.
+
+Not verified by the advisor: `health-check/SKILL.md:21` (the socket claim is stale for a brain).
 
 ### Limits
 

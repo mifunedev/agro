@@ -56,8 +56,8 @@
         "`prd.json` has a `blocked` reason, and the branch has no edit outside `.agro/tasks/skill-prune/`."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Reasoned: 3 graders in 1 batch, run alone; vision-review.md gives V1 to V16 a verdict with file:line evidence. The advisor read the cited text of each revise and revert. Executed: each cited .agro path and line of the reports exists at its SHA. The branch has no edit outside the task folder.",
       "dependsOn": [
         "US-002"
       ],
@@ -131,5 +131,6 @@
       ]
     }
   ],
-  "pr": 1889
+  "pr": 1889,
+  "blocked": "Operator decision needed: (1) which D2 remove verdicts to apply, with the close ones health-check, t3, and behavioral-training, and whether audit stays; (2) t3 option A or B, and the paid replay of about 13 USD that each needs; (3) D2a package 1 or 2 in vision-review.md. Decided already: langfuse goes, and explainer-video moves to ryaneggz/pages first."
 }
