@@ -13,12 +13,15 @@
 | `destroy` keeps the host folder and the files | pass |
 | Default folder in host mode | pass in an emulated host |
 | Node-home marker: `agro workspace list` omits the folder, `agro workspace create` refuses it | pass in an emulated host, second run |
+| `resume` with a missing folder | exit 1 and no new folder, in an emulated host, third run |
+| `resume` after the folder returns | pass in an emulated host, third run |
+| Symlink to a used folder in `--volume` | refused, exit 1, in an emulated host, third run |
 | Default in a brain container | named volume, as before |
 | Refusals | each case exits 1 |
 
 ## Setup
 
-- The first run used the CLI code of commit `e5ae3ab9`. The second run used the CLI code of commit `ebb47b77`. The advisor built each one in the task worktree.
+- The first run used the CLI code of commit `e5ae3ab9`. The second run used the CLI code of commit `ebb47b77`. The third run used the CLI code of commit `dee1f362`. The advisor built each one in the task worktree.
 - Each section before "Second run after the review repairs" shows the first run, except Reproduction.
 - The advisor ran the CLI in a brain container with the Docker socket. The Docker host is Docker Desktop on WSL2, server 29.9.3.
 - `host` in a transcript is a root helper container that mounts `/tmp` of the Docker host. The "host side" is that view.
@@ -517,6 +520,65 @@ $ docker volume ls --filter name=scratch- --format {{.Name}}
 exit 0
 ```
 
+## Third run after the code review repairs
+
+This run used the code of commit `dee1f362` and the same emulated host setup. The advisor removed `/.dockerenv` from the scratch container only.
+
+`create`, `recreate`, `fork`, and `destroy` passed again with the default folder. The transcript omits these steps, because they match the second run. [trimmed]
+
+The code of this commit mounts a host folder with `--mount`. The log does not show that argument.
+
+### Resume with a missing folder
+
+The script moved the folder `scratch-default` to `/tmp/scratch-node-home-bind/hosthome/moved` and stopped the node with `docker stop`. The log does not hold these two commands. `resume` then exits 1 and makes no folder. Only the marker file is in the parent folder:
+
+```text
+$ (scratch-host) agro node resume scratch-default --provider docker
+agro node resume: the home folder /tmp/scratch-node-home-bind/hosthome/.agro/workspaces/scratch-default of hand scratch-default is missing on the host
+exit 1
+$ (scratch-host) ls -A /tmp/scratch-node-home-bind/hosthome/.agro/workspaces
+scratch-default.node-home
+exit 0
+```
+
+The script moved the folder back. The log does not hold this command. `resume` then starts the node, and the node lists the same file names as before the move:
+
+```text
+$ (scratch-host) agro node resume scratch-default --provider docker
+resumed scratch-default
+exit 0
+$ docker exec -u mifune scratch-default ls -A /home/mifune
+.agro
+.bash_logout
+.bashrc
+.cache
+.git
+.profile
+.zshrc
+exit 0
+```
+
+### Symlink to a used folder
+
+A second node cannot mount a symlink to the folder while `scratch-default` uses the folder:
+
+```text
+$ (scratch-host) ln -s /tmp/scratch-node-home-bind/hosthome/.agro/workspaces/scratch-default /tmp/scratch-node-home-bind/hosthome/link
+exit 0
+$ (scratch-host) agro node create --provider docker --name scratch-bind2 --profile base --memory 1g --volume /tmp/scratch-node-home-bind/hosthome/link
+agro node create: refusing to mount host folder /tmp/scratch-node-home-bind/hosthome/link: it is in use by scratch-default; remove the container and keep the folder: docker rm -f <container> for a hand, or on the host, agro node destroy <name> --provider docker for a brain and agro node destroy <name> --keep-volume for a registered sandbox
+exit 1
+```
+
+The script then removed the container `scratch-host` and the folder `/tmp/scratch-node-home-bind`. The transcript omits the output of these two steps. [trimmed] No scratch container and no scratch volume remains:
+
+```text
+$ docker ps -a --filter name=scratch- --format {{.Names}}
+exit 0
+$ docker volume ls --filter name=scratch- --format {{.Name}}
+exit 0
+```
+
 ## Limits of this evidence
 
 - No run used the CLI on a real host. The scratch container emulated host mode.
@@ -524,6 +586,10 @@ exit 0
 - The old sandbox did not start live, because the old CLI refuses to run inside a sandbox. The old evidence is `--print-argv`, `docker compose config`, and the old tests.
 - The runs used one Docker host: Docker Desktop on WSL2. No run used a native Linux Docker host.
 - `--allow-host-home` did not run live.
+- The note about a home folder that the caller cannot read did not run live.
+- The `NEEDS-IMAGE` texts did not run live.
+- No run restarted a node through Docker itself with a missing folder.
+- The third run compared the file names after `resume`, not the file contents.
 - The refusal of a node home in `agro harness install --host --workspace` did not run live. Only unit tests cover that refusal.
 - The second run did not repeat each check of the first run, and did not read the files in the fork.
 - The `harness` case used a folder with one file that the advisor wrote, not a checkout from `agro workspace create`.
