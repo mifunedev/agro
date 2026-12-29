@@ -25,9 +25,6 @@ an unchanged version gives a clean, green no-op run.
 One release produces, from one build and one commit:
 
 - The canonical npm package `@mifune/agro` (the `agro` executable, from `.agro/cli`).
-  The `@mifune/agro` shim source remains at `.agro/cli/legacy/` and
-  already-published shim versions remain on the registry. The release path does
-  not publish, wait for, or deprecate the shim.
 - Two immutable GHCR tags: `ghcr.io/mifunedev/agro:<version>` and
   `ghcr.io/mifunedev/agro:sha-<sha>`, then `latest`
   (`.agro/scripts/promote-release-latest.sh`).
@@ -41,15 +38,15 @@ One release produces, from one build and one commit:
 
 ## Version sites
 
-A release cut bumps the canonical version in two places, and `version-parity.sh`
-fails the build when they drift:
+A release cut bumps the canonical version in two places:
 
 1. `package.json` (root).
 2. `.agro/cli/package.json` and `.agro/cli/package-lock.json`.
 
-The retained shim at `.agro/cli/legacy/package.json` keeps its own `version` and
-an exact `@mifune/agro` pin that equals that shim version. The shim version does
-not have to match a later canonical version.
+`.agro/scripts/__tests__/version-parity-contract.test.ts` fails CI when the two
+`package.json` versions differ or when `CHANGELOG.md` has no dated heading for the
+version. The test does not read `package-lock.json`. `release.yml` runs the same CI
+before it reserves the version.
 
 ## Operator prerequisites this repository cannot verify
 
@@ -126,7 +123,7 @@ Require all of the following before a release push:
 - Root `package.json` names the version to publish, `.agro/cli/package.json`
   matches it (`pnpm exec vitest run .agro/scripts/__tests__/version-parity-contract.test.ts`), and
   no `v<version>` tag exists yet. An unbumped push is a green no-op that publishes
-  nothing. A newly published `@mifune/agro` version is not required.
+  nothing.
 - `CHANGELOG.md` has a `## [<version>]` section matching that version (the
   workflow falls back to `[Unreleased]` when the section is absent).
 - The remote release branch is an ancestor of the source commit, so promotion is
@@ -188,7 +185,7 @@ gh run watch <run-id> --repo "$REPO" --exit-status
 After success, fetch tags and identify the SemVer tag pointing to the exact SHA,
 then verify the two immutable image tags, the canonical npm package, the release
 assets, and the GitHub Release. The tag carries the `v` prefix; the image tags
-do not. A newly published `@mifune/agro` version is not a release gate.
+do not.
 
 ```bash
 git fetch "$REMOTE" --tags

@@ -14,7 +14,6 @@ description: |
   implementation, code review, bounded worker dispatch via /delegate, or
   one-off `herdr` commands (use /herdr).
 allowed-tools: Bash, Read, Grep, Monitor, TaskStop, MonitorCreate, MonitorList, MonitorStop, run_command, manage_task
-disable-model-invocation: true
 ---
 
 # Supervisor
@@ -27,6 +26,9 @@ accountable for every owned advisor reaching that Definition of Done.
 
 Read the role boundary before any procedure.
 
+- Launch an advisor for the first time only on an explicit operator request. A
+  restart of an owned advisor needs no new request and follows the restart rules
+  of § Duty 1 and § Duty 3.
 - The supervisor writes no application code.
 - The supervisor reviews no code.
 - The supervisor changes no file the advisor owns.

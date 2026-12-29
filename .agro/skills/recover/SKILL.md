@@ -4,15 +4,17 @@ description: |
   Locate a dropped, disconnected, or closed coding-agent session across
   installed harnesses (agy, claude, codex, pi), cross-check its transcript tail
   against live Herdr panes, and output the exact resume command plus a grounded
-  continuation prompt. Read-only; never resumes or mutates sessions.
+  continuation prompt. Read-only by default. Opens a replacement Herdr tab and
+  resumes the session only when the operator explicitly asks to execute the
+  recovery in Herdr.
   TRIGGER when: /recover is invoked; asked to find a dropped, lost, crashed, or
   closed session; asked for a resume command for a previous supervisor or
   advisor session; asked for a restart prompt grounded in what is still running
-  in Herdr.
+  in Herdr; asked to execute the recovery of a dropped session in Herdr.
   Do NOT trigger for compacting the current live session (use
   /compact-handoff), for post-restart reconciliation inside a running
   supervisor (use /supervisor), or for driving live panes directly (use /herdr).
-argument-hint: "[--harness <agy|claude|codex|pi>] [search-string, session-id, or herdr-target] [--dangerously-skip-permissions]"
+argument-hint: "[--harness <agy|claude|codex|pi>] [search-string, session-id, or herdr-target] [--dangerously-skip-permissions] [execute in Herdr]"
 allowed-tools: Read, Bash
 ---
 
@@ -25,6 +27,10 @@ continuation prompt.
 Arguments received: `$ARGUMENTS`
 
 ## Rules
+
+Rule 1 governs the default read-only mode only. § Execute the recovery in Herdr
+applies only when the operator explicitly asks to execute the recovery in Herdr.
+Rules 2 through 5 apply in both modes.
 
 1. Stay read-only. Never launch a harness, send input to a pane, close a pane,
    mutate Git state, or dispatch workers.
@@ -60,7 +66,7 @@ Run `agy`, `claude`, and `pi` from the session's original working directory
 
 ### 1. Parse inputs
 
-Read `$ARGUMENTS` and the operator's message. Identify three optional inputs:
+Read `$ARGUMENTS` and the operator's message. Identify four optional inputs:
 
 - **Harness filter:** `--harness <agy|claude|codex|pi>` or a named harness
   (`agy`, `claude`, `codex`, `pi`). Without a filter, search all installed
@@ -86,6 +92,8 @@ Read `$ARGUMENTS` and the operator's message. Identify three optional inputs:
   flag. Map the request to `--dangerously-skip-permissions` for `agy` and
   `claude`, or `--dangerously-bypass-approvals-and-sandbox` for `codex`. When
   the matched harness is `pi`, omit the flag and add a one-line note.
+- **Execution request:** check whether the operator explicitly asks to execute
+  the recovery in Herdr. Do not use the words of that request as a search clue.
 
 ### 2. Locate the session
 
@@ -173,16 +181,72 @@ Output three parts in this order:
      merge, deploy, and housekeeping tasks;
    - preserves all out-of-scope constraints from the original session.
 
-If the operator asks to execute the recovery in Herdr, emit the bundle, tell the
-operator to type `/recover-execute <session-id or herdr-target>`, and stop. Do
-not create a tab, start the harness, or send the prompt from this skill.
+Without an explicit operator request to execute the recovery in Herdr, stop here.
+
+## Execute the recovery in Herdr
+
+Do this section only when the operator explicitly asks to execute the recovery
+in Herdr.
+
+### Preconditions
+
+- Complete steps 1 through 5 of § Procedure first to verify the resume command,
+  `cwd`, and continuation prompt. If this conversation already holds the bundle
+  for the same session, do step 4 of § Procedure again and reuse the rest.
+- If the workspace is unknown, ask the operator for the workspace.
+- If more than one session or old tab matches, or the workspace, the resume
+  command, or `cwd` is still unknown, change nothing. Report `blocked` with the
+  missing value.
+- If the state of the old tab is unknown, run `herdr tab list`. A closed old tab
+  does not block the recovery.
+- If the old session still runs, change nothing and report `blocked`, because a
+  second launch duplicates the session.
+
+### Steps
+
+If no old tab exists, use `<label>` in place of `<label>-2` in step 1, and skip
+steps 7 and 8. Use the label of the closed tab, or ask the operator for a label.
+
+1. Create a replacement tab `<label>-2` at the original `cwd` with
+   `herdr tab create --workspace <ws> --cwd <cwd> --label <label>-2 --no-focus`.
+   Record `.result.root_pane.pane_id` as `<new-pane>` and the new tab ID as
+   `<new-tab>`.
+2. Start the resume command in `<new-pane>` with
+   `herdr pane run <new-pane> '<resume-cmd>'`.
+3. Wait for agent registration, for a maximum of 60 seconds. `herdr agent wait`
+   fails immediately when the pane has no registered agent:
+
+   ```bash
+   timeout 60 bash -c 'until herdr agent get "$1" >/dev/null 2>&1; do sleep 1; done' _ <new-pane>
+   ```
+
+   If this command exits non-zero, step 3 fails. Otherwise, wait for `idle`
+   status with `herdr agent wait <new-pane> --status idle --timeout 60000`.
+4. Read the visible screen with `herdr pane read <new-pane> --source visible`
+   and confirm the `Message @` count is `0`.
+5. Send the grounded continuation prompt with
+   `herdr agent send <new-pane> '<prompt>'`. Then submit the prompt with
+   `herdr pane send-keys <new-pane> Enter`.
+6. Confirm `<new-pane>` transitions to `working` with `herdr agent list` or
+   `herdr agent wait <new-pane> --status working`.
+7. Close the old dropped tab with `herdr tab close <old-tab>`.
+8. Rename the replacement tab back to `<label>` with
+   `herdr tab rename <new-tab> <label>`.
+
+If step 3, 4, 5, or 6 fails, stop. Do not close `<old-tab>`. Report `failed`
+with the step, `<new-tab>`, and `<old-tab>` if an old tab exists. The
+operator decides whether to close `<new-tab>`.
+
+### Report
+
+Report one state: `recovered`, `blocked`, or `failed`. Give the session ID, the
+tab label, and the live status of the pane.
 
 ## Boundaries
 
 | Skill | Responsibility |
 | --- | --- |
-| `/recover` | Read-only discovery of a dropped session from another session; outputs the resume command and a live-grounded continuation prompt. |
-| [`/recover-execute`](../recover-execute/SKILL.md) | Manual-only: replaces the dropped Herdr tab, starts the resume command, and sends the continuation prompt. The operator types the command. |
+| `/recover` | Read-only discovery of a dropped session from another session; outputs the resume command and a live-grounded continuation prompt. On an explicit operator request, also replaces the dropped Herdr tab, starts the resume command, and sends the prompt. |
 | [`/compact-handoff`](../compact-handoff/SKILL.md) | Generates `COMPACT_PROMPT` and `COMPACT_POST_PROMPT` from the *current* live conversation before compacting. |
 | [`/supervisor`](../supervisor/SKILL.md) | Owns post-restart handle reconciliation (`Reconcile handles and resume`) and ongoing supervision *inside* the resumed supervisor session. |
 | [`/herdr`](../herdr/SKILL.md) | Direct interactive control of Herdr workspaces, tabs, panes, and agents. |
