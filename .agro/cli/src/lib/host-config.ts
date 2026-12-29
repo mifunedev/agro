@@ -6,6 +6,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   realpathSync,
   renameSync,
   statSync,
@@ -14,7 +15,7 @@ import {
 } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { HARNESS_ALIASES } from "./harnesses/catalog.js";
-import { resolveUserStateHome } from "./layout.js";
+import { resolveControlDir, resolveUserStateHome } from "./layout.js";
 import { SANDBOX_NAME_PATTERN } from "./registry.js";
 
 const HOST_CONFIG_MODE = 0o644;
@@ -24,6 +25,8 @@ export const HOST_CONFIG_FILE = "config.json";
 export const WORKSPACES_SUBDIR = "workspaces";
 
 const NODES_SUBDIR = "nodes";
+
+const MAX_LINKS = 40;
 
 export const DEFAULT_WORKSPACE_NAME = "harness";
 
@@ -139,17 +142,36 @@ export function nodesTreeRefusal(path: string, env: NodeJS.ProcessEnv, home: str
   return `${path} is in ${nodesRoot(env, home)}, which holds the homes of docker nodes, and a node can write there — use a path outside it`;
 }
 
-export function assertOutsideNodesTree(path: string, env: NodeJS.ProcessEnv, home: string): void {
-  if (isInNodesTree(path, env, home)) throw new Error(nodesTreeRefusal(path, env, home));
+export function rootRefusal(root: string, env: NodeJS.ProcessEnv, home: string): string | undefined {
+  const inside = [root, resolveControlDir(root)].find((path) => isInNodesTree(path, env, home));
+  return inside === undefined ? undefined : nodesTreeRefusal(inside, env, home);
+}
+
+export function assertTrustedRoot(root: string, env: NodeJS.ProcessEnv, home: string): void {
+  const refusal = rootRefusal(root, env, home);
+  if (refusal !== undefined) throw new Error(refusal);
 }
 
 function lexicalAndReal(path: string): string[] {
   const lexical = resolve(path);
-  return [lexical, realPathOfNearest(lexical)];
+  return [lexical, realPathOfNearest(lexical, { left: MAX_LINKS })];
 }
 
-function realPathOfNearest(path: string): string {
-  return existsSync(path) ? realpathSync.native(path) : join(realPathOfNearest(dirname(path)), basename(path));
+function realPathOfNearest(path: string, links: { left: number }): string {
+  if (existsSync(path)) return realpathSync.native(path);
+  const found = join(realPathOfNearest(dirname(path), links), basename(path));
+  const target = linkTarget(found);
+  if (target === undefined || links.left === 0) return found;
+  links.left -= 1;
+  return realPathOfNearest(isAbsolute(target) ? target : `${dirname(found)}/${target}`, links);
+}
+
+function linkTarget(path: string): string | undefined {
+  try {
+    return readlinkSync(path);
+  } catch {
+    return undefined;
+  }
 }
 
 export function defaultHarnessRoot(env: NodeJS.ProcessEnv, home: string): string {
@@ -299,7 +321,7 @@ export function resolveHarnessRoot(
   home: string,
 ): string {
   const root = resolve(explicit || readHostConfig(env, home).harnessRoot || defaultHarnessRoot(env, home));
-  assertOutsideNodesTree(root, env, home);
+  assertTrustedRoot(root, env, home);
   return root;
 }
 

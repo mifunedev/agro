@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
@@ -241,6 +241,21 @@ describe("runWorkspaceCreate", () => {
     expect(text(err)).toBe(`agro workspace: ${refused} is in ${join(home.dir, "nodes")}, which holds the homes of docker nodes, and a node can write there — use a path outside it\n`);
     expect([text(out), calls]).toEqual(["", []]);
     expect(readdirSync(planted)).toEqual([]);
+  });
+
+  it("keeps a dangling link into the nodes tree and names the tree with --ref", async () => {
+    const home = emptyStateHome();
+    const user = fakeHome();
+    const link = workspacePath(home, "alpha");
+    mkdirSync(join(home.dir, "workspaces"));
+    symlinkSync(join(home.dir, "nodes", "gone"), link);
+    const { calls, run } = cloneRunner();
+    const { out, err, io } = makeIo();
+
+    expect(await runWorkspaceCreate("alpha", { bin: "agro", run, env: home.env, homedir: user.homedir, ref: "v0.15.0" }, io)).toBe(1);
+    expect(text(err)).toContain(`agro workspace: ${link} is in ${join(home.dir, "nodes")}, `);
+    expect([text(out), calls]).toEqual(["", []]);
+    expect(readlinkSync(link)).toBe(join(home.dir, "nodes", "gone"));
   });
 
   it("clones without --branch when no --ref is given", async () => {

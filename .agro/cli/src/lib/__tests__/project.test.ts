@@ -33,6 +33,14 @@ describe("resolveProjectRoot", () => {
     expect(() => resolveProjectRoot(join(home, "link", "src"), {}, home)).toThrow("holds the homes of docker nodes");
   });
 
+  it("refuses a project whose control folder is a link into the nodes tree", () => {
+    const { home, node, nodes } = userHome();
+    const project = join(home, "project");
+    mkdirSync(join(project, "src"), { recursive: true });
+    symlinkSync(join(node, ".agro"), join(project, ".agro"));
+    expect(() => resolveProjectRoot(join(project, "src"), {}, home)).toThrow(`${join(project, ".agro")} is in ${nodes}`);
+  });
+
   it("refuses the nodes tree of AGRO_HOME", () => {
     const { home, node } = userHome();
     expect(() => resolveProjectRoot(node, { AGRO_HOME: join(home, ".agro") }, "/home/other")).toThrow("holds the homes of docker nodes");

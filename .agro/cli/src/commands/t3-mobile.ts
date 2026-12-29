@@ -138,7 +138,7 @@ function setupContext(opts: T3MobileOptions, io: LifecycleIO): SetupContext {
     binDir,
     onPath: (binary) => pathDirs.find((dir) => host.exists(join(dir, binary))),
     step: (argv, what = argv.join(" ")) => {
-      const r = run(argv[0], argv.slice(1), { stdio: "inherit", env });
+      const r = run(argv[0], argv.slice(1), { stdio: "inherit", env, cwd: host.home });
       return r.error || r.status !== 0 ? stepFailure(io, opts.bin, what, r) : undefined;
     },
   };

@@ -1,7 +1,7 @@
 import { homedir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { statSync } from "node:fs";
-import { assertOutsideNodesTree } from "./host-config.js";
+import { assertTrustedRoot } from "./host-config.js";
 import { resolveControlDir } from "./layout.js";
 import { activeBin } from "./product.js";
 
@@ -16,7 +16,7 @@ export function resolveProjectRoot(
 ): string {
   let dir = resolve(startDir);
   for (;;) {
-    assertOutsideNodesTree(dir, env, home);
+    assertTrustedRoot(dir, env, home);
     if (isDirectory(resolveControlDir(dir))) return dir;
     const parent = dirname(dir);
     if (parent === dir) {

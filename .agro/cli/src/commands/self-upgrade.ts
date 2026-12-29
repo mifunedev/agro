@@ -450,7 +450,8 @@ function stagedRollback(opts: SelfUpgradeOptions, deps: SelfUpgradeDeps, io: Sel
   return 0;
 }
 
-export async function runSelfUpgrade(opts: SelfUpgradeOptions, deps: SelfUpgradeDeps, io: SelfUpgradeIO): Promise<number> {
+export async function runSelfUpgrade(opts: SelfUpgradeOptions, given: SelfUpgradeDeps, io: SelfUpgradeIO): Promise<number> {
+  const deps: SelfUpgradeDeps = { ...given, npm: (args, cwd = given.home) => given.npm(args, cwd) };
   if (opts.version !== undefined && compareCore(opts.version, ROLLBACK_FLOOR) < 0) {
     io.stderr(
       `${PREFIX}: refusing ${opts.version}: the rollback floor is ${ROLLBACK_FLOOR}, the first release with --rollback; nothing changed\n`,

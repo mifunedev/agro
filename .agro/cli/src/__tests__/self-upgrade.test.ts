@@ -66,6 +66,7 @@ interface World {
   out: () => string;
   err: () => string;
   npmCalls: string[][];
+  npmCwds: (string | undefined)[];
   fetched: string[];
   io: { stdout: (s: string) => void; stderr: (s: string) => void };
 }
@@ -84,6 +85,7 @@ function world(o: WorldOptions = {}): World {
   let stdout = "";
   let stderr = "";
   const npmCalls: string[][] = [];
+  const npmCwds: (string | undefined)[] = [];
   const fetched: string[] = [];
   const base = defaultDeps(o.currentVersion ?? "1.0.0");
   const home = mkTmp();
@@ -97,8 +99,9 @@ function world(o: WorldOptions = {}): World {
         fetched.push(url);
         return o.fetch ? o.fetch(url) : Buffer.from(o.artifact ?? NEW);
       },
-      npm: (args) => {
+      npm: (args, cwd) => {
         npmCalls.push(args);
+        npmCwds.push(cwd);
         if (args[0] === "prefix") return { status: 0, stdout: `${o.globalPrefix ?? "/nonexistent-global"}\n`, stderr: "" };
         return o.npmResult ?? { status: 0, stdout: "", stderr: "" };
       },
@@ -108,6 +111,7 @@ function world(o: WorldOptions = {}): World {
     out: () => stdout,
     err: () => stderr,
     npmCalls,
+    npmCwds,
     fetched,
   };
 }
@@ -134,6 +138,7 @@ describe("self-upgrade — npm", () => {
     const w = world({ globalPrefix: prefix });
     expect(await runSelfUpgrade({ dryRun: false, argv1: target }, w.deps, w.io)).toBe(0);
     expect(w.npmCalls).toEqual([["prefix", "-g"], INSTALL]);
+    expect(w.npmCwds).toEqual([w.deps.home, w.deps.home]);
     expect(w.out()).toBe("agro update: already at 1.0.0\n");
   });
 
@@ -621,11 +626,11 @@ describe("self-upgrade — staged user-space install", () => {
     expect(s.out()).toBe("agro update: staged 0.50.0; verified; upgraded from 0.49.0 to 0.50.0\n");
     expect(s.err()).toBe("");
     expect(s.npmCalls).toEqual([
-      { args: ["view", "@mifune/agro@latest", "version"] },
-      { args: ["view", "@mifune/agro@0.50.0", "agro.baselayerContract"] },
-      { args: ["i", "--prefix", staging(n, "0.50.0"), "--save-exact", "@mifune/agro@0.50.0", GUARD] },
+      { args: ["view", "@mifune/agro@latest", "version"], cwd: n.home },
+      { args: ["view", "@mifune/agro@0.50.0", "agro.baselayerContract"], cwd: n.home },
+      { args: ["i", "--prefix", staging(n, "0.50.0"), "--save-exact", "@mifune/agro@0.50.0", GUARD], cwd: n.home },
       { args: ["audit", "signatures"], cwd: staging(n, "0.50.0") },
-      { args: ["view", "@mifune/agro@0.50.0", "dist.attestations.provenance.predicateType"] },
+      { args: ["view", "@mifune/agro@0.50.0", "dist.attestations.provenance.predicateType"], cwd: n.home },
     ]);
     expect(current(n)).toBe("0.50.0");
     expect(liveVersion(n)).toBe("0.50.0");
@@ -928,7 +933,7 @@ describe("self-upgrade — the guard rides with the staged CLI", () => {
     const s = staged(n);
     expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro }, s.deps, s.io)).toBe(0);
     const installs = s.npmCalls.filter((c) => c.args[0] === "i");
-    expect(installs).toEqual([{ args: ["i", "--prefix", staging(n, "0.50.0"), "--save-exact", "@mifune/agro@0.50.0", GUARD] }]);
+    expect(installs).toEqual([{ args: ["i", "--prefix", staging(n, "0.50.0"), "--save-exact", "@mifune/agro@0.50.0", GUARD], cwd: n.home }]);
     expect(readlinkSync(guardLink(n))).toBe(GUARD_TARGET);
     expect(realpathSync(guardLink(n)).startsWith(join(cliDir(n), "0.50.0"))).toBe(true);
     expect(guardVersion(n)).toBe(SAFETY_NET_VERSION);

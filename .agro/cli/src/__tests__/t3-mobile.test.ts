@@ -66,18 +66,20 @@ async function invoke(action: string, o: FakeHostOptions, respond: (paths: Set<s
   const calls: string[][] = [];
   const envs: (NodeJS.ProcessEnv | undefined)[] = [];
   const stdios: string[] = [];
+  const cwds: (string | undefined)[] = [];
   const run: LifecycleRunner = (cmd, args, runOpts) => {
     const argv = [cmd, ...args];
     calls.push(argv);
     envs.push(runOpts.env);
     stdios.push(runOpts.stdio);
+    cwds.push(runOpts.cwd);
     return responder(argv) ?? { status: 0 };
   };
   const out: string[] = [];
   const err: string[] = [];
   const io = { stdout: (s: string) => void out.push(s), stderr: (s: string) => void err.push(s) };
   const code = await runToolSetup(["t3-mobile", action], { bin: "agro", run, host: fake.host }, io);
-  return { code, calls, envs, stdios, stdout: out.join(""), stderr: err.join(""), ...fake };
+  return { code, calls, envs, stdios, cwds, stdout: out.join(""), stderr: err.join(""), ...fake };
 }
 
 const enable = (o: FakeHostOptions, respond: (paths: Set<string>) => Responder) => invoke("enable", o, respond);
@@ -107,6 +109,13 @@ describe("agro tool setup t3-mobile enable — daemon", () => {
     const r = await enable({}, () => () => undefined);
     expect(r.envs[0]?.PATH?.split(":")[0]).toBe(`${PREFIX}/bin`);
     expect(r.envs[0]?.NPM_USER_PREFIX).toBe(PREFIX);
+  });
+
+  it.each(["enable", "pair"])("runs each command of %s in the user home, not in the current folder", async (action) => {
+    const r = await invoke(action, {}, () => () => undefined);
+    expect(r.code).toBe(0);
+    expect(r.calls).toContainEqual(NPX_PAIR);
+    expect(r.cwds).toEqual(r.calls.map(() => HOME));
   });
 
   it("a failing script stops enable with its exit status, names it on stderr, and runs no tailscale up", async () => {

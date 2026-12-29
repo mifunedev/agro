@@ -402,6 +402,38 @@ describe("the nodes tree", () => {
     for (const path of ["link", "link/missing/below"]) expect(isInNodesTree(join(home, path), {}, home)).toBe(true);
   });
 
+  it("holds a dangling link into it, and ends on a link loop", () => {
+    const home = realpathSync(makeTemp("nodes-tree-"));
+    mkdirSync(join(home, ".agro", "workspaces"), { recursive: true });
+    const link = (name: string, target: string) => symlinkSync(target, join(home, name));
+    link("absolute", nodeHomePath("gone", {}, home));
+    link("relative", ".agro/workspaces/../nodes/gone");
+    link("chain", "relative/below");
+    link("workspaces", ".agro/workspaces");
+    link("parent", "workspaces/../nodes/gone");
+    link("outside", ".agro/workspaces/gone");
+    link("a", "b");
+    link("b", "a/a");
+    link("self", "self/self");
+    for (const path of ["absolute", "relative", "chain", "parent", "absolute/sub"]) {
+      expect([path, isInNodesTree(join(home, path), {}, home)]).toEqual([path, true]);
+    }
+    for (const path of ["outside", "a", "b/sub", "self"]) {
+      expect([path, isInNodesTree(join(home, path), {}, home)]).toEqual([path, false]);
+    }
+  });
+
+  it("refuses a harness root whose control folder is a link into the tree", () => {
+    const home = realpathSync(makeTemp("nodes-tree-"));
+    const root = join(home, "checkout");
+    mkdirSync(root);
+    symlinkSync(join(nodeHomePath("alpha", {}, home), ".agro"), join(root, ".agro"));
+    const refusal = `${join(root, ".agro")} is in ${nodesRoot({}, home)}`;
+    expect(() => resolveHarnessRoot(root, {}, home)).toThrow(refusal);
+    mkdirSync(join(nodeHomePath("alpha", {}, home), ".agro"), { recursive: true });
+    expect(() => resolveHarnessRoot(root, {}, home)).toThrow(refusal);
+  });
+
   it.each([".agro", ".agro/nodes"])("holds the real folder of a linked %s", (linked) => {
     const base = realpathSync(makeTemp("nodes-tree-"));
     const home = join(base, "home");

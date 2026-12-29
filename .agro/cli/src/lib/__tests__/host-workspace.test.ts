@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGRO_REPO_URL, ensureHostWorkspace, listHostWorkspaces, resolveExistingWorkspace } from "../host-workspace.js";
@@ -156,6 +156,33 @@ describe("the nodes tree", () => {
       expect(!resolved.ok && resolved.refusal).toContain(`agro harness: ${refusal}\n`);
     }
     expect(existsSync(join(root, "missing"))).toBe(false);
+  });
+
+  it.each(["alpha", "alpha/sub"])("is refused behind a dangling link at %s", (path) => {
+    const { stateHome, env } = nodeHome();
+    const link = join(stateHome, "workspaces", "alpha");
+    symlinkSync(join(stateHome, "nodes", "gone"), link);
+    const root = join(stateHome, "workspaces", path);
+    const runner = fakeRunner();
+
+    expect(() => ensureHostWorkspace(root, env, stateHome, runner.run)).toThrow(`${root} is in ${join(stateHome, "nodes")}`);
+    expect(resolveExistingWorkspace("agro", root, env, stateHome).ok).toBe(false);
+    expect(runner.calls).toEqual([]);
+    expect(readlinkSync(link)).toBe(join(stateHome, "nodes", "gone"));
+  });
+
+  it("is refused as the control folder of a checkout, which the list omits", () => {
+    const { stateHome, root, env } = nodeHome();
+    const checkout = join(stateHome, "workspaces", "beta");
+    mkdirSync(join(checkout, ".git"), { recursive: true });
+    mkdirSync(join(root, ".agro"));
+    symlinkSync(join(root, ".agro"), join(checkout, ".agro"));
+    const refusal = `${join(checkout, ".agro")} is in ${join(stateHome, "nodes")}`;
+
+    const resolved = resolveExistingWorkspace("agro", checkout, env, stateHome);
+    expect(!resolved.ok && resolved.refusal).toContain(`agro harness: ${refusal}`);
+    expect(() => ensureHostWorkspace(checkout, env, stateHome, fakeRunner().run)).toThrow(refusal);
+    expect(listHostWorkspaces(env, stateHome)).toEqual([]);
   });
 
   it("is omitted by listHostWorkspaces, also when the workspaces folder is a link", () => {

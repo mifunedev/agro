@@ -1629,7 +1629,8 @@ The node homes have their own folder, because the host runs scripts from
 `~/.agro/workspaces` and a node can write to its home. When a host command needs a
 project or a harness root, the command refuses a path in `~/.agro/nodes`, also
 through a link. `agro vendor` has no such check. Do not run `agro vendor` in a
-node home.
+node home. The check uses the current `AGRO_HOME`, so use the same `AGRO_HOME` for
+each command.
 
 For a host path in `--volume`, these rules apply:
 
