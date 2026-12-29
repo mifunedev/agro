@@ -57,8 +57,8 @@
         "No skill that `gate.md` marks `deferred` changes its mode."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "Commit e767f39b. Reopened: sandbox-routing.test.ts fails with stale source instructionSha256, because validate-agro/SKILL.md changed. The fixture needs a new observed replay.",
+      "passes": true,
+      "notes": "Executed: 17 fresh sessions match the oracles, 13.1053 USD (evidence/replay.md); the fixture equals the raw responses in all 17 cases; sandbox-routing.test.ts 33 passed; flag count per skill matches gate.md. R7 named one extra owner, exedev-api, which the grader permits.",
       "dependsOn": [
         "US-001",
         "US-002"
@@ -67,7 +67,8 @@
         ".agro/skills/{behavioral-training,explainer-video,release,rsi,supervisor,validate-agro,compact-handoff}/SKILL.md",
         ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json"
       ],
-      "rounds": 1
+      "rounds": 1,
+      "commit": "69d9251b"
     },
     {
       "id": "US-004",
@@ -119,5 +120,6 @@
       ]
     }
   ],
-  "pr": 1887
+  "pr": 1887,
+  "blocked": ""
 }
