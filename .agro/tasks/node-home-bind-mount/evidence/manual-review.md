@@ -17,13 +17,14 @@
 | `resume` after the folder returns | pass in an emulated host, third run |
 | `resume` of a paused node with a missing folder | pass in an emulated host, fourth run |
 | `resume` in a brain container through an absolute symlink | pass, fourth run |
+| `agro workspace create` on a missing node home, on a path below it, and after the folder returns | refused, exit 1, in an emulated host, fifth run |
 | Symlink to a used folder in `--volume` | refused, exit 1, in an emulated host, third run |
 | Default in a brain container | named volume, as before |
 | Refusals | each case exits 1 |
 
 ## Setup
 
-- The first run used the CLI code of commit `e5ae3ab9`. The second run used the CLI code of commit `ebb47b77`. The third run used the CLI code of commit `dee1f362`. The fourth run used the CLI code of commit `43a607eb`. The advisor built each one in the task worktree.
+- The first run used the CLI code of commit `e5ae3ab9`. The second run used the CLI code of commit `ebb47b77`. The third run used the CLI code of commit `dee1f362`. The fourth run used the CLI code of commit `43a607eb`. The fifth run used the CLI code of commit `fbda6ace`. The advisor built each one in the task worktree.
 - Each section before "Second run after the review repairs" shows the first run, except Reproduction.
 - The advisor ran the CLI in a brain container with the Docker socket. The Docker host is Docker Desktop on WSL2, server 29.9.3.
 - `host` in a transcript is a root helper container that mounts `/tmp` of the Docker host. The "host side" is that view.
@@ -38,6 +39,7 @@ The transcripts copy commands, outputs, and exit codes from the logs, with these
 - The Reproduction section uses the results that the advisor recorded before the runs. Its transcript is not from the run logs.
 - The log holds the output of `docker inspect` but not its command. A line that starts with `#` marks that output.
 - In the fourth run, a line that starts with `#` states a step of the script that the log does not hold.
+- In the fifth run, the log holds each line that starts with `#`. The line states a step of the script.
 
 ## Reproduction
 
@@ -586,7 +588,7 @@ exit 0
 
 This run used the code of commit `43a607eb`. The emulated host had the same setup as in the third run.
 
-The fix for a stale marker of a parent folder and the fix for a dangling symlink have unit tests only. This run did not cover these two fixes.
+This run did not cover the removal of a stale marker or the case of a dangling symlink. Commit `fbda6ace` later removed the code that deletes a marker.
 
 ### Resume in the emulated host
 
@@ -663,6 +665,78 @@ $ docker volume ls --filter name=scratch- --format {{.Name}}
 exit 0
 ```
 
+## Fifth run after round 4
+
+This run used the code of commit `fbda6ace`. The emulated host had the same setup as in the third run. Round 4 removed the code that deletes a marker. The host workspace commands now refuse a path while the marker exists, also without the folder.
+
+`agro workspace create` refuses the missing folder and a path below it, and makes no folder. After the script makes the folder again, `resume` starts the node, and `agro workspace create` still refuses the path below the folder. `destroy` keeps the folder and the marker:
+
+```text
+$ (scratch-host) agro node create --provider docker --name scratch-default --profile base --memory 1g
+name: scratch-default
+status: running
+size: 2c/1g
+ssh host: -
+home folder: /tmp/scratch-node-home-bind/hosthome/.agro/workspaces/scratch-default
+exit 0
+$ (scratch-host) agro node pause scratch-default --provider docker
+paused scratch-default
+exit 0
+# the script moved the folder away
+$ (scratch-host) agro workspace create scratch-default
+cloning https://github.com/mifunedev/agro.git into /tmp/scratch-node-home-bind/hosthome/.agro/workspaces/scratch-default…
+agro workspace: /tmp/scratch-node-home-bind/hosthome/.agro/workspaces/scratch-default belongs to the home of a docker node — choose another name or path; if that node and its folder no longer exist, delete /tmp/scratch-node-home-bind/hosthome/.agro/workspaces/scratch-default.node-home
+exit 1
+$ (scratch-host) agro workspace create --path /tmp/scratch-node-home-bind/hosthome/.agro/workspaces/scratch-default/sub
+cloning https://github.com/mifunedev/agro.git into /tmp/scratch-node-home-bind/hosthome/.agro/workspaces/scratch-default/sub…
+agro workspace: /tmp/scratch-node-home-bind/hosthome/.agro/workspaces/scratch-default/sub belongs to the home of a docker node — choose another name or path; if that node and its folder no longer exist, delete /tmp/scratch-node-home-bind/hosthome/.agro/workspaces/scratch-default.node-home
+exit 1
+$ (scratch-host) ls -A /tmp/scratch-node-home-bind/hosthome/.agro/workspaces
+scratch-default.node-home
+exit 0
+# the script made an empty folder at the old path
+$ (scratch-host) agro node resume scratch-default --provider docker
+resumed scratch-default
+exit 0
+$ docker exec -u mifune scratch-default sh -c mkdir -p ~/sub/.git && echo planted > ~/sub/.git/x
+exit 0
+$ (scratch-host) agro workspace create --path /tmp/scratch-node-home-bind/hosthome/.agro/workspaces/scratch-default/sub
+cloning https://github.com/mifunedev/agro.git into /tmp/scratch-node-home-bind/hosthome/.agro/workspaces/scratch-default/sub…
+agro workspace: /tmp/scratch-node-home-bind/hosthome/.agro/workspaces/scratch-default/sub belongs to the home of a docker node — choose another name or path; if that node and its folder no longer exist, delete /tmp/scratch-node-home-bind/hosthome/.agro/workspaces/scratch-default.node-home
+exit 1
+$ (scratch-host) agro harness install claude --host --path /tmp/scratch-node-home-bind/hosthome/.agro/workspaces/scratch-default/sub
+agro: not an AGRO-equipped repo — run `agro vendor` first
+exit 2
+$ (scratch-host) agro workspace list
+No host workspace exists. Create one with `agro workspace create <name>`.
+exit 0
+$ (scratch-host) agro node destroy scratch-default --provider docker --yes
+destroyed scratch-default
+exit 0
+$ (scratch-host) ls -A /tmp/scratch-node-home-bind/hosthome/.agro/workspaces
+scratch-default
+scratch-default.node-home
+exit 0
+```
+
+The transcript has these limits:
+
+- `agro workspace create` prints the `cloning` line before the marker check. The refusal comes before `git` runs.
+- The third `workspace create` also prints the `cloning` line. The command prints that line only when it finds no `.git` in the path. Thus the emulated host did not see the `sub/.git` that the node wrote. The log does not show the reason. The refusal does not depend on `.git`.
+- `agro workspace list` shows only a folder with its own `.git`. The node wrote `.git` only below `sub`, so this output does not prove the marker check of the list.
+- `agro harness install --host` exited with code 2 and an unrelated message, as in the second run. Only unit tests cover the refusal of that command.
+
+The script then removed the container `scratch-host`. The transcript omits the output of this step. [trimmed] No scratch container and no scratch volume remains:
+
+```text
+$ docker ps -a --filter name=scratch- --format {{.Names}}
+exit 0
+$ docker volume ls --filter name=scratch- --format {{.Name}}
+exit 0
+```
+
+The script then removed the folder `/tmp/scratch-node-home-bind`.
+
 ## Limits of this evidence
 
 - No run used the CLI on a real host. The scratch container emulated host mode.
@@ -673,7 +747,9 @@ exit 0
 - The note about a home folder that the caller cannot read did not run live.
 - The `NEEDS-IMAGE` texts did not run live.
 - No run restarted a node through Docker itself with a missing folder.
-- The fix for a stale marker of a parent folder and the fix for a dangling symlink did not run live. Only unit tests cover these fixes.
+- No run covered the removal of a stale marker. Commit `fbda6ace` removed that code. The refusal behind a dangling symlink did not run live. Only unit tests cover that refusal.
+- No run made a workspace at the path of a deleted marker.
+- In the fifth run, the emulated host did not see the `.git` that the node wrote.
 - The third run compared the file names after `resume`, not the file contents.
 - The refusal of a node home in `agro harness install --host --workspace` did not run live. Only unit tests cover that refusal.
 - The second run did not repeat each check of the first run, and did not read the files in the fork.
