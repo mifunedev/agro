@@ -1,0 +1,34 @@
+reviewer: V2-G1
+C1: AGREE — Each item is a property that a grader can count or quote, and the specification page supports the limits.
+C2: AGREE — The keyword count and the need-context item give one value on the test text, and the cited sections support them.
+C4: AGREE — The fixed lists in (b) and (c) and the first-10 count in (e) give the same count on a repeat read of the test text.
+C5: AGREE — Items follow the specification, and the -1 rule is limited to an explicit permission of forbidden frontmatter.
+C6: AGREE — Each item maps to a cited section and can be quoted.
+C7: AGREE — The first-row rule and the overlap limits settle each item on the test text, including the reason-only mention of a conversation.
+C8: AGREE — Items are separate, supported by the pages, and the overlap with C7 (d) is settled.
+C10: AGREE — Items are concrete and supported by the scripts page.
+C11: AGREE — Items are concrete, supported, and leave isolation to C19.
+C13: AGREE — The criterion has the "Repository criterion" label, and it states openly that (e) has no source.
+C14: AGREE — The error unit, the proof, and the exclusions are explicit.
+C16: AGREE — The quote procedure and the scope limits settle each item on the test text, including the paragraph on existing skills.
+C17: OBJECT — Two rules in "Not a defect" conflict for a stated exception to a "nothing else" rule, and the test text has such a pair.
+C18: AGREE — The mandatory and visible tests separate a countable broken rule from a preference, and P4 decides the case of an absent required file.
+C19: AGREE — The three-fact procedure and the table settle each item, and (a) and (b) are marked as inferences.
+item_rules: AGREE — The value scale, the load-condition cap, and the owner order are applicable, and the read rule permits each needed count.
+weights: AGREE — The 15 weights sum to 1.00, and C16 to C19 have 0.40 as stated.
+objections:
+- C17 | "a pair with a stated precedence or a stated exception;" together with "This exclusion does not apply when the general passage says "always", "never", "only", "no exception", or an equal term about the same result. An equal term says that no case is exempt. Such a pair is a defect, unless the text states a precedence." | The first bullet exempts a stated exception, also when the pair fails the obey-both test. The last bullet makes a pair with an absolute general passage a defect unless the text states a PRECEDENCE, and it does not name an exception. The rubric does not define "stated exception". Test text at 386ce8c0, SKILL.md:62-63: "A skill with one side effect or more sets `disable-model-invocation: true`. [...] Nothing else changes this result". SKILL.md:69-70: "For an existing skill, apply the rule when the edit adds a side effect or removes the last one. Otherwise keep the current mode, or set the mode that the operator requests." Situation: an existing automatic skill already has a side effect, and an edit corrects only its wording. The first passage requires manual-only. The second passage requires the current automatic mode. The obey-both test fails. Grader A reads "For an existing skill, apply the rule when ... Otherwise" as a stated exception, subtracts nothing, and gives 1.000 if there is no other defect. Grader B reads "Nothing else changes this result" as an equal term, finds no stated precedence, counts one defect, and gives 0.750. Item rule 7 does not settle the case, because C16 (d) covers only a new skill. The difference is 0.035 of the total score. | Replace the bullet "a pair with a stated precedence or a stated exception;" with:
+  "- a pair with a stated precedence or a stated exception, also when one passage says "always" or an equal term. A stated precedence says which passage wins. A stated exception names the rule of the other passage, such as "the rule" or its title, and says when that rule applies or does not apply. "Apply the rule when X. Otherwise do Y" is a stated exception. A passage that only gives a different action for a narrower condition, and does not name the other rule, is not a stated exception;"
+  Replace the last bullet of the list with:
+  "- a general passage and a passage with a narrower condition. This exclusion does not apply when the general passage says "always", "never", "only", "no exception", or an equal term about the same result. An equal term says that no case is exempt. Such a pair is a defect, unless the text states a precedence or an exception as defined above."
+  Replace the example with:
+  "Example: "Write a log file" and "If the disk is full, write no log file" are not a defect. "Always write a log file" and the same second passage are a defect. "Always write a log file" and "Apply the log rule only when the disk has space. Otherwise write no log file" are not a defect."
+notes:
+- C17 | A second pair in the test text can take time: SKILL.md:298 "Report only the checks that you ran." and SKILL.md:223 "Report that the validator did not run." I read a report of a check that did not run as a status and not as a check result, so the pair passes the obey-both test. A sentence in the obey-both test on the ordinary meaning of words would help.
+- C18 | A rule on order, such as references/skill.md:67 "Put non-negotiable instructions first", is mandatory and visible, but it needs a judgment of which instructions are non-negotiable. The exclusion for a judgment of quality covers it. An explicit example of this kind in that exclusion would help.
+- C18 | One defect costs 0.5, and one defect of C17 costs 0.25. One disputed probe thus moves the total by 0.040.
+- C16 | The source file for (b), (c), and (d) is closed to reviewers. I checked these items only against the quotes in sources-v2.md. Items (a), (e), (f), and (g) come from the text of a possible subject. The rubric states that bias and adds comparisons without them.
+- C13 | The source of (d) and (g) is the text of another skill about its own input and rubric, so it is an analogy and not a rule for a skill-authoring skill.
+- C7 | "Take the first row that matches" and the one-item-per-sentence limit can meet in one sentence, such as references/skill.md "Capture decision rules, failure modes, and realistic examples from the repository". Other sentences of the test text give the same item values, so there is no dispute there.
+- sources | The five saved pages that I fetched have the same sha256 values as sources-v2.md. Each section that the rubric links exists on its page.
+blocked: none

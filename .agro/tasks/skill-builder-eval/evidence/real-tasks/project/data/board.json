@@ -1,0 +1,14 @@
+[
+  {
+    "date": "2026-10-05",
+    "rule": "reservation-hold",
+    "value": 3,
+    "unit": "days"
+  },
+  {
+    "date": "2026-11-16",
+    "rule": "late-fee",
+    "value": 25,
+    "unit": "cents"
+  }
+]

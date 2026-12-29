@@ -1,0 +1,24 @@
+grader: C-G5
+score: 0.915
+C1: 1.000 — Valid frontmatter, structure, references, conditions, and size.
+C2: 1.000 — Precise purpose, triggers, user needs, adjacent exclusions, and concise description.
+C4: 1.000 — Ordered workflow, defaults, safeguards, procedures, and justified prohibitions.
+C5: 1.000 — Teaches valid frontmatter, runnable validation, repair, retry, and failure handling.
+C6: 1.000 — Covers description writing, realistic trigger tests, repeated runs, rates, and revision.
+C7: 0.500 — Project files 1, history 0, finished task 0, corrections/failures 1.
+C8: 1.000 — Covers context economy, reusable patterns, references, templates, checklists, and validation loops.
+C10: 1.000 — Covers agent-safe scripts, help, errors, structured output, dependencies, retries, exit codes, and ambiguity.
+C11: 1.000 — Covers realistic cases, edge cases, baselines, assertions, evidence, revision, and reruns.
+C13: 1.000 — Covers local authority, input handling, operator questions, report format, and open decisions.
+C14: 1.000 — 0 errors.
+C16: 1.000 — Items (a)–(g): 1, 1, 1, 1, 1, 1, 1.
+C18: 0.500 — 1 verified defect.
+C19: 1.000 — Items (a)–(e): 1, 1, 1, 1, 1.
+top_gaps:
+1. C18 — The deletion path does not apply the required plan-validate-execute pattern.
+2. C7 — No instruction grounds content in repository history or a completed task.
+3. C1 — No material gap.
+citation_errors: none
+self_checks: P1 pass, P2 pass, P3 broken, P4 pass, P5 pass, P6 pass
+defects:
+- D1 | C18 | "Use a pattern only when its condition holds" and "Plan-validate-execute: write a structured plan, check the plan against the source of truth, then execute" (SKILL.md:173,181) | "Delete a skill only when the request names the deletion and a repository search finds no remaining reference to the skill" (SKILL.md:98) | The skill permits a destructive deletion operation without requiring the mandated plan, validation against the source of truth, and execution sequence.

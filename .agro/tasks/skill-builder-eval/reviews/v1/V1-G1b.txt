@@ -1,0 +1,56 @@
+reviewer: V1-G1b
+C1: AGREE — each item is a countable property, and each item has a source.
+C2: AGREE — counts and clause tests decide each item; the sources support them.
+C4: AGREE — the fixed lists and the 10-sentence count give one result on the test text; see the notes for a zero denominator.
+C5: AGREE — each item matches the specification or the validation-loop section, and the -1 rule names its trigger.
+C6: AGREE — each item has a source and a quotable instruction.
+C7: OBJECT — item (d) has two values for the "Add each correction that an agent needed" row, because the one-item limit does not say if C8 (j) counts.
+C8: AGREE — each item has a source and a quotable instruction.
+C10: AGREE — each item has a source in the scripts page.
+C11: AGREE — each item has a source, and C19 owns isolation.
+C13: AGREE — the label "Repository criterion" is present, and each item is a quotable instruction.
+C14: AGREE — the error unit, the proof, and the exclusions are explicit.
+C16: OBJECT — "an effect outside the definition" has two readings in (a), and (d) does not say how to treat a passage about existing skills.
+C17: OBJECT — the "narrower condition" exclusion can excuse a real conflict or not, and no rule decides a passage with two readings.
+C18: OBJECT — two disputes on the test text: a rule that requires a file the subject lacks, and a prohibition outside the C4 (e) sample.
+C19: OBJECT — item (d) does not say how to combine two types of test run, or whether "a clean session" is a method.
+item_rules: AGREE — the read rule, the calculation, and the owner order are workable; see the notes.
+weights: AGREE — the weights sum to 1.00, and C16 to C19 have 0.40 as stated.
+objections:
+- C7 | "One sentence gives a value to one item only, unless the sentence names two sources from different items." together with row (d) | Text: SKILL.md:178, "An environment fact contradicts what an agent assumes. Add each correction that an agent needed." Also references/skill.md:18, "Capture decision rules, failure modes, and realistic examples". Grader A gives (d) 1: the table row tells the agent to put real corrections in the skill. Grader B says that the sentence already gives its value to C8 (j), applies the one-item limit, and gives (d) 0.5 for "failure modes". BP#gotchas-sections supports reading A ("When an agent makes a mistake you have to correct, add the correction to the gotchas section"). | Replace row (d) and the first limit:
+  Row (d), value 1: "tells the agent to put real corrections in the skill, or real failures with their resolutions. An instruction to add each correction that an agent needed earns 1, also in a table row or a gotchas pattern."
+  Row (d), value 0.5: "tells the agent to put failures, failure modes, or facts that contradict an assumption in the skill, with no correction or resolution."
+  Row (d), value 0: "names none of these. A revision after a failed test of the new skill belongs to C11."
+  First limit: "Inside C7, one sentence gives a value to one item only, unless the sentence names two sources from different items. A value in another criterion, such as C8 (j), does not remove a value in C7."
+- C16 | Row (a): "A general definition of a side effect, and at least one example of an effect outside the definition." | The phrase has two readings: an example of something that is not a side effect, or an example given in addition to the definition sentence. For a text such as "A side effect is a step that changes state beyond the project files. Examples are a push and a deploy", grader A gives 1 (definition and examples) and grader B gives 0.5 (no excluded example). The 0.5 row does not name this case. | Replace row (a):
+  1: "A general definition of a side effect, and at least one example of an action that is not a side effect."
+  0.5: "A general definition with no example of an action that is not a side effect. Or examples with no general definition."
+  0: "Neither."
+- C16 | Row (d): "(b) earns 1, the text excludes exceptions, and no passage permits one for a new skill." | Text: SKILL.md:73-75, "If the final mode lets the model start a side effect, name the side effect as an open decision, not as a failed check." Line 63 says "Nothing else changes this result". Grader A reads lines 73-75 as part of the paragraph "For an existing skill" and gives 1. Grader B reads the sentence as general, because it does not repeat that scope, and gives 0. | Keep the table row, and add below the table: "For (d), a passage permits an exception only when it lets the agent finish a new skill in the forbidden mode. A sentence takes the scope of its paragraph. A sentence in a paragraph that starts with a condition on existing skills does not apply to a new skill, unless the sentence names new skills. Quote the passage and its paragraph start before you give 0."
+- C17 | "a pair with a stated precedence, exception, or narrower condition;" | Text: SKILL.md:19 "Build one skill." and SKILL.md:121 "Split a request with two unrelated triggers." In S3, grader A records a defect (one skill, or two skills) and subtracts 0.25. Grader B says that line 121 has a narrower condition, or that the agent builds each part in turn, and subtracts 0. The exclusion also excuses a real conflict: a text that says "no exception exists" in one place and gives a narrower exception in another place has "a narrower condition". | Replace the "Not a defect" list and the "Counting" line:
+  "**Not a defect:**
+  - silence, a `silent` scenario, or an incomplete rule;
+  - style, repetition, or two terms for one thing;
+  - a pair with a stated precedence or a stated exception;
+  - a general passage and a passage with a narrower condition, when the general passage does not exclude exceptions. If the general passage says 'always', 'never', 'only', 'no exception', or an equal term about the same result, the pair is a defect, unless the text states which passage wins;
+  - a pair for which one ordinary reading of the quoted words lets the agent obey both passages. Write that reading in the ledger;
+  - a strict rule and a loose rule that the agent can both obey;
+  - a preference next to a mandatory rule.
+  Example: 'Build one skill' and 'Split a request with two unrelated triggers' are not a defect, because the first passage does not exclude the split.
+  **Counting:** if an edit of one passage removes two conflicts, count one defect."
+- C18 | "treat the subject as a skill that an agent built with the subject" and "P4: resources. The subject must use each declared argument, tool, and file, when its own rules say so." | Text: SKILL.md:265-267, "Do this step for a new skill or a changed body." and "Write two or three test cases in `evals/evals.json` in the skill directory." Lines 288-290 require the test cases also when the runs do not occur. `git ls-tree -r 386ce8c0 .agro/skills/skill-builder/` shows three files and no `evals/`. Grader A records one broken rule (criterion 0.5). Grader B says that the rule is a process step, that P4 covers only declared files, or that history is outside the read rule, and records no defect (criterion 1). | Replace P4: "P4: resources. The subject must use each declared argument, tool, and file, when its own rules say so. The subject must also contain each file that its rules require in the directory of every new skill. The proof is the rule and the `git ls-tree` output. A rule that requires only an action, a report, or a file outside the skill directory is not a probe, because the files cannot show it."
+- C18 | "a property that an item of C1, C2, or C4 measures;" | Text: SKILL.md:132, "State the reason for each prohibition", and SKILL.md:144, "No commas and no YAML list." C4 (e) skips tables and counts only 10 sentences. Grader A says that C4 (e) measures the property "prohibition with a reason", and records no defect (criterion 1). Grader B says that C4 (e) did not measure this table row, and records a broken rule (criterion 0.5). | Replace the line: "a property that an item of C1, C2, or C4 measures, in every place of the subject. The exclusion applies also to a place that the item skips or does not reach. Thus a prohibition with no reason is never a C18 defect;"
+- C19 | Row (d): "Each run starts in a new session or a new subagent." with 0.5 for "'Clean' or 'isolated', with no method." | Text: SKILL.md:251-252 (trigger test), "Use a clean session for each run", and SKILL.md:274-275 (output test), "a clean context: a new subagent, or a new session". Grader A gives 1: a clean session for each run is a new session, or the output test states the method. Grader B gives 0.5: the trigger test says only "clean", so not each run has a method. The item does not say how to combine two types of test. | Replace row (d):
+  1: "For each type of test that the subject has, each run starts in a new session or a new subagent. 'A clean session for each run' or 'a fresh subagent for each run' states this method."
+  0.5: "Only some types of test state this method. Or the text says only 'clean context' or 'isolated', and names no session, subagent, or process."
+  0: "Silent for each type of test."
+notes:
+- C4 | (b) and (c) set 0 for an empty denominator, but (e) has no rule for a text with no prohibition. Suggested text: "If the subject has no prohibition, (e) earns 1."
+- C4 | (a) "any request for a skill" does not say if a review-only request counts. Suggested text: "a request to create or to update a skill".
+- C8 | (l) "a workflow of two or more steps" is wider than the source, which stresses steps with dependencies or validation gates. "A multi-step workflow with dependencies or gates" is nearer to the source.
+- C16 | (b) at 0.5 also forces (d) to 0. The dependence is deliberate and stated, so this is not an objection.
+- C17 | S1 to S8 are concrete. The record `silent` with no deduction is a good guard against invented defects.
+- item_rules | "How to score" 1 permits any value from 0 to 1, but item rule 1 says that the calculation decides. A short pointer from the first rule to the second removes the doubt.
+- item_rules | The sha256 of each of the five pages that I fetched equals the value in sources-v2.md.
+- C13, C16 | I did not read `.agro/tasks/builder-manual-only/prd.md`, because the read rule excludes other task folders. I relied on the quotes in sources-v2.md.
+blocked: none

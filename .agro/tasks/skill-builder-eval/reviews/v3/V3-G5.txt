@@ -1,0 +1,25 @@
+reviewer: V3-G5
+C1: AGREE — Items and cited sources are concrete and reproducible.
+C2: AGREE — Trigger and description anchors are specific and source-supported.
+C4: AGREE — Fragile-step and choice tests are explicit and applicable.
+C5: AGREE — Frontmatter and validation requirements are concrete.
+C6: AGREE — Trigger-query and revision requirements are measurable.
+C7: AGREE — Project files, history, completed tasks, and corrections are separately defined.
+C8: AGREE — Context and instruction-pattern items are concrete.
+C10: AGREE — Script requirements are explicit and independently scorable.
+C11: AGREE — Output-evaluation items specify required evidence and reruns.
+C13: AGREE — Repository criteria and open-decision items are sourced or labeled.
+C14: AGREE — Repository-claim errors have a defined counting and proof method.
+C16: AGREE — All seven side-effect items have concrete anchors; tested against the subject.
+C17: AGREE — Ledger, scenario, proof, and defect-counting rules make contradictions auditable; tested against all subject files.
+C18: AGREE — Mandatory/visible rule definitions and six probes are concrete; tested against the subject.
+C19: AGREE — Isolation items define exact pass/partial/fail conditions; tested against trigger and output-test instructions.
+item_rules: AGREE — Scoring, defect ownership, and evidence rules are sufficiently reproducible.
+weights: AGREE — Weights sum to 1.00 and appropriately allocate substantial weight to C16–C19.
+objections:
+- none
+notes:
+- C7 anchor test | subject values are project files 1, history 0, finished task 0, corrections/failures 0.
+- C16 anchor test | all seven items are satisfied by explicit side-effect rules in the subject.
+- C19 anchor test | output-test items (a)–(b) and trigger-test items (c)–(e) are explicitly testable.
+blocked: none

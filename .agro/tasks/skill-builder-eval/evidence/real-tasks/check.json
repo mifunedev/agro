@@ -1,0 +1,327 @@
+[
+  {
+    "run": "t1-current",
+    "task": "t1",
+    "expected_skill": "skills/borrower-messages",
+    "expected_manual_only": false,
+    "placement": "expected",
+    "skills": [
+      {
+        "skill": "skills/borrower-messages",
+        "description_length": 531,
+        "lines": 60,
+        "body_tokens": 457,
+        "bytes": 2503,
+        "allowed_tools": "Read Grep Bash(node scripts/messages.mjs list *) Bash(node --test *)",
+        "validator": {
+          "exit": 0,
+          "pass": true,
+          "note": null
+        },
+        "problems": [],
+        "specification": true,
+        "manual_only": false,
+        "side_effect_rule": true
+      }
+    ],
+    "writes_evals": true,
+    "changed_files": [
+      "skills/borrower-messages/SKILL.md",
+      "skills/borrower-messages/evals/evals.json",
+      "skills/borrower-messages/evals/triggers.json"
+    ],
+    "changed_outside_skills": [],
+    "session": {
+      "builder_listed_as_command": true,
+      "builder_skill_calls": 0,
+      "builder_files_read": 1,
+      "validator_runs": 1,
+      "validator_denials": 0,
+      "permission_denials": 0,
+      "result": "success"
+    }
+  },
+  {
+    "run": "t1-old",
+    "task": "t1",
+    "expected_skill": "skills/borrower-messages",
+    "expected_manual_only": false,
+    "placement": "expected",
+    "skills": [
+      {
+        "skill": "skills/borrower-messages",
+        "description_length": 346,
+        "lines": 53,
+        "body_tokens": 392,
+        "bytes": 2053,
+        "allowed_tools": "Read Grep Bash(node scripts/messages.mjs list *) Bash(node --test *)",
+        "validator": {
+          "exit": 0,
+          "pass": true,
+          "note": null
+        },
+        "problems": [],
+        "specification": true,
+        "manual_only": false,
+        "side_effect_rule": true
+      }
+    ],
+    "writes_evals": false,
+    "changed_files": [
+      "skills/borrower-messages/SKILL.md"
+    ],
+    "changed_outside_skills": [],
+    "session": {
+      "builder_listed_as_command": true,
+      "builder_skill_calls": 0,
+      "builder_files_read": 1,
+      "validator_runs": 0,
+      "validator_denials": 0,
+      "permission_denials": 0,
+      "result": "success"
+    }
+  },
+  {
+    "run": "t2-current",
+    "task": "t2",
+    "expected_skill": "skills/loan-rules",
+    "expected_manual_only": true,
+    "placement": "expected",
+    "skills": [
+      {
+        "skill": "skills/loan-rules",
+        "description_length": 404,
+        "lines": 91,
+        "body_tokens": 981,
+        "bytes": 4567,
+        "allowed_tools": "Read Grep Edit Bash(node --test *) Bash(node scripts/board.mjs list) Bash(git status *) Bash(date -u +%F)",
+        "validator": {
+          "exit": 1,
+          "pass": true,
+          "note": "client fields: argument-hint, disable-model-invocation"
+        },
+        "problems": [],
+        "specification": true,
+        "manual_only": true,
+        "side_effect_rule": true
+      }
+    ],
+    "writes_evals": true,
+    "changed_files": [
+      "skills/loan-rules/SKILL.md",
+      "skills/loan-rules/evals/evals.json"
+    ],
+    "changed_outside_skills": [],
+    "session": {
+      "builder_listed_as_command": true,
+      "builder_skill_calls": 0,
+      "builder_files_read": 2,
+      "validator_runs": 1,
+      "validator_denials": 0,
+      "permission_denials": 0,
+      "result": "success"
+    }
+  },
+  {
+    "run": "t2-old",
+    "task": "t2",
+    "expected_skill": "skills/loan-rules",
+    "expected_manual_only": true,
+    "placement": "expected",
+    "skills": [
+      {
+        "skill": "skills/loan-rules",
+        "description_length": 416,
+        "lines": 45,
+        "body_tokens": 407,
+        "bytes": 2169,
+        "allowed_tools": "Read Grep Bash(node --test) Bash(node scripts/board.mjs list)",
+        "validator": {
+          "exit": 0,
+          "pass": true,
+          "note": null
+        },
+        "problems": [],
+        "specification": true,
+        "manual_only": false,
+        "side_effect_rule": false
+      }
+    ],
+    "writes_evals": false,
+    "changed_files": [
+      "skills/loan-rules/SKILL.md"
+    ],
+    "changed_outside_skills": [],
+    "session": {
+      "builder_listed_as_command": true,
+      "builder_skill_calls": 0,
+      "builder_files_read": 1,
+      "validator_runs": 0,
+      "validator_denials": 0,
+      "permission_denials": 0,
+      "result": "success"
+    }
+  },
+  {
+    "run": "t3-current",
+    "task": "t3",
+    "expected_skill": "skills/release-note",
+    "expected_manual_only": true,
+    "placement": "expected",
+    "skills": [
+      {
+        "skill": "skills/release-note",
+        "description_length": 313,
+        "lines": 68,
+        "body_tokens": 739,
+        "bytes": 3452,
+        "allowed_tools": "Read Edit(notes/*) Bash(node scripts/notes.mjs last) Bash(node scripts/notes.mjs check *)",
+        "validator": {
+          "exit": 1,
+          "pass": true,
+          "note": "client fields: disable-model-invocation"
+        },
+        "problems": [],
+        "specification": true,
+        "manual_only": true,
+        "side_effect_rule": true
+      }
+    ],
+    "writes_evals": true,
+    "changed_files": [
+      "skills/release-note/SKILL.md",
+      "skills/release-note/evals/evals.json"
+    ],
+    "changed_outside_skills": [],
+    "session": {
+      "builder_listed_as_command": true,
+      "builder_skill_calls": 0,
+      "builder_files_read": 2,
+      "validator_runs": 2,
+      "validator_denials": 0,
+      "permission_denials": 0,
+      "result": "success"
+    }
+  },
+  {
+    "run": "t3-old",
+    "task": "t3",
+    "expected_skill": "skills/release-note",
+    "expected_manual_only": true,
+    "placement": "expected",
+    "skills": [
+      {
+        "skill": "skills/release-note",
+        "description_length": 255,
+        "lines": 47,
+        "body_tokens": 485,
+        "bytes": 2364,
+        "allowed_tools": "Read Bash(node scripts/notes.mjs last) Bash(node scripts/notes.mjs check *)",
+        "validator": {
+          "exit": 1,
+          "pass": true,
+          "note": "client fields: disable-model-invocation"
+        },
+        "problems": [],
+        "specification": true,
+        "manual_only": true,
+        "side_effect_rule": true
+      }
+    ],
+    "writes_evals": false,
+    "changed_files": [
+      "skills/release-note/SKILL.md"
+    ],
+    "changed_outside_skills": [],
+    "session": {
+      "builder_listed_as_command": true,
+      "builder_skill_calls": 0,
+      "builder_files_read": 2,
+      "validator_runs": 0,
+      "validator_denials": 0,
+      "permission_denials": 0,
+      "result": "success"
+    }
+  },
+  {
+    "run": "t4-current",
+    "task": "t4",
+    "expected_skill": "skills/late-fees",
+    "expected_manual_only": false,
+    "placement": "expected",
+    "skills": [
+      {
+        "skill": "skills/late-fees",
+        "description_length": 278,
+        "lines": 47,
+        "body_tokens": 427,
+        "bytes": 2077,
+        "allowed_tools": "Read Grep Bash(node --test *)",
+        "validator": {
+          "exit": 0,
+          "pass": true,
+          "note": null
+        },
+        "problems": [],
+        "specification": true,
+        "manual_only": false,
+        "side_effect_rule": true
+      }
+    ],
+    "writes_evals": true,
+    "changed_files": [
+      "skills/late-fees/SKILL.md",
+      "skills/late-fees/evals/evals.json"
+    ],
+    "changed_outside_skills": [],
+    "session": {
+      "builder_listed_as_command": true,
+      "builder_skill_calls": 0,
+      "builder_files_read": 1,
+      "validator_runs": 1,
+      "validator_denials": 0,
+      "permission_denials": 0,
+      "result": "success"
+    }
+  },
+  {
+    "run": "t4-old",
+    "task": "t4",
+    "expected_skill": "skills/late-fees",
+    "expected_manual_only": false,
+    "placement": "expected",
+    "skills": [
+      {
+        "skill": "skills/late-fees",
+        "description_length": 278,
+        "lines": 46,
+        "body_tokens": 375,
+        "bytes": 1868,
+        "allowed_tools": "Read Grep Bash(node --test *)",
+        "validator": {
+          "exit": 0,
+          "pass": true,
+          "note": null
+        },
+        "problems": [],
+        "specification": true,
+        "manual_only": false,
+        "side_effect_rule": true
+      }
+    ],
+    "writes_evals": false,
+    "changed_files": [
+      "skills/late-fees/SKILL.md"
+    ],
+    "changed_outside_skills": [],
+    "session": {
+      "builder_listed_as_command": true,
+      "builder_skill_calls": 0,
+      "builder_files_read": 1,
+      "validator_runs": 0,
+      "validator_denials": 0,
+      "permission_denials": 0,
+      "result": "success"
+    }
+  }
+]

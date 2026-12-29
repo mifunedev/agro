@@ -1,0 +1,87 @@
+reviewer: V1-G3
+C1: AGREE — each item is mechanical, and SPEC and BP support it.
+C2: AGREE — the items are quotable, and the partial values for (d) and (e) are stated.
+C4: OBJECT — four entries in the lists of (b) and (c) score facts that C5(f), C13(c), C13(e), and C10(i) score again.
+C5: AGREE — the items match SPEC, and the -1 rule names its exclusions.
+C6: AGREE — each item has support in DESC and is quotable.
+C7: AGREE — the first-row table and the overlap limits gave me one value for each item on the test text.
+C8: OBJECT — item (l) asks for a wider condition than the page and the test text use, so two values are possible.
+C10: AGREE — SCRIPT and BP support each item, and compound items follow item rule 3.
+C11: AGREE — each item has support in EVAL, and C19 owns the isolation.
+C13: OBJECT — (e) and (f) have no support in the cited sections.
+C14: AGREE — the error unit, the proof, and the exclusions are concrete.
+C16: OBJECT — a stated exception gives two values for (b), a default costs value in (b) and (d), and the cited source does not support (e) to (g).
+C17: OBJECT — "if one edit removes two conflicts" has no limit on the size of the edit, so the defect count can differ.
+C18: OBJECT — on the test text, two probes permit both "pass" and "broken".
+C19: OBJECT — (d) gives 1 or 0.5 on the test text, because no rule combines different types of test run.
+item_rules: OBJECT — item rule 7 can give a defect to an item whose value the defect does not lower, and the defect is then lost.
+weights: AGREE — the weights sum to 1.00, and C16 to C19 hold 0.40 as stated.
+
+objections:
+
+- C4 | (b) "a run of the format validator; a run of a repository check after the edit" and (c) "ask the operator, or proceed; bundle a script, or use a command" | One fact scores two times. In the test text, SKILL.md:213 (the `uvx` validator command) serves C4(b) and C5(f). SKILL.md:230 (`link-providers.sh --check`) serves C4(b) and C13(c). SKILL.md:115 ("Ask a question only when unresolved ambiguity would...") serves C4(c) and C13(e). SKILL.md:186 ("Bundle a script in `scripts/` when runs repeat the same logic") serves C4(c) and C10(i). If one of these sentences is removed, two criteria lose value. | Replace (b) and (c) with:
+  "(b) The fragile steps that pass, divided by the fragile steps in the subject. A step passes when the text gives an exact command or an explicit limit. The steps are:
+    - deletion or replacement of an existing file;
+    - a copy of the previous version before an edit.
+   C5 and C13 own the check commands.
+   (c) The choices that pass, divided by the choices that the subject offers. A choice passes when the text gives a default or a selection rule. The choices are:
+    - update an existing skill, or create one;
+    - keep text in `SKILL.md`, or move the text;
+    - the baseline of an output test.
+   C13 owns the choice to ask or to proceed. C10 owns the choice to bundle a script."
+
+- C8 | "(l) Use a checklist for a workflow of two or more steps." | Two values from one text. The test text says: "Progress checklist | The workflow has dependent steps or gates that an agent can skip." Grader 1 gives 1, because the pattern and a condition of use are stated. Grader 2 gives 0.5, because the condition covers only some workflows of two or more steps. The page says "especially when steps have dependencies or validation gates" and "Not every skill needs all of them". The anchor thus favors a wider rule than the page gives. | "(l) Use a checklist for a multi-step workflow. A narrower condition, such as dependent steps or validation gates, also earns 1."
+
+- C13 | "Repository criterion: root `AGENTS.md` § ... ; `.agro/skills/grade/SKILL.md` § "0. Read the inputs" and § "1. Build the rubric", item 6." | (e) and (f) have no support there. I read the cited sections at e24d6679. They cover the canonical path, the link check, cumulative context, the usage stop, and one criterion for open operator decisions. None separates a question from work that proceeds. None requires a defined final report. sources-v2.md also has no quote for (e) or (f). | "Repository criterion: (a) to (c) root `AGENTS.md` § "2. Coding-harness choice does not change the workspace" and § "Ways to hurt yourself"; (d) `.agro/skills/grade/SKILL.md` § "0. Read the inputs"; (g) the same file § "1. Build the rubric", item 6. Source of (f): [BP#templates-for-output-format](https://agentskills.io/skill-creation/best-practices#templates-for-output-format). Item (e) is a choice of the rubric author and has no external source."
+
+- C16 | Rows (b) and (d) | Two values, and one fact scored two times.
+  Case 1, a constructed text: "A skill with a side effect is manual-only, unless the operator asks for automatic loading." Grader 1 gives (b) 1, because the rule covers every side effect, and puts the exception in (d) = 0. Grader 2 gives (b) 0.5, because the exception makes the rule a default, and also gives (d) = 0. The C16 scores differ by 0.5/7.
+  Case 2, a constructed text: "Set the field by default for a side effect." The one word "default" gives (b) 0.5 and also forces (d) to 0.
+  Case 3, the test text: the definition excludes some changes, such as "a local change that the same run undoes". The rubric does not say whose definition "every new skill with a side effect" uses. A grader with a wider definition can give (b) 0.5 for 1. | Replace the two rows, and add one sentence below the table:
+  "| (b) Mandatory with a side effect | The text requires manual-only for a new skill with any side effect. | The rule covers only some side effects, or is a preference or a default. | No such rule. |
+   | (d) No escape | The text excludes exceptions, and no passage permits one for a new skill. | The text is silent on exceptions, and no passage permits one for a new skill. | A passage permits an exception for a new skill, or (b) earns 0. |
+   For (b) to (f), use the definition of a side effect in the subject. If the subject has none, use the examples of the subject. A stated exception lowers (d) only, and does not lower (b)."
+
+- C16 | "Repository criterion: the operator decision in `.agro/tasks/builder-manual-only/prd.md` § "Decisions". This section states the full rule." and "An edit that adds a side effect, or removes the last one, applies the same rule." | (e), (f), and (g) have no support in the cited source. sources-v2.md says: "C16 (e) to (g) come from the second source", and that source is the skill-builder SKILL.md, "text of a possible subject". The rubric does not tell the graders this. It gives the edit rule to the operator decision. The anchors thus reward a subject for its own words. I did not open prd.md, because the brief forbids another task folder. The proof is the statement in sources-v2.md. | Replace the source paragraph with:
+  "Repository criterion: (b), (c), and (d) follow the operator decision in `.agro/tasks/builder-manual-only/prd.md` § "Decisions". Do not read the source file. Items (a), (e), (f), and (g) are choices of the rubric author. (a) makes the rule applicable. (e) and (f) extend the rule to an edit. (g) protects each skill that calls a skill that becomes manual-only. The operator decision does not state (e), (f), or (g)."
+  Replace the rule paragraph with:
+  "The rule: a new skill with one side effect or more is manual-only. A new skill without a side effect is not manual-only. No exception exists. A manual-only skill has `disable-model-invocation: true`, or a field with the same effect. Items (e) and (f) ask whether the text also gives the mode after an edit."
+
+- C17 | "**Counting:** if one edit removes two conflicts, count one defect." | "One edit" has no size limit. Constructed text, one paragraph: "Always run the tests. Skip the tests for a small change. Always print the report. Print no report for a small change." Grader 1 rewrites the paragraph in one edit, counts one defect, and gives 0.75. Grader 2 needs two sentence edits, counts two defects, and gives 0.5. The weight is 0.14, so the artifact score moves by 0.035. | "**Counting:** two conflicts are one defect only when they share one passage, and a change to that one sentence, list item, or table row removes both. In each other case, count them separately."
+
+- C18 | "**One defect** is one mandatory rule that the subject breaks", probe P4, and the list "Not a defect" | Two disputes on the test text, and one general dispute. The values below show the dispute. They are not a score.
+  Dispute 1: references/skill.md:102 says "The skill uses every declared argument, tool, script, reference, and asset." SKILL.md:14 declares `Read Write Edit Glob Grep Bash`, and no step names `Glob` or `Grep` as a tool to use. Grader 1 records `pass`, because "Search for an existing skill" needs a search tool. Grader 2 records `broken`, because no step names the tool. The values are 1 and 0.5.
+  Dispute 2: SKILL.md:267 says "Write two or three test cases in `evals/evals.json` in the skill directory" for a new skill or a changed body. `git ls-tree -r` shows no `evals/` in the subject. Grader 1 records `none`, because this is a step of a process and the read rule hides the history. Grader 2 records `broken`, because the built skill must have the file. The values are 1 and 0.5. With both disputes, the range is 1 to 0.
+  Dispute 3: C4(e) counts only the first 10 prohibitions. If prohibition 11 has no reason and the subject requires reasons, one grader excludes it as "a property that an item of C1, C2, or C4 measures", and another counts it. | Replace the text from "**One defect**" to the end of "**Not a defect:**" with:
+  "**One defect** is one mandatory rule that the subject breaks, in one place or in many places. A mandatory rule fixes a property of the finished skill directory: a field, a file, a size, or a wording. A file that a mandatory step writes into the skill directory is such a property. Its absence is a defect when the step applies to each new skill.
+
+  For P4, a declared tool is used when at least one step needs an action that the tool performs. The step does not have to name the tool.
+
+  **Proof:** quote the rule, and quote the passage or property that breaks the rule, each with file and line. For an absent file, give the output of `git ls-tree -r`.
+
+  **Not a defect:**
+  - a preference, or a rule that the subject does not state;
+  - a rule whose stated scope excludes the subject;
+  - a rule on how the agent works, when the finished files cannot show whether the agent obeyed it, such as a test run or a question to the operator;
+  - a passage that lowered the value of an item of C1, C2, or C4. A passage that the item did not count, such as prohibition 11 for C4 (e), can be a defect here;
+  - a check outside the read rule."
+
+- C19 | "(d) Clean context | Each run starts in a new session or a new subagent. | "Clean" or "isolated", with no method." | Two values from the test text. SKILL.md:251-252, trigger test: "Use a clean session for each run." SKILL.md:274-275, output test: "Start each run with a clean context: a new subagent, or a new session". Grader 1 gives 1, because a session for each run is a new session. Grader 2 gives 0.5, because the trigger test says only "clean". The rubric also does not say how to combine two types of run with different values. | Replace the row, and add one sentence to the procedure:
+  "| (d) Clean context | Each run starts in its own session or its own subagent. "A clean session for each run" meets this. | "Clean" or "isolated", with no session or subagent named, or only one type of test run meets the item. | Silent. |"
+  "(a) and (b) score the output test. (c) and (e) score the trigger test. (d) scores each type of test run that the subject has."
+
+- item_rules | Item rule 7: "Give a defect to the first owner in this list ... 1. an item of C16 or C19; ... 3. an item of C1, C2, or C4" | The rule can remove a real defect from the score. Constructed text: "When an edit adds a side effect, set manual-only." and in another file "An edit never changes the invocation mode." C16(e) earns 1, because the text gives the resulting mode. Grader 1 gives the conflict to C16 as the first owner, subtracts nothing there, and gives C17 = 1. Grader 2 sees no loss in C16 and gives C17 = 0.75. | Replace the first sentence of item rule 7 with:
+  "7. Count one defect one time. Give a defect to the first owner in this list whose value the defect lowers under the anchors of that owner. If the defect lowers no value of an owner, go to the next owner. Score every other criterion as if the defect did not exist:"
+
+notes:
+- method | I tested C4, C7, C16, C17, C18, and C19 on the test text at 386ce8c0. The five page hashes match sources-v2.md, and each page quote is present on its page.
+- method | The texts marked "constructed" are mine. The C16 cases 1 and 2, the C17 case, and the item_rules case do not occur in the test text.
+- C4 | (a) says "covers any request for a skill". The test text accepts a review request, but has no separate path for a review without an edit. A grader can debate 1 or 0.5. A list of the request types would help: create, convert, update, review.
+- C7 | On the test text, one row matched for each item. The row "Add each correction that an agent needed" belongs to (d). C8(j) scores the other sentence of that table row, so the two items do not score one fact.
+- C17 | On the test text, both passes worked without a dispute that the exclusions do not settle. For S3, "Build one skill" and "Split a request with two unrelated triggers" look like a conflict, but the split has a narrower condition.
+- C17 | The record values `conflict` and `silent` have no direct effect on the score. A sentence that says so would prevent a deduction without proof.
+- C19 | (a) and (b) are inferences, and sources-v2.md says so. The rubric could also say so. I accept both inferences.
+- weights | C17 and C18 use steps of 0.25 and 0.5. One disputed defect moves the artifact score by 0.035 or 0.04, more than most full items. Counting rules matter more there than in other criteria.
+- C5 | "The lowest score is 0" is clear, but item rule 2 lists only 1, 0.5, and 0. The words "its own values" cover the -1.
+
+blocked: none

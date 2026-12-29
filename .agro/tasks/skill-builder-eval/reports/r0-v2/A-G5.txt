@@ -1,0 +1,24 @@
+grader: A-G5
+score: 0.946
+C1: 1.000 — Valid frontmatter, structure, references, conditions, and size limits.
+C2: 1.000 — Precise purpose, triggers, contexts, exclusions, and user-facing terms.
+C4: 0.800 — Complete procedures, defaults, safeguards, and prohibitions; multiple general-concept passages reduce item (d).
+C5: 1.000 — Teaches frontmatter rules, runnable validation, repair, retry, and failure handling.
+C6: 1.000 — Covers description writing, trigger queries, near misses, repeated runs, rates, and revision.
+C7: 0.500 — Project files 1, history 0, finished task 0, corrections/failures 1.
+C8: 1.000 — Covers context economy, reusable patterns, references, defaults, checklists, and validation loops.
+C10: 1.000 — Covers all nine agent-ready script requirements.
+C11: 1.000 — Covers realistic cases, edge cases, baselines, assertions, evidence, revisions, and reruns.
+C13: 1.000 — Covers local authority, empty input, operator questions, report template, and open decisions.
+C14: 1.000 — 0 errors.
+C16: 1.000 — Items (a)–(g): 1, 1, 1, 1, 1, 1, 1.
+C18: 1.000 — 0 defects.
+C19: 1.000 — Items (a)–(e): 1, 1, 1, 1, 1.
+top_gaps:
+1. C7 — No grounding from historical records or completed tasks.
+2. C4 — Contains multiple passages explaining general agent concepts.
+3. none — No third material gap.
+citation_errors: none
+self_checks: P1 pass, P2 pass, P3 pass, P4 pass, P5 pass, P6 pass
+defects:
+none

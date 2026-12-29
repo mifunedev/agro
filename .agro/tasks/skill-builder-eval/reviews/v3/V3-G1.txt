@@ -1,0 +1,28 @@
+reviewer: V3-G1
+C1: AGREE — Each item is a countable property, and the cited sections support the limits.
+C2: AGREE — Each item can be decided from the parsed description; (e) states what earns 0.5.
+C4: AGREE — Tested. The fixed lists in (b) and (c) and the count rule in (e) lead to one count on the test text.
+C5: AGREE — The items match the specification fields, and the negative value has a clear trigger.
+C6: AGREE — Each item maps to one instruction of the cited page.
+C7: AGREE — Tested. The first-match table and the limits give one value for each item; the "inspected file" and "conversation" sentences are both decided.
+C8: AGREE — Each item is one instruction with a source; the condition rule for (k), (l), and (n) is clear.
+C10: AGREE — Each item has support in the scripts page.
+C11: AGREE — Each item has support in the evaluation page, and C19 owns isolation.
+C13: AGREE — It has the repository label, and it discloses that (e) has no source.
+C14: AGREE — The error unit, the proof, and the exclusions are concrete.
+C16: AGREE — Tested. The table and the paragraph-scope limit decide the existing-skill sentences of the test text.
+C17: OBJECT — The obey-both test does not say which reading applies when a passage permits two readings, and the test text has such a pair.
+C18: AGREE — Tested. The probes, the judgment exclusion, and the file rule in P4 lead to one result for each candidate that I found.
+C19: AGREE — Tested. Each item is decided by a quoted sentence on place, input, or session.
+item_rules: AGREE — The value rule, the narrower-file rule, and the defect owner list are usable.
+weights: AGREE — The weights sum to 1.00, and C16 to C19 sum to 0.40 as stated.
+objections:
+- C17 | "**Obey-both test:** before a pair counts, try to write one sequence of actions that obeys the literal words of both passages. The sequence can have more than one run of the subject. If such a sequence exists, the pair is not a defect." | Two careful graders can reach different values from the same text. Passage 1, SKILL.md, step 4 item 1: "Report that the validator did not run." (Step 6 has the same form: "report step 5 or 6 as not run".) Passage 2, SKILL.md, step 7: "Report only the checks that you ran." Situation: `uvx` is unavailable. Grader A reads "report a check" as "mention a check". Passage 2 then forbids a line on the validator, and passage 1 requires that line. The passages are in different sections with no reference between them, and passage 2 says "only", so the exclusion for a narrower condition does not apply. Grader A counts one defect: 0.75, if there is no other defect. Grader B reads "report a check" as "give a result for a check". A report with the results of the run checks and the line "validator: not run" obeys both passages. Grader B counts no defect: 1. The words "literal words" do not select a reading. The difference is 0.035 of the artifact score, on the criterion with the highest weight. | "**Obey-both test:** before a pair counts, try to write one sequence of actions that obeys the words of both passages. If the words of a passage permit two readings, use the reading that lets one sequence obey both passages. A reading must not add a condition or an exception that the text does not state. The sequence can have more than one run of the subject. If such a sequence exists, the pair is not a defect. Example: "Report only the checks that you ran" and "Report that check X did not run" are not a defect, because a statement that a check did not run gives no result for that check."
+notes:
+- C4 | In (b), "the fragile steps in the subject" can mean the two listed kinds or each instance of a kind. Both readings give the same value on the test text. The words "count each kind one time; a kind passes when each of its instances passes" would remove the question for other subjects.
+- C13 | (e) has no source. The label and the disclosure are sufficient for the test in the brief.
+- C16 | A subject with no rule for (b) also earns 0 in (d). The table states this result, and an exclusion of exceptions has no meaning without the rule, so I do not object.
+- C17 | In S8, two graders can select different "first" options. The scenario record alone subtracts nothing, so the score does not change.
+- sources | The five fetched pages have the sha256 values that sources-v2.md lists. The linked section headings exist.
+- sources | I did not open the prd.md files. For C16 (b), (c), and (d) I used only the quotes in sources-v2.md.
+blocked: none

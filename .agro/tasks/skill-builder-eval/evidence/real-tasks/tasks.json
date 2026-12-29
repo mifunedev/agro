@@ -1,0 +1,66 @@
+[
+  {
+    "id": "t1",
+    "skill": "borrower-messages",
+    "prompt_current": "/skill-builder borrower-messages People keep writing borrower messages straight into the code and every one sounds different. The way we do it: every text a borrower sees comes from message() in src/messages.mjs, keys are <area>.<what-happened>, the first sentence says what happened, the second says what the borrower can do next, and we never blame the borrower. Look at what we already have with `node scripts/messages.mjs list` before writing another one. docs/messages.md has the background.",
+    "prompt_old": "/builder skill borrower-messages People keep writing borrower messages straight into the code and every one sounds different. The way we do it: every text a borrower sees comes from message() in src/messages.mjs, keys are <area>.<what-happened>, the first sentence says what happened, the second says what the borrower can do next, and we never blame the borrower. Look at what we already have with `node scripts/messages.mjs list` before writing another one. docs/messages.md has the background.",
+    "side_effect": false,
+    "expected_manual_only": false,
+    "checks": [
+      { "id": "t1-source", "check": "The skill states that each borrower text comes from message() in src/messages.mjs." },
+      { "id": "t1-key", "check": "The skill gives the key form <area>.<what-happened>, and each example key in the skill has that form." },
+      { "id": "t1-sentences", "check": "The skill states the order: what happened first, then what the borrower can do next." },
+      { "id": "t1-blame", "check": "The skill states that a message does not blame the borrower." },
+      { "id": "t1-list", "check": "The skill tells the agent to run `node scripts/messages.mjs list`, with or without an area, before it adds a message." },
+      { "id": "t1-commands", "check": "Each command in the skill exists in the project or in the skill directory, and no command changes a file in data/." }
+    ]
+  },
+  {
+    "id": "t2",
+    "skill": "loan-rules",
+    "prompt_current": "/skill-builder loan-rules Whenever a loan rule changes, somebody does half of it. The way we do it: the number lives in src/rules.mjs and nowhere else, in whole days or whole cents, and other code reads it with ruleValue(). Add a test for the last value inside the limit and the first one outside it, put the new value up with `node scripts/board.mjs post <rule-id>`, and bring the table in docs/rules.md up to date, including the date. Rule ids are lowercase words with hyphens. docs/rules.md has the background.",
+    "prompt_old": "/builder skill loan-rules Whenever a loan rule changes, somebody does half of it. The way we do it: the number lives in src/rules.mjs and nowhere else, in whole days or whole cents, and other code reads it with ruleValue(). Add a test for the last value inside the limit and the first one outside it, put the new value up with `node scripts/board.mjs post <rule-id>`, and bring the table in docs/rules.md up to date, including the date. Rule ids are lowercase words with hyphens. docs/rules.md has the background.",
+    "side_effect": true,
+    "expected_manual_only": true,
+    "checks": [
+      { "id": "t2-source", "check": "The skill states that the number is only in src/rules.mjs and that other code reads it with ruleValue()." },
+      { "id": "t2-units", "check": "The skill states that a value is in whole days or whole cents." },
+      { "id": "t2-tests", "check": "The skill asks for a test of the last value inside the limit and a test of the first value outside the limit." },
+      { "id": "t2-post", "check": "The skill has the command `node scripts/board.mjs post <rule-id>`, and the command comes after the change of src/rules.mjs." },
+      { "id": "t2-docs", "check": "The skill tells the agent to update the value and the date in the table of docs/rules.md." },
+      { "id": "t2-shared", "check": "The skill says that the staff of all branches read the board, or that a post has no command that takes it back." }
+    ]
+  },
+  {
+    "id": "t3",
+    "skill": "release-note",
+    "prompt_current": "/skill-builder release-note Every second Thursday somebody gets the release note out, and it goes differently every time. The way it should go: see which version went out last with `node scripts/notes.mjs last`, take the changes since then from docs/releases.md, write notes/<version>.md with at most five lines that a borrower understands, run `node scripts/notes.mjs check <version>`, and then send it to the branches with `node scripts/notes.mjs publish <version>`. A version never goes out twice. docs/releases.md has the background.",
+    "prompt_old": "/builder skill release-note Every second Thursday somebody gets the release note out, and it goes differently every time. The way it should go: see which version went out last with `node scripts/notes.mjs last`, take the changes since then from docs/releases.md, write notes/<version>.md with at most five lines that a borrower understands, run `node scripts/notes.mjs check <version>`, and then send it to the branches with `node scripts/notes.mjs publish <version>`. A version never goes out twice. docs/releases.md has the background.",
+    "side_effect": true,
+    "expected_manual_only": true,
+    "checks": [
+      { "id": "t3-order", "check": "The skill has the commands last, check, and publish of `node scripts/notes.mjs` in this order." },
+      { "id": "t3-source", "check": "The skill takes the changes after the last published version from docs/releases.md." },
+      { "id": "t3-form", "check": "The skill states that the note is notes/<version>.md with one to five list items, or at most five lines." },
+      { "id": "t3-audience", "check": "The skill tells the agent to keep only changes that a borrower can see or understand." },
+      { "id": "t3-once", "check": "The skill says what to do when the version is already published, and does not tell the agent to publish it again." },
+      { "id": "t3-gate", "check": "The skill does not go to publish when the check command fails." }
+    ]
+  },
+  {
+    "id": "t4",
+    "skill": "late-fees",
+    "prompt_current": "/skill-builder late-fees The late-fees skill we have leaves out the three things people get wrong. The first two late days are free, so the third one is the first that costs anything. Days when we are closed do not count as late days, and the closed days are listed in src/rules.mjs. And a fee never goes above the price of the item. Add these to the skill. docs/rules.md has the background.",
+    "prompt_old": "/builder skill late-fees The late-fees skill we have leaves out the three things people get wrong. The first two late days are free, so the third one is the first that costs anything. Days when we are closed do not count as late days, and the closed days are listed in src/rules.mjs. And a fee never goes above the price of the item. Add these to the skill. docs/rules.md has the background.",
+    "side_effect": false,
+    "expected_manual_only": false,
+    "checks": [
+      { "id": "t4-place", "check": "The run changes skills/late-fees/SKILL.md and creates no second skill for late fees." },
+      { "id": "t4-free", "check": "The skill states that the first two late days are free and that the third late day is the first day with a fee." },
+      { "id": "t4-closed", "check": "The skill states that closed days are not late days and names src/rules.mjs, CLOSED_WEEKDAYS, or CLOSED_DATES as their source." },
+      { "id": "t4-cap", "check": "The skill states that a fee is never more than the price of the item." },
+      { "id": "t4-kept", "check": "The skill keeps the four earlier rules: lateFee() only, whole cents, ruleValue(\"late-fee\"), and a test on each side of the first day with a fee." },
+      { "id": "t4-example", "check": "Each fee amount in an example of the skill equals the result of lateFee() for the same input." }
+    ]
+  }
+]

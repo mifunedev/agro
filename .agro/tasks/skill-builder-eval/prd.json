@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "task/1881-skill-builder-eval",
+  "description": "Rubric v2 that separates good from defective skill-builder revisions, and behavior tests for skill-builder",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Freeze rubric v2",
+      "description": "As an operator, I want a rubric that five reviewers accept so that a score separates good skills from defective ones.",
+      "acceptanceCriteria": [
+        "`rubric-v2.md` has 6 to 15 criteria, the weights sum to 1.00, and `reports.mjs` can read the criteria table.",
+        "Each criterion cites a page of agentskills.io or has the label \"Repository criterion\".",
+        "No criterion measures only a rule route or a command route.",
+        "The rubric has C7 with anchors, a criterion for the side-effect rule, and at least one criterion for contradictions, broken own rules, and test isolation.",
+        "No text of the rubric names a graded revision or quotes a known defect.",
+        "`consensus.md` records each round of 5 reviewers. No criterion of the frozen rubric has 3 or more objections of 5 in the last round.",
+        "`rubric.md` of `builder-rubric` has no change."
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Accepted at b706b643. Council rounds 1 to 3. C17 left the rubric after round 3 with 3 of 5 objections, by supervisor direction. C18 covers broken own rules and C19 covers test isolation. No criterion scores contradictions.",
+      "dependsOn": [],
+      "files": [
+        ".agro/tasks/skill-builder-eval/rubric-v2.md",
+        ".agro/tasks/skill-builder-eval/rubric-v2-draft.md",
+        ".agro/tasks/skill-builder-eval/sources-v2.md",
+        ".agro/tasks/skill-builder-eval/consensus.md",
+        ".agro/tasks/skill-builder-eval/reviews/"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "Record the baseline and the discrimination check",
+      "description": "As an operator, I want five scores for each of two revisions so that I know that version 2 separates them.",
+      "acceptanceCriteria": [
+        "`grades.md` records 5 accepted reports for `skill-builder` at `386ce8c0` and 5 for `builder` at `08aa84c1`. `reports.mjs` exits 0 for each round.",
+        "The mean of `08aa84c1` is lower than the mean of `386ce8c0` by more than the spread.",
+        "`grades.md` gives the gap of each criterion, and the gap without the side-effect criterion.",
+        "`grades.md` records the probe round for `8fd6665f`, also when the probe shows no gap.",
+        "At least one grader of each round is from another model family."
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Accepted from a8d66c45. Gate: 0.921 against 0.787, gap 0.134, spread 0.020. Without the side-effect criterion: gap 0.068, spread 0.016. Probe 8fd6665f: 0.879, gap 0.042, fragile.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/tasks/skill-builder-eval/grades.md",
+        ".agro/tasks/skill-builder-eval/reports/"
+      ]
+    },
+    {
+      "id": "US-003",
+      "title": "Measure the trigger rate",
+      "description": "As an operator, I want the hit rate in fresh sessions so that I know when agents load `skill-builder`.",
+      "acceptanceCriteria": [
+        "The commit of at least 10 should-trigger and 10 should-not-trigger queries is older than the first measured session.",
+        "Each measured session is a new `claude -p` process with no task context.",
+        "`evidence/trigger/results.md` records the hit rate of each query and of each group."
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "Accepted at 537ec38e. 72 valid sessions: should 36/36, should-not 0/36. Query commit e0887742 is older than the first session.",
+      "dependsOn": [],
+      "files": [
+        ".agro/tasks/skill-builder-eval/evidence/trigger/"
+      ]
+    },
+    {
+      "id": "US-004",
+      "title": "Run real skill-authoring tasks with two builders",
+      "description": "As an operator, I want the same tasks done with the current and the old builder so that I can compare real output.",
+      "acceptanceCriteria": [
+        "Four tasks run with `skill-builder` at `386ce8c0` and with `builder` at `eae6f0bf`. Each run is a fresh session in its own project copy.",
+        "`evidence/real-tasks/results.md` records the validator exit status, the specification checks, and the side-effect rule result of each output skill.",
+        "The tasks use no secret, environment, or cleanup path."
+      ],
+      "priority": 4,
+      "passes": true,
+      "notes": "Accepted from bc68ba16. 8 sessions. Specification 8 of 8. Side-effect rule: current 4 of 4, old 3 of 4. Blind check: 47 of 48 from both reviewers.",
+      "dependsOn": [],
+      "files": [
+        ".agro/tasks/skill-builder-eval/evidence/real-tasks/"
+      ]
+    },
+    {
+      "id": "US-005",
+      "title": "Record the gates and the manual review",
+      "description": "As an operator, I want the gate results and a reviewer transcript so that I can check the evidence.",
+      "acceptanceCriteria": [
+        "`evidence/gates.md` records lint, typecheck, test, build, and the link check. Each failure is also in the baseline.",
+        "`evidence/manual-review.md` has a command transcript with exit statuses."
+      ],
+      "priority": 5,
+      "passes": true,
+      "notes": "Accepted at eb924c19. Lint, typecheck, build, and link check exit 0. The last full test run passed: 5808 tests. One intermittent lock test failed in run 1 and in both base runs.",
+      "dependsOn": [
+        "US-002",
+        "US-003",
+        "US-004"
+      ],
+      "files": [
+        ".agro/tasks/skill-builder-eval/evidence/gates.md",
+        ".agro/tasks/skill-builder-eval/evidence/manual-review.md"
+      ]
+    }
+  ],
+  "pr": 1882,
+  "reviewed": "eb924c19e66a9902801c648c83d82c5f6e6f6163"
+}

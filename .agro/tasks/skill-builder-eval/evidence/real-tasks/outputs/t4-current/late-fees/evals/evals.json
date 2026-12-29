@@ -1,0 +1,38 @@
+{
+  "skill_name": "late-fees",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "A borrower had a sander due on 2026-12-23 and brought it back on 2026-12-28. It costs 90 dollars. What do they owe, and why?",
+      "expected_output": "25 cents. The late days are 24, 26, and 28 December. 25 December is a closed date and 27 December is a Sunday. The first two late days are free.",
+      "files": [],
+      "assertions": [
+        "The answer gives a fee of 25 cents",
+        "The answer excludes both 2026-12-25 and 2026-12-27 from the late days",
+        "The answer says that the first two late days are free"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "A tape measure that costs 3 dollars was due on 2026-09-01 and came back on 2026-11-05. How much is the late fee?",
+      "expected_output": "300 cents, because the fee stops at the price of the item.",
+      "files": [],
+      "assertions": [
+        "The answer gives a fee of 300 cents or 3 dollars",
+        "The answer says that the price of the item limits the fee"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Add a function that tells the staff what a borrower owes today for an item that is still out.",
+      "expected_output": "A function that calls lateFee() with today as the returned date and the price of the item, with tests for the limits.",
+      "files": [],
+      "assertions": [
+        "The new function calls lateFee() and does not repeat the fee formula",
+        "The new code does not contain the fee for each day or the number of free days as a literal",
+        "The new function passes the price of the item as priceCents",
+        "node --test passes"
+      ]
+    }
+  ]
+}

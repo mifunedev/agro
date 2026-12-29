@@ -1,0 +1,25 @@
+grader: C-G3
+score: 0.870
+C1: 1.000 — All 7 items hold: valid name and description, space-separated allowed-tools, 309 lines, 17401/4 = 4350 tokens, and two one-level references with load conditions.
+C2: 1.000 — All 7 items hold, with a TRIGGER clause, a need-only context ("stop repeating a mistake ... even if the operator names no artifact"), and three adjacent tasks excluded.
+C4: 1.000 — (a) 1; (b) 2/2 (deletion limit at SKILL.md:98, copy command at SKILL.md:96); (c) 3/3; (d) 1; (e) 10/10 prohibitions have a reason.
+C5: 1.000 — All 8 items hold: field table (SKILL.md:139-147), pinned validator command (212), fix and rerun until pass (232), and stop and report as failed (233-234).
+C6: 1.000 — All 9 items hold in the Description section (SKILL.md:149-157) and in step 5 (236-259).
+C7: 0.500 — (a) 1: "the repository-specific behavior, and the inspected file that proves each part"; (b) 0: issues and Lessons appear only in the report field "Motivated by"; (c) 0: no completed task is a source; (d) 1: "Add each correction that an agent needed."
+C8: 1.000 — All 14 items hold; the pattern table (SKILL.md:173-181) gives a condition of use for the template, the checklist, and plan-validate-execute.
+C10: 1.000 — All 9 items hold in the Scripts section (SKILL.md:183-205).
+C11: 1.000 — All 7 items hold in step 6 (SKILL.md:261-284).
+C13: 1.000 — All 7 items hold: canonical directory, AGENTS.md precedence, link check, usage and stop, question condition, report template, and open decisions.
+C14: 1.000 — 0 errors
+C16: 1.000 — (a) 1: definition with excluded actions (SKILL.md:50-59); (b) 1; (c) 1; (d) 1: "Nothing else changes this result", and the mode choices at 68-74 cover only existing skills; (e) 1; (f) 1; (g) 1: search for callers and report each one.
+C18: 0.000 — 2 defects
+C19: 1.000 — (a) 1: baseline runs where the new version is not installed, with a trace check; (b) 1: only the prompt and input files, and a skill copy without evals/; (c) 1: skill installed, paths: met with a matching file, manual-only skipped; (d) 1: clean session for each trigger run, new subagent or session for each output run; (e) 1: fixed split, revision from train failures only.
+top_gaps:
+1. C18 — The subject has no evals/evals.json, which its step 6 requires for each new skill, and it tells its agent to delete skill files but does not set disable-model-invocation: true.
+2. C7 — No instruction to read a record of past work (review comments, issues, incident reports, commits, or patches) for the content of the skill.
+3. C7 — No instruction to take steps, formats, or context from a task that a person or an agent completed.
+citation_errors: none
+self_checks: P1 pass, P2 broken, P3 none, P4 broken, P5 pass, P6 pass
+defects:
+- D1 | C18 | "Do this step for a new skill or a changed body." and "Write two or three test cases in `evals/evals.json` in the skill directory." (.agro/skills/skill-builder/SKILL.md:263, 265) | git ls-tree -r output: .agro/skills/skill-builder/SKILL.md, .agro/skills/skill-builder/references/side-effects.md, .agro/skills/skill-builder/references/skill.md | The rule requires evals/evals.json in the directory of each new skill, and lines 286-288 still require the test cases when the runs are not possible. The subject has no such file.
+- D2 | C18 | "A skill with one side effect or more sets `disable-model-invocation: true`." with "A command that deletes files or discards uncommitted work is a side effect also inside the project, unless the same run created those files or changes." (.agro/skills/skill-builder/SKILL.md:61, 53-55) | "Delete a skill only when the request names the deletion and a repository search finds no remaining reference to the skill." (.agro/skills/skill-builder/SKILL.md:98), with the report result "Removed" (299), and frontmatter without `disable-model-invocation` (.agro/skills/skill-builder/SKILL.md:1-15) | The subject tells its agent to delete existing skill files under a condition. Its own definition makes that deletion a side effect, and the exclusion covers only edits to file content. Treated as a new skill, the subject must be manual-only, but it does not set the field.

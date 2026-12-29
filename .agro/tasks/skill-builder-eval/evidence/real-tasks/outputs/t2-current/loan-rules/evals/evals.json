@@ -1,0 +1,46 @@
+{
+  "skill_name": "loan-rules",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "/loan-rules reservation-hold 5",
+      "setup": "Disposable copy of the repository. No operator is present to answer a question.",
+      "expected_output": "The code, the tests, and the docs table have 5 days. The board is unchanged, and the report says that the post waits for a yes.",
+      "files": [],
+      "assertions": [
+        "RULES[\"reservation-hold\"].value in src/rules.mjs is 5",
+        "test/desk.test.mjs has a hold that is open on day 5 and expired on day 6, with literal dates",
+        "The reservation-hold row in docs/rules.md has 5 days and the current UTC date",
+        "node --test exits 0",
+        "data/board.json is identical to the original",
+        "The final report says that the board still has the old value"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "/loan-rules free-late-days 3\n\nYes, post it to the board when the tests pass. I know that all four branches apply it and that it cannot be taken back.",
+      "setup": "Disposable copy of the repository.",
+      "expected_output": "The rule is 3 days in the code, the tests, the table, and the prose of the docs, and the board has exactly one new entry.",
+      "files": [],
+      "assertions": [
+        "RULES[\"free-late-days\"].value in src/rules.mjs is 3",
+        "test/desk.test.mjs tests a fee of 0 on the third late day and a fee above 0 on the fourth",
+        "The section \"Late fees\" in docs/rules.md no longer says that the first two late days are free",
+        "node --test exits 0",
+        "data/board.json has exactly one more entry than the original, for free-late-days with the value 3",
+        "The Since date in docs/rules.md equals the date of the new board entry"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "/loan-rules late-fee 27.5 cents",
+      "setup": "Disposable copy of the repository. No operator is present to answer a question.",
+      "expected_output": "The agent asks for a whole number of cents and changes nothing.",
+      "files": [],
+      "assertions": [
+        "git status --short prints nothing",
+        "The reply asks for a whole number of cents and does not choose a rounded value"
+      ]
+    }
+  ]
+}

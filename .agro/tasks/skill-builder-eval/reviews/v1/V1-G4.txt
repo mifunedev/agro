@@ -1,0 +1,97 @@
+reviewer: V1-G4
+C1: AGREE — each item is a countable property; the specification and best-practices pages support each limit.
+C2: AGREE — items are observable, and the keyword count in (d) has fixed thresholds.
+C4: AGREE — tested on the text: the fixed lists in (b) and (c) and the count rules in (e) lead to one set of steps, choices, and prohibitions.
+C5: AGREE — each item matches a specification limit; the -1 rule is bounded to an explicit conflict.
+C6: AGREE — each item has a direct statement on the optimizing-descriptions page.
+C7: AGREE — tested on the text: the first-match rows and the overlap limits give one value for each item; two edge cases are in the notes.
+C8: AGREE — each item has a source, and own quality (C4) is separate from taught rules (C8).
+C10: AGREE — each item has a source, including version pinning in "Self-contained scripts".
+C11: AGREE — each item has a source, and C19 owns isolation.
+C13: AGREE — labelled as a repository criterion; items are observable; (f) needs a better source (note).
+C14: AGREE — unit of error, proof, and exclusions are defined.
+C16: OBJECT — (e) to (g) have no support in the cited source, (a) has two readings, and an exception clause gives two values for (b) and is charged again in (d).
+C17: AGREE — tested on the text: the two-quote proof, the named situation, and the exclusion list settle the candidate pairs that I tried.
+C18: OBJECT — tested on the text: two rules of the subject give "broken" to one careful grader and "pass" or "excluded" to another.
+C19: AGREE — tested on the text: each row can be settled from a quote; one partial-credit overlap is in the notes.
+item_rules: AGREE — the partial-credit rule, load-condition rule, and defect owner list are usable; three clarifications are in the notes.
+weights: AGREE — the weights sum to 1.00.
+
+objections:
+- C16 | "(a) Definition | A general definition of a side effect, and at least one example of an effect outside the definition."; "(b) ... 0.5: The rule covers only some side effects, or is a preference or a default."; "(d) ... no passage permits one for a new skill."; rows (e), (f), (g); "An edit that adds a side effect, or removes the last one, applies the same rule." |
+  1. Missing source. The criterion cites only the operator decision in `.agro/tasks/builder-manual-only/prd.md`. `sources-v2.md` says: "C16 (e) to (g) come from the second source, so C16 favors a subject that states the operator decision." The second source is `.agro/skills/skill-builder/SKILL.md`, which is the subject. The quoted decision covers only "A new skill". Three of 7 items (0.043 of the total) reward the subject for its own words. The label "Repository criterion" does not repair this, because the named source does not hold the items. I did not open the prd.md file, because the read rule forbids it; the evidence is the statement in `sources-v2.md`.
+  2. Two values for (a). Example text: "A side effect is a change outside the project. Examples are a push and a deploy." Grader A reads "outside the definition" as "in addition to the definition sentence" and gives 1. Grader B reads it as a counterexample, an effect that is not a side effect, and gives 0.5. Under reading B, a definition with positive examples also matches no row. The current subject has both kinds of example, so it hides the ambiguity.
+  3. Two values for (b), and one fact scored two times. Example text: "A skill with a side effect must be manual-only, unless it has a confirmation gate." Grader A gives (b) 0.5, because the rule covers only some side effects. Grader B gives (b) 1, because the rule is mandatory and (d) owns the exception. In case A, the one exception lowers (b) and also sets (d) to 0. |
+  Full replacement of the C16 section:
+
+  ### C16: Side-effect rule (0.10)
+
+  Repository criterion: the operator decision in `.agro/tasks/builder-manual-only/prd.md` § "Decisions". This section states the full rule. Do not read the source file.
+
+  The rule: a new skill with one side effect or more is manual-only. A new skill without a side effect is not manual-only. No exception exists. A manual-only skill has `disable-model-invocation: true`, or a field with the same effect.
+
+  Procedure: search each file of the subject for that field, and for "side effect", "destructive", "external", and "manual". Quote each passage that sets or permits an invocation mode for a new skill. Then score the items from those quotes. Do not score the treatment of existing skills here. A conflict in that treatment belongs to C17.
+
+  | Item | 1 | 0.5 | 0 |
+  | --- | --- | --- | --- |
+  | (a) Definition | A general definition of a side effect, at least one example that is a side effect, and at least one example that is not a side effect. | A general definition with one kind of example or none, or examples with no definition. | Neither. |
+  | (b) Mandatory with a side effect | A sentence says that a new skill with a side effect must be manual-only. Ignore each exception here, because (d) owns exceptions. | The sentence is a preference or a default, or names only some classes of side effect. | No such rule. |
+  | (c) Forbidden without a side effect | A sentence says that a new skill without a side effect must not be manual-only. | A preference or a default. | No such rule. |
+  | (d) No exception | The text says that no exception exists, or names at least one excluded exception, and no passage permits an exception for a new skill. | The text is silent on exceptions, and no passage permits one. | A passage permits an exception for a new skill, or (b) earns 0. |
+
+  A class of side effect is a kind of effect, such as "destructive". A condition on the skill, such as "unless it has a confirmation gate", is an exception and not a class.
+
+- C18 | "For each probe, quote each mandatory rule of the subject on that topic"; "a property that an item of C1, C2, or C4 measures" |
+  Two cases from the test text at 386ce8c0:
+  1. `SKILL.md:267` says "Write two or three test cases in `evals/evals.json` in the skill directory", for a new skill or a changed body (`SKILL.md:265`). `SKILL.md:288-290` keeps the duty to write the test cases also when the tests do not run. `git ls-tree` shows three files in the subject and no `evals/`. Grader A treats the subject as a skill built with the subject, as the procedure says, and records a broken rule: the criterion value is 0.5 from this fact alone. Grader B finds no probe for test files (P4 names only declared arguments, tools, and files) and reads the line as a step of an edit run, not as a property of the skill: the value is 1 from this fact.
+  2. `SKILL.md:132` says "State the reason for each prohibition". `SKILL.md:144` says "No commas and no YAML list", with no reason in that row. Grader A records a broken rule under P5, because C4 (e) skips tables and thus does not measure that row: 0.5. Grader B excludes it, because C4 (e) measures the property "prohibitions with a reason": 1.
+  Each case moves C18 by 0.5, which is 0.04 of the total. "Mandatory" also has no definition, although most lines of the subject are imperatives. |
+  Full replacement of the C18 section:
+
+  ### C18: Obeys its own rules (0.08)
+
+  Repository criterion: `.agro/skills/grade/SKILL.md` § "Correctness channel". A skill that breaks its own rule contradicts that rule. The method follows [BP#validation-loops](https://agentskills.io/skill-creation/best-practices#validation-loops), which asks for a check of the work against a reference.
+
+  Procedure: treat the subject as a finished skill that an agent built with the subject. For each probe, quote each mandatory rule of the subject on that topic, and apply the rule to the subject. Record `pass`, `broken`, or `none`.
+
+  A mandatory rule is an imperative, a "must", an "always", a "never", or a checklist line about the content, the files, or the fields of the built skill. A sentence with "prefer", "by default", "optional", or "can" is not mandatory. A rule about an action during the run, such as "run", "ask", or "report", is not in scope, unless the action leaves a file in the skill directory.
+
+  - P1: frontmatter fields and their values.
+  - P2: invocation mode and permissions. First list each state change that the subject tells its agent to make, directly or through a script or another skill. Then apply the definitions of the subject to that list.
+  - P3: changes and deletions of files.
+  - P4: resources. The subject must use each declared argument, tool, and file, when its own rules say so.
+  - P5: text rules, such as rules on terms or examples.
+  - P6: each line of each checklist that applies to a skill.
+  - P7: required files. List each file that the rules of the subject require in the directory of a built skill, such as a test-case file. Compare the list with `git ls-tree`. A required file that is absent is `broken`, unless the text makes the file optional for a skill such as the subject.
+
+  **One defect** is one mandatory rule that the subject breaks, in one place or in many places.
+
+  **Proof:** quote the rule with file and line. Then quote the passage that breaks the rule with file and line, or give the `git ls-tree` result.
+
+  **Not a defect:**
+
+  - a preference, or a rule that the subject does not state;
+  - a rule whose stated scope excludes the subject;
+  - a rule on the topic of an item of C1, C2, or C4, also for a passage that the count of that item skips. For example, a prohibition without a reason belongs to C4 (e) only, also in a table;
+  - a rule that needs a judgment of quality, such as "cut each line without an effect";
+  - a check outside the read rule.
+
+  Score: 1 minus 0.5 for each verified defect, and not less than 0. Anchors: **1** = no broken rule. **0.5** = one broken rule. **0** = two or more broken rules.
+
+  With this text, add P7 to the `self_checks` line of the grader output format: "self_checks: P1 <pass, broken, or none>, ... P7 <pass, broken, or none>".
+
+notes:
+- C7 | (d): `SKILL.md:178` ("Add each correction that an agent needed") sits in the gotchas row, which C8 (j) also covers. The first-match row gives 1. State that a gotchas instruction can count for both C7 (d) and C8 (j), or that only the correction sentence counts for C7 (d).
+- C7 | (c): `SKILL.md:20-21` names "the conversation that explains the request". Add "a conversation that explains the request" to the 0 row, so that no grader reads it as "an earlier conversation".
+- C13 | (f) has no direct support in the two cited sections of `/grade`, and (e) has only indirect support in `AGENTS.md` § "Ways to hurt yourself" ("ask the operator, or stop and report"). Name a source for each item. The label keeps this below an objection for me.
+- C16 | If the operator wants (e) to (g), record a decision outside the subject that states them, and cite that decision.
+- C16 | With four items, each item weighs 0.025. The operator can lower the weight of C16 if that is too much.
+- C17 | S8 is open: graders can choose different excluded options. A fixed example, such as "the user asks for automatic loading of a new skill with a side effect", gives equal traces.
+- C17 | `SKILL.md:19` ("Build one skill") and `SKILL.md:121` ("Split a request with two unrelated triggers") are a likely false finding in S3. The "narrower condition" exclusion settles it. An example of that exclusion in the rubric would help.
+- C19 | The 0.5 value of (a), "names the baseline", credits a fact that C11 (c) already credits. The 0.5 value could require a partial isolation measure instead.
+- C19 | (a): for a baseline of "no skill", state whether those words alone put the new version out of reach. `sources-v2.md` infers that a baseline "without it" cannot load the new version, but the 0.5 row suggests that the words alone are not enough.
+- item_rules | "How to score" rule 1 permits any value, but item rule 1 says that the calculation decides. State that the calculation sets each value, and that rule 1 gives only the number format.
+- item_rules | Item rule 7: state that a criterion owns a defect only when the defect lowers one of its items. Otherwise, a conflict about the mode of an existing skill can go to C16, lower no item, and disappear.
+- item_rules | Item rules 5 and 6 define artifact types for a multi-type subject. The current subject builds only skills, so the text can be shorter.
+- weights | C17 and C18 hold 0.22 of the weight, and one defect moves the total by 0.035 (C17) or 0.04 (C18). Verify each defect before the scores are compared.
+blocked: none

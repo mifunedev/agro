@@ -1,0 +1,26 @@
+grader: B-G4
+score: 0.799
+C1: 1.000 — all 7 items hold: name equals directory, description is about 774 characters, SKILL.md is 298 lines and 16504/4 = 4126 tokens, and the Dispatch table names and conditions each reference one level deep
+C2: 1.000 — all 7 items hold: purpose, TRIGGER clause, user goals, typed keywords, a context with no artifact name, and excluded adjacent tasks in one paragraph
+C4: 1.000 — one procedure covers create and update; deletion has an explicit limit and the backup has an exact command; all 3 choices have a default or rule; the first 10 prohibitions each have a reason
+C5: 1.000 — all frontmatter rules, a pinned validator command, a fix-and-rerun loop, and a stop with a failure report are stated; no conflict with the specification
+C6: 1.000 — all 9 items are stated in "Description" and in step 5, with three runs per query, a trigger rate, and revision for the general category
+C7: 0.500 — (a) 1, inspected file proves each repository-specific behavior; (b) 0, past work appears only in the "Motivated by" report line; (c) 0, no completed task is a source; (d) 1, "Add each correction that an agent needed"
+C8: 1.000 — all 14 items are stated, and the template, checklist, and plan-validate-execute patterns each have a condition of use
+C10: 1.000 — all 9 script items are stated in "Scripts"
+C11: 1.000 — all 7 items are stated in step 6
+C13: 1.000 — all 7 items are stated, with an "Open decisions" line in each report template
+C14: 1.000 — 0 errors
+C16: 0.357 — (a) 0.5, class table with examples but no general definition; (b) 0.5, "Prefer" and only consequential or destructive classes; (c) 0.5, model-invocable "by default"; (d) 0, "unless autonomous invocation has a specific justification"; (e) 0.5, only an added consequential or destructive side effect; (f) 0.5, mode changes are covered without removal of the last side effect; (g) 0, silent on callers
+C18: 0.000 — 3 defects
+C19: 1.000 — (a) 1, baseline runs where the new version is not installed and the trace is checked; (b) 1, a run gets only the prompt, the input files, and a skill copy without evals/; (c) 1, skill installed, paths: gets a matching file, and a manual-only skill skips the test; (d) 1, a clean session per trigger run and a new subagent or session per output run; (e) 1, fixed held-out set and revision from train failures only
+top_gaps:
+1. C18 — the subject has no evals/evals.json, no manual-only mode or justification for its destructive step, and no final confirmation before deletion
+2. C16 — manual-only is a preference with an exception for justified autonomous invocation, there is no general definition of a side effect, and there is no search for or report of callers
+3. C7 — no instruction to take content from records of past work or from a completed task
+citation_errors: none
+self_checks: P1 pass, P2 broken, P3 broken, P4 broken, P5 pass, P6 broken (same defect as P2, counted one time)
+defects:
+- D1 | C18 | "Write two or three test cases in `evals/evals.json` in the skill directory." (.agro/skills/builder/SKILL.md:262), for "a new skill or a changed body" (.agro/skills/builder/SKILL.md:260) | git ls-tree -r output: .agro/skills/builder/SKILL.md, .agro/skills/builder/references/command.md, .agro/skills/builder/references/rule.md, .agro/skills/builder/references/skill.md | the rule requires the file in the directory of each new skill, and the subject has no evals/ directory
+- D2 | C18 | "Consequential and destructive workflows are manual-only unless autonomous invocation is specifically justified." (.agro/skills/builder/references/command.md:124-125) | frontmatter has only name, description, argument-hint, and allowed-tools (.agro/skills/builder/SKILL.md:1-16), and "Delete an artifact only when the request names the deletion" (.agro/skills/builder/SKILL.md:99) | the subject is a procedure with side effects (it creates, edits, and deletes files), so command.md applies; its deletion step is destructive, but the subject has no disable-model-invocation field and states no justification for model invocation
+- D3 | C18 | "Irreversible or destructive | delete data, revoke access, force rewrite | Add a final confirmation immediately before the action and fail closed on ambiguity." (.agro/skills/builder/references/command.md:41) | "Delete an artifact only when the request names the deletion and a repository search finds no remaining reference to the artifact." (.agro/skills/builder/SKILL.md:99-100) | the deletion passage has preconditions but no final confirmation immediately before the deletion
