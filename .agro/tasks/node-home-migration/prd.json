@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "task/1894-node-home-migration",
+  "description": "Move a legacy sandbox to an agro node without data loss",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Write the migration procedure",
+      "description": "As an operator, I want one procedure for an agent so that the agent moves a legacy sandbox without data loss.",
+      "acceptanceCriteria": [
+        "`docs/node-migration.md` covers three legacy shapes: a home in a named volume, a home in a host folder, and a checkout at `$HOME/harness`.",
+        "The procedure covers two targets: the kept named volume, and a host folder through `--volume <path>`.",
+        "Each step that changes state names its command, its check, and its rollback.",
+        "The first step that changes state stops the sandbox. The next steps make a backup of the home, the checkout, and the registry entry, and verify the backup by checksum.",
+        "No step deletes the source home, the source checkout, or the backup. The procedure leaves each deletion to the operator.",
+        "The last step compares the checksum of each file, and the target of each symbolic link, before and after the move. The step lists each permitted difference.",
+        "The procedure states the stop conditions of § Data-loss traps.",
+        "The procedure states what changes for the user `sandbox`: the home path, the symlink `/home/sandbox`, the uid, and the git remotes.",
+        "No command prints a secret.",
+        "`ste-check.sh` exits 0 on the file."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        "docs/node-migration.md"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "Run the procedure on each legacy shape",
+      "description": "As a reviewer, I want a transcript of real moves so that I can confirm that the procedure loses no file.",
+      "acceptanceCriteria": [
+        "`agro` 0.50.0 makes one `scratch-` sandbox for each legacy shape, with marker files in the home and in the harness folder.",
+        "A worker with only `docs/node-migration.md` moves each sandbox. The transcript records each command that the procedure does not contain.",
+        "Each marker file has the same checksum before and after each move.",
+        "The transcript shows both targets, and one rollback after the old container is gone.",
+        "The file `evidence/manual-review.md` holds the transcript and lists the shapes without a run.",
+        "No container, volume, or network with the prefix `scratch-` remains."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "Pre-plan probe, not acceptance. Guard block A (secret-exposure guard, advisor): a command counted one name in the env output; the advisor removed that check and read no environment. Guard block B (removal check, advisor): a script held rmdir and rm of scratch paths; the advisor ran the probe without a removal. CLI refusal (advisor): brain create and registry destroy in the mifunetu-based scratch host; not worked around, decision 3 gives a plain-image host. Mistake: an empty SANDBOX_NAME made a container, a volume, and a network named agro or agro_*; the advisor checked their creation time and labels, then removed them. The folder /tmp/scratch-nhm stays on the Docker host.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/tasks/node-home-migration/evidence/manual-review.md"
+      ]
+    },
+    {
+      "id": "US-003",
+      "title": "Link the procedure",
+      "description": "As an agent, I want the first docs that I read to name the procedure so that I do not use an unsafe move.",
+      "acceptanceCriteria": [
+        "`docs/deployment-prebuilt-image.md`, `docs/configuration.md`, `docs/runtimes/overview.md`, and `docs/README.md` link `docs/node-migration.md`.",
+        "`docs/lifecycle-commands.md` § Removed verbs links the procedure in place of its four-step move.",
+        "No other file holds a copy of the steps.",
+        "`CHANGELOG.md` has one entry under `## [Unreleased]`.",
+        "`ste-check.sh` reports no new finding in the changed lines."
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        "docs/deployment-prebuilt-image.md",
+        "docs/configuration.md",
+        "docs/runtimes/overview.md",
+        "docs/README.md",
+        "docs/lifecycle-commands.md",
+        ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json",
+        "CHANGELOG.md"
+      ]
+    }
+  ]
+}
