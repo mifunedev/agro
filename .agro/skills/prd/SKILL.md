@@ -231,10 +231,9 @@ If the write fails, report `FAILED` with the cause. Do not report a plan that yo
 
 ## Handoff
 
-This skill ends with the plan. If the plan meets the condition of step 2a in
-[`/supervisor` § Default advisor workflow](../supervisor/SKILL.md#default-advisor-workflow),
-run step 2a before you ask for the approval.
-Ask the operator to approve `prd.md`, and stop.
+This skill ends with the plan. Before you ask for the approval, apply step 2a of
+[`/supervisor` § Default advisor workflow](../supervisor/SKILL.md#default-advisor-workflow).
+Then ask the operator to approve `prd.md`, and stop.
 Writing or revising a plan is never approval. After an explicit operator
 approval, the owner is `/delegate <slug>`.
 [`/delegate` § Set up the task](../delegate/SKILL.md#set-up-the-task) opens the

@@ -361,13 +361,14 @@ end-to-end advisor workflow:
 - **2a. `state-machines`, only for a risky lifecycle:** A task is eligible when
   its plan changes state that a retry, a crash, a timeout, or a second writer
   can reach, and a failure would hurt a user, lose money, or leak a paid
-  resource. If the task is not eligible, record the reason for the skip in
-  `prd.md`. For an eligible task, run `/state-machines` on one promise before
-  the operator approves the plan. The output is the `findings.md` report of the
-  run: the promise, the checked bounds, and each finding. Before the approval
-  and `/delegate`, fold each finding into `prd.md` as a story or an acceptance
-  criterion. When the PR exists, add one line to the PR body `## Lessons`:
-  `state-machines step: <promise>, <number> findings, <minutes> minutes`.
+  resource. If the task is not eligible, record the reason in `prd.md`. If the
+  task is eligible, run `/state-machines` on one promise. The output is its
+  `findings.md` report. Before the operator approves the plan, fold each finding
+  into `prd.md` as a story or an acceptance criterion. When the PR exists, add
+  one line to the PR body `## Lessons`:
+  `state-machines step: <promise>, <number> findings, <minutes> minutes`. Then
+  count the PRs with a completed line:
+  `gh pr list --state all --search '"state-machines step" in:body'`.
   After five eligible tasks, compare the findings with the time, and propose to
   the operator to keep or remove the step.
 - **3. `delegate`:** After the approval, `/delegate` creates `prd.json`.

@@ -11,8 +11,9 @@ description: |
   provisioning, or sandbox lifecycles; "can these steps happen in a bad
   order?"; or when a plan meets step 2a of the default advisor workflow in
   /supervisor, before /delegate. Do NOT trigger for per-input function
-  correctness (use property tests), a code verdict (/code-review), or implementing a fix (/prd). It verifies
-  the model, not the code, unless `conform` runs on an independent trace.
+  correctness (use property tests), a code verdict (/code-review), or
+  implementing a fix (/prd). It verifies the model, not the code, unless
+  `conform` runs on an independent trace.
 argument-hint: "[path-or-subsystem] [--promise \"<one sentence>\"] [--unattended]"
 license: MIT
 ---
