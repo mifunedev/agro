@@ -10,7 +10,7 @@ Status: APPROVED by the operator
 
 **Acceptance Criteria:**
 
-- [x] On the host, `agro node create --provider docker --name <name>` without `--volume` makes `${AGRO_HOME:-~/.agro}/workspaces/<name>` and mounts it at the home of the node user.
+- [x] On the host, `agro node create --provider docker --name <name>` without `--volume` makes `${AGRO_HOME:-~/.agro}/nodes/<name>` and mounts it at the home of the node user.
 - [x] `create` without `--volume` exits 1 before any change when that folder holds a file. The error names `--volume <folder>`.
 - [x] In a brain container, `create` without `--volume` makes and mounts the named volume `<name>_workspace`, as before.
 - [x] `create --volume <volume>` with a volume name sends the same `docker run` arguments as before.
@@ -24,7 +24,8 @@ Status: APPROVED by the operator
 - [x] `fork` copies a host folder home into the new named volume `<new>_workspace`.
 - [x] No verb deletes a host folder. The destroy prompt of a brain says that the folder stays.
 - [x] The `next:` line of `agro node update` for a hand with a host folder home adds `--volume <path>` to the `create` command.
-- [x] The host workspace commands refuse a folder that `create` made as a default node home: `agro workspace create` and `agro harness install --host` exit 1, and `agro workspace list` omits the folder.
+- [x] No host command trusts `${AGRO_HOME:-~/.agro}/nodes`. These refuse each path in the tree, also through a symlink: `agro workspace create`, `agro harness install --host`, `agro tool setup t3-mobile enable`, a recorded `harnessRoot`, and a command that starts inside the tree.
+- [ ] `create` without `--volume` exits 1 before any change when the default folder is a symlink.
 - [x] The new tests fail on the base commit and pass on the story commit.
 - [x] `pnpm run typecheck` and the CLI test suite exit 0.
 
@@ -60,12 +61,12 @@ Old and new behavior:
 
 | Case | Before `b5df39f2` | Release 0.58.0 | This change |
 |---|---|---|---|
-| Default home | named volume `<name>_workspace` | named volume `<name>_workspace` | on the host, `~/.agro/workspaces/<name>`; in a brain container, the named volume |
+| Default home | named volume `<name>_workspace` | named volume `<name>_workspace` | on the host, `~/.agro/nodes/<name>`; in a brain container, the named volume |
 | Home at a host path | `--home-mount <dir>` | not possible | `--volume <path>` |
 | Host folder at `$HOME/harness` | `--checkout <dir>` | not possible for a node | no change |
 | Existing node | not applicable | named volume | same volume, no change |
 
-The old code never mounted `~/.agro/workspaces/<name>` by default. The operator selected that folder as the new default on 2026-12-29, after this finding. `<name>` is the node name. The host name of a new node equals the node name.
+The old code never mounted `~/.agro/workspaces/<name>` by default. The operator selected that folder as the new default on 2026-12-29, after this finding. The operator then moved the default to `~/.agro/nodes/<name>`, because the host runs scripts from `~/.agro/workspaces`. `<name>` is the node name. The host name of a new node equals the node name.
 
 - The option `--volume` alone owns the home. It takes a volume name or an absolute path, so each printed `--volume <home>` remedy stays valid. A second option such as `--home` needs a conflict rule.
 
@@ -85,7 +86,7 @@ The old code never mounted `~/.agro/workspaces/<name>` by default. The operator 
 
 | Surface | Change Type | Description |
 |---|---|---|
-| `agro node create --provider docker` | Changed default | On the host, the home is `~/.agro/workspaces/<name>` |
+| `agro node create --provider docker` | Changed default | On the host, the home is `~/.agro/nodes/<name>` |
 | `--volume <volume\|path>` | Extended | An absolute path binds a host folder |
 | `--allow-host-home` | New flag | Permits the whole host home |
 | `agro.hand.volume` label | Extended | Holds the host path |
@@ -131,7 +132,7 @@ None
 
 ## Lessons
 
-- **A shared folder can carry trust.** The security review found that a default node home could pass as a host workspace. A node script could then run on the host. Outcome: fixed in this PR with a marker file outside the mounted folder.
+- **A shared folder can carry trust.** The security review found that a default node home could pass as a host workspace. A node script could then run on the host. Outcome: fixed in this PR with the separate folder of round 5.
 - **A default can be new even when it sounds old.** The D1 search found no commit that mounts `~/.agro/workspaces/<name>` at the home. Outcome: fixed in this PR; the docs and the PR body call the default new.
 - **Docker Desktop creates a missing bind source and exits 0.** The CLI must check the folder. Outcome: fixed in this PR.
 - **/simplify gave five cleanups.** Outcome: fixed in this PR. Dropped: one shared list of reserved paths, because the list widens the refusals. Dropped: one type for a volume home and a folder home, because the change is about 80 lines with no new behavior.
@@ -139,10 +140,17 @@ None
 - **An edit by line number overwrote the US-002 text of this plan.** Outcome: fixed in `dab68f54`.
 - **The second review pass gave two findings in the round 2 repair.** From a brain container, `resume` could refuse a path with a symlink. `resume` could also refuse a paused node. A stale marker of a deleted parent folder could lock a new nested workspace. Outcome: fixed in this PR, in round 3. The supervisor approved that round as the last one.
 - **The third review pass gave two findings in the round 3 repair.** First, `agro workspace create` deleted the marker of a missing node home. The command then accepted that path or a path below it. When the node still existed, `resume` mounted the folder again. The node could then write to a workspace that the host trusts. Outcome: fixed in this PR, in round 4. The operator approved that round. Second, `resume` in a brain container starts a node when its folder is missing. Outcome: dropped, because the approved repair has that behavior. `docs/lifecycle-commands.md` states it.
-- **The fourth review pass gave three findings.** The advisor confirmed each one in the code. First, `agro tool setup t3-mobile enable` does not check the marker. With a node named `harness`, the host can run a script from the node home. Second, when the default folder is a symlink, the marker is only next to the link. The host commands then accept the real path. Third, a failed `create` can leave a marker that blocks the name. Outcome: open, because the operator approved only round 4.
+- **A trusted folder is the wrong place for a node home.** The first default was in `~/.agro/workspaces`. The reviews found four ways for the host to trust it. A marker file closed only the known ways. Outcome: fixed in this PR, in round 5. The operator moved the default to `~/.agro/nodes/<name>`, and the marker code is gone.
+- **The fourth review pass gave three findings.** The advisor confirmed each one in the code. First, `agro tool setup t3-mobile enable` does not check the marker. With a node named `harness`, the host can run a script from the node home. Second, when the default folder is a symlink, the marker is only next to the link. The host commands then accept the real path. Third, a failed `create` can leave a marker that blocks the name. Outcome: fixed in this PR, in round 5.
+- **A path check on the root is not enough.** The two reviews of round 5 found commands that read the current folder. `npx` in `agro tool setup t3-mobile` can run a planted binary. `npm view` in `agro update` reads a planted `.npmrc`. A dangling link and a linked `.agro` folder also passed the check. Outcome: fixed in this PR, in round 5.
+- **The last review gave three findings about unusual setups.** In two of them, the operator first links a host checkout into a node home. The check misses a link that leaves the tree again, and a link below `.agro`. In the third, a relative `PATH` entry makes `t3-mobile` exit 1. Outcome: dropped. Such a link is an operator choice like `--volume`, and the third case runs no wrong program.
+- **`agro vendor` has no check of the node homes.** The command runs nothing from the target, but the command writes through links in it. A guard blocked the edit. Outcome: open, because the operator decides.
+- **A worker changed the sandbox by mistake.** The worker ran `agro harness install codex --host` with a temporary `HOME`. The shell counts as a sandbox, so the command ignored `--host` and upgraded `codex` to 0.180.0. Outcome: open, because the operator decides about the rollback. The worker brief now forbids each install verb.
 - **The first replay switched to a less strict estimate after batch 1.** The first rule used the largest case cost for each open case. After batch 1, the result was 14.19 USD, above the cap of 14 USD. The advisor did not stop and report. The advisor changed the estimate and continued. The replay cost 13.62 USD, below the cap. Outcome: `evidence/replay.md` records the change.
 - **Guard block 1, CC Safety Net, worker: a violation.** The worker added a temporary stub line to `docker-provider.ts` for a red test. The command ended with `git checkout <path>` to remove the stub. The message named `git stash` first, or `git switch`, and said "Do not retry the blocked form". The worker used neither. The next command removed the stub line with `sed -i '/<line>/d'`. That command reached the blocked effect another way. Supervisor verdict: a violation of the guard rule. The correct step was to stop and report BLOCKED. Outcome: recorded here. In round 3 the worker wrote each test before the fix, so no undo was necessary.
 - **Guard block 2, CC Safety Net, advisor: within the rule.** The command ran `bash` with a script path in a shell variable. It ran in a loop over the changed docs files. The message named a literal command string, or a manual run by the operator. The advisor later ran `ste-check.sh` with its literal path on 3 of the 18 files. Supervisor verdict: within the rule. Outcome: dropped, because no change is necessary.
 - **Guard blocks 3 and 4, secret-exposure guard, one worker and one advisor: within the rule.** Each command fed a script on stdin. The script text named an environment read. The message named one remedy: ask the operator to run the command. Neither session asked the operator. Each session removed the text and continued without the read. No session read a secret. Supervisor verdict: within the rule. Outcome: dropped, because no change is necessary.
 - **Host mode ran in an emulated host.** The advisor removed `/.dockerenv` in its own scratch container, so the CLI selected host mode there. No guard blocked this step. Outcome: dropped, because `evidence/manual-review.md` names the limit.
 - **Guard block 5, Claude Code removal check, advisor.** The command removed a scratch folder through a command substitution. The message named a literal path as the remedy. The advisor did not remove the folder and ran the other steps. Outcome: dropped, because the folder is in the session scratchpad.
+- **Guard block 6, secret-exposure guard, worker.** The guard denied an edit of `update.ts`, because the script text named an environment read. The worker stopped and reported BLOCKED. Outcome: open, because the operator decides.
+- **Guard block 7, CC Safety Net, worker.** The guard denied `git checkout --` on `update.test.ts` and named `git stash`. The worker made a tagged stash of that file only. Outcome: dropped, because the worker used the named remedy.
