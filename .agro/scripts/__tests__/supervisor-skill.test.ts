@@ -132,6 +132,24 @@ describe("supervisor default advisor workflow", () => {
       expect(section).toContain(marker);
     }
   });
+
+  it("runs the conditional state-machines step between prd and delegate", () => {
+    const flat = section.replace(/\s+/g, " ");
+    const start = flat.indexOf("2a. `state-machines`");
+    const end = flat.indexOf("3. `delegate`");
+    expect(start).toBeGreaterThan(flat.indexOf("2. `prd`"));
+    expect(end).toBeGreaterThan(start);
+    const step = flat.slice(start, end);
+    for (const marker of [
+      "a retry, a crash, a timeout, or a second writer",
+      "hurt a user, lose money, or leak a paid resource",
+      "fold each finding into `prd.md`",
+      "PR body `## Lessons`",
+      "After five eligible tasks",
+    ]) {
+      expect(step).toContain(marker);
+    }
+  });
 });
 
 describe("supervisor two-step carry-forward compaction", () => {

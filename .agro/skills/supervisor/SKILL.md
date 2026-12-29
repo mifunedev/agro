@@ -358,6 +358,18 @@ end-to-end advisor workflow:
   ignore the gap or drift rubric weights silently.
 - **2. `prd`:** Write a repository-grounded `prd.md`. The
   operator approves the plan before step 3.
+- **2a. `state-machines`, only for a risky lifecycle:** A task is eligible when
+  its plan changes state that a retry, a crash, a timeout, or a second writer
+  can reach, and a failure would hurt a user, lose money, or leak a paid
+  resource. If the task is not eligible, record the reason for the skip in
+  `prd.md`. For an eligible task, run `/state-machines` on one promise before
+  the operator approves the plan. The output is the `findings.md` report of the
+  run: the promise, the checked bounds, and each finding. Before the approval
+  and `/delegate`, fold each finding into `prd.md` as a story or an acceptance
+  criterion. When the PR exists, add one line to the PR body `## Lessons`:
+  `state-machines step: <promise>, <number> findings, <minutes> minutes`.
+  After five eligible tasks, compare the findings with the time, and propose to
+  the operator to keep or remove the step.
 - **3. `delegate`:** After the approval, `/delegate` creates `prd.json`.
   Dispatch bounded workers per story in dependency waves. The advisor
   keeps verification and acceptance.

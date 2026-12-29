@@ -9,8 +9,9 @@ description: |
   `everystate conform`, or check races, retries, timeouts, idempotency, leases,
   locks, queues, leaks, stuck or orphaned resources, or subscription, invoice,
   provisioning, or sandbox lifecycles; "can these steps happen in a bad
-  order?". Do NOT trigger for per-input function correctness (use property
-  tests), a code verdict (/code-review), or implementing a fix (/prd). It verifies
+  order?"; or when a plan meets step 2a of the default advisor workflow in
+  /supervisor, before /delegate. Do NOT trigger for per-input function
+  correctness (use property tests), a code verdict (/code-review), or implementing a fix (/prd). It verifies
   the model, not the code, unless `conform` runs on an independent trace.
 argument-hint: "[path-or-subsystem] [--promise \"<one sentence>\"] [--unattended]"
 license: MIT
