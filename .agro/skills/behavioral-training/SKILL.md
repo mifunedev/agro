@@ -12,6 +12,7 @@ description: |
   Do NOT trigger for tracing setup (use `agro config langfuse`), for
   instrumenting an application (use /langfuse), or for one trace lookup.
 argument-hint: "[--since <utc>] [--until <utc>] [--environment <name>] [--harness <name>] [--run-dir <path>]"
+disable-model-invocation: true
 ---
 
 # Behavioral training

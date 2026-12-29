@@ -9,7 +9,6 @@ description: |
   prompt plus a resume prompt, a compaction carry-forward, or a handoff before
   compacting.
 argument-hint: "[focus]"
-disable-model-invocation: true
 ---
 
 # Compact Handoff

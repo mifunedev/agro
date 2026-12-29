@@ -14,6 +14,7 @@ description: |
   implementation, code review, bounded worker dispatch via /delegate, or
   one-off `herdr` commands (use /herdr).
 allowed-tools: Bash, Read, Grep, Monitor, TaskStop, MonitorCreate, MonitorList, MonitorStop, run_command, manage_task
+disable-model-invocation: true
 ---
 
 # Supervisor

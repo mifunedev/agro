@@ -15,6 +15,7 @@ description: |
   app with an eval set (use /claude-api hillclimb), for a scope without an
   external metric command, or for improvement of the /rsi procedure itself.
 argument-hint: "<scope-paths> --loops <N> --metric \"<cmd>\" --holdout \"<cmd>\" --direction <min|max> [--slug <run-slug>]"
+disable-model-invocation: true
 ---
 
 # RSI
