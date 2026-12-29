@@ -165,7 +165,7 @@ interface Context {
 
 function context(opts: LangfuseOptions): Context {
   return {
-    root: resolveProjectRoot(opts.cwd),
+    root: resolveProjectRoot(opts.cwd, undefined, opts.home),
     home: opts.home ?? homedir(),
   };
 }

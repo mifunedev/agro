@@ -7,11 +7,17 @@ import {
   HANDS_PROVIDER_FIELD,
   hostConfigPath,
   isHandProviderId,
+  isInNodesTree,
   readHostConfig,
   type HandProviderId,
 } from "../host-config.js";
 
-export function brainHarnessRoot(env: NodeJS.ProcessEnv, home: string): string {
+export function brainHarnessRoot(env: NodeJS.ProcessEnv, home: string): string | undefined {
+  const root = selectedHarnessRoot(env, home);
+  return isInNodesTree(root, env, home) ? undefined : root;
+}
+
+function selectedHarnessRoot(env: NodeJS.ProcessEnv, home: string): string {
   try {
     return readHostConfig(env, home).harnessRoot ?? defaultHarnessRoot(env, home);
   } catch {
@@ -45,7 +51,13 @@ export function resolveHandProviderId(env: NodeJS.ProcessEnv, home: string, over
   throw handProviderError(path);
 }
 
-export function retiredHandsNotice(root: string, env: NodeJS.ProcessEnv, home: string, bin: string): string | undefined {
+export function retiredHandsNotice(
+  root: string | undefined,
+  env: NodeJS.ProcessEnv,
+  home: string,
+  bin: string,
+): string | undefined {
+  if (root === undefined) return undefined;
   const path = agroConfigPath(root);
   const config = readJson(path);
   if (!isRecord(config) || !Object.hasOwn(config, "hands")) return undefined;

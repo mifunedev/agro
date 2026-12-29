@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, st
 import { dirname, join, resolve } from "node:path";
 import { NAMES, REGISTRY_SUBDIR } from "./layout.js";
 import { spawnRunner, type LifecycleRunner, type RunResult } from "./execution/runner.js";
-import { findNodeHomeMarker, workspacesRoot } from "./host-config.js";
+import { assertOutsideNodesTree, isInNodesTree, nodesTreeRefusal, workspacesRoot } from "./host-config.js";
 import { SANDBOX_NAME_PATTERN } from "./registry.js";
 import { isDirectory } from "./project.js";
 
@@ -43,10 +43,6 @@ export interface HostWorkspaceResult {
   action: HostWorkspaceAction;
 }
 
-function nodeHomeRefusal(root: string, marker: string): string {
-  return `${root} belongs to the home of a docker node — choose another name or path; if that node and its folder no longer exist, delete ${marker}`;
-}
-
 function isIgnorableEntry(name: string): boolean {
   return name.startsWith(".") || IGNORABLE_ENTRIES.includes(name);
 }
@@ -82,17 +78,20 @@ function cloneThroughStaging(root: string, run: LifecycleRunner, ref: string | u
 
 export function ensureHostWorkspace(
   path: string,
+  env: NodeJS.ProcessEnv,
+  home: string,
   run: LifecycleRunner = spawnRunner,
   ref?: string,
+  onClone: () => void = () => {},
 ): HostWorkspaceResult {
   const root = resolve(path);
 
-  const marker = findNodeHomeMarker(root);
-  if (marker !== undefined) throw new Error(nodeHomeRefusal(root, marker));
+  assertOutsideNodesTree(root, env, home);
   if (existsSync(join(root, ".git"))) return { root, action: "reused" };
 
   const stats = statSync(root, { throwIfNoEntry: false });
   if (stats === undefined) {
+    onClone();
     mkdirSync(dirname(root), { recursive: true });
     cloneInto(root, run, root, ref);
     return { root, action: "cloned" };
@@ -109,6 +108,7 @@ export function ensureHostWorkspace(
     );
   }
 
+  onClone();
   cloneThroughStaging(root, run, ref);
   return { root, action: "cloned" };
 }
@@ -120,7 +120,7 @@ export function listHostWorkspaces(env: NodeJS.ProcessEnv, home: string): string
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
     .filter((name) => SANDBOX_NAME_PATTERN.test(name))
-    .filter((name) => findNodeHomeMarker(join(root, name)) === undefined && existsSync(join(root, name, ".git")))
+    .filter((name) => !isInNodesTree(join(root, name), env, home) && existsSync(join(root, name, ".git")))
     .sort();
 }
 
@@ -135,8 +135,8 @@ export function resolveExistingWorkspace(
   home: string,
 ): WorkspaceResolution {
   const root = resolve(path);
-  const marker = findNodeHomeMarker(root);
-  if (marker === undefined && existsSync(join(root, ".git"))) return { ok: true, root };
+  const refused = isInNodesTree(root, env, home);
+  if (!refused && existsSync(join(root, ".git"))) return { ok: true, root };
 
   const existing = listHostWorkspaces(env, home);
   const inventory =
@@ -146,7 +146,7 @@ export function resolveExistingWorkspace(
   return {
     ok: false,
     refusal:
-      `${bin} harness: ${marker === undefined ? `no AGRO workspace at ${root}.` : nodeHomeRefusal(root, marker)}\n` +
+      `${bin} harness: ${refused ? nodesTreeRefusal(root, env, home) : `no AGRO workspace at ${root}.`}\n` +
       inventory +
       `Create one with \`${bin} workspace create <name>\`, then re-run this command.\n` +
       `Choose another root with \`--workspace <name>\` or \`--path <dir>\`.\n`,

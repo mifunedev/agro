@@ -101,9 +101,9 @@ interface ToolRow {
 type ProbeUser = string | undefined;
 
 function findProjectRoot(opts: ToolOptions): string | undefined {
-  if (runningInsideSandbox(opts.env ?? process.env)) return resolveProjectRoot(opts.cwd);
+  if (runningInsideSandbox(opts.env ?? process.env)) return resolveProjectRoot(opts.cwd, opts.env, homeOf(opts));
   try {
-    return resolveProjectRoot(opts.cwd);
+    return resolveProjectRoot(opts.cwd, opts.env, homeOf(opts));
   } catch {
     return undefined;
   }
@@ -287,7 +287,7 @@ function renderDetail(collected: Collected<ToolRow>, io: ToolIO, bin: string): v
 
 export async function runToolList(opts: ToolOptions, io: ToolIO): Promise<number> {
   const run = opts.run ?? spawnRunner;
-  const root = resolveProjectRoot(opts.cwd);
+  const root = resolveProjectRoot(opts.cwd, opts.env, homeOf(opts));
   const collected = await collectRows(root, run, homeOf(opts), opts.env);
   if (opts.json) {
     io.stdout(`${JSON.stringify(collected.items, null, 2)}\n`);
@@ -309,7 +309,7 @@ export async function runToolStatus(
   io: ToolIO,
 ): Promise<number> {
   const run = opts.run ?? spawnRunner;
-  const root = resolveProjectRoot(opts.cwd);
+  const root = resolveProjectRoot(opts.cwd, opts.env, homeOf(opts));
 
   let only: ToolEntry | undefined;
   if (name !== undefined) {

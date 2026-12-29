@@ -10,6 +10,8 @@ afterEach(() => {
   while (cleanups.length > 0) rmSync(cleanups.pop()!, { recursive: true, force: true });
 });
 
+const USER_HOME = join(tmpdir(), "host-workspace-no-home");
+
 function makeTemp(): string {
   const dir = mkdtempSync(join(tmpdir(), "host-workspace-"));
   cleanups.push(dir);
@@ -41,7 +43,7 @@ describe("ensureHostWorkspace", () => {
     mkdirSync(join(root, ".git"));
     const runner = fakeRunner();
 
-    expect(ensureHostWorkspace(root, runner.run)).toEqual({ root, action: "reused" });
+    expect(ensureHostWorkspace(root, {}, USER_HOME, runner.run)).toEqual({ root, action: "reused" });
     expect(runner.calls).toHaveLength(0);
   });
 
@@ -50,7 +52,7 @@ describe("ensureHostWorkspace", () => {
     const root = join(base, "agro");
     const runner = fakeRunner();
 
-    expect(ensureHostWorkspace(root, runner.run)).toEqual({ root, action: "cloned" });
+    expect(ensureHostWorkspace(root, {}, USER_HOME, runner.run)).toEqual({ root, action: "cloned" });
     expect(runner.calls).toEqual([{ cmd: "git", args: ["clone", AGRO_REPO_URL, root] }]);
   });
 
@@ -59,7 +61,7 @@ describe("ensureHostWorkspace", () => {
     const root = join(base, "agro");
     const runner = fakeRunner();
 
-    expect(ensureHostWorkspace(root, runner.run, "v0.15.0")).toEqual({ root, action: "cloned" });
+    expect(ensureHostWorkspace(root, {}, USER_HOME, runner.run, "v0.15.0")).toEqual({ root, action: "cloned" });
     expect(runner.calls).toEqual([
       { cmd: "git", args: ["clone", "--branch", "v0.15.0", AGRO_REPO_URL, root] },
     ]);
@@ -69,7 +71,7 @@ describe("ensureHostWorkspace", () => {
     const root = makeTemp();
     const runner = fakeRunner();
 
-    expect(ensureHostWorkspace(root, runner.run, "main")).toEqual({ root, action: "cloned" });
+    expect(ensureHostWorkspace(root, {}, USER_HOME, runner.run, "main")).toEqual({ root, action: "cloned" });
     expect(runner.calls[0].args.slice(0, 4)).toEqual(["clone", "--branch", "main", AGRO_REPO_URL]);
     expect(existsSync(join(root, "README.md"))).toBe(true);
   });
@@ -81,7 +83,7 @@ describe("ensureHostWorkspace", () => {
     writeFileSync(join(root, ".escalate"), "");
     const runner = fakeRunner();
 
-    expect(ensureHostWorkspace(root, runner.run)).toEqual({ root, action: "cloned" });
+    expect(ensureHostWorkspace(root, {}, USER_HOME, runner.run)).toEqual({ root, action: "cloned" });
     expect(runner.calls).toHaveLength(1);
     expect(runner.calls[0].args.slice(0, 2)).toEqual(["clone", AGRO_REPO_URL]);
     expect(readdirSync(root).sort()).toEqual([
@@ -99,7 +101,7 @@ describe("ensureHostWorkspace", () => {
     mkdirSync(root);
     mkdirSync(join(root, "sandboxes"));
 
-    ensureHostWorkspace(root, fakeRunner().run);
+    ensureHostWorkspace(root, {}, USER_HOME, fakeRunner().run);
     expect(readdirSync(base)).toEqual(["state"]);
   });
 
@@ -108,7 +110,7 @@ describe("ensureHostWorkspace", () => {
     writeFileSync(join(root, "notes.txt"), "hello\n");
     const runner = fakeRunner();
 
-    expect(() => ensureHostWorkspace(root, runner.run)).toThrow(/holds files but no git checkout/);
+    expect(() => ensureHostWorkspace(root, {}, USER_HOME, runner.run)).toThrow(/holds files but no git checkout/);
     expect(runner.calls).toHaveLength(0);
   });
 
@@ -117,114 +119,59 @@ describe("ensureHostWorkspace", () => {
     const root = join(base, "file");
     writeFileSync(root, "");
 
-    expect(() => ensureHostWorkspace(root, fakeRunner().run)).toThrow(/is not a directory/);
+    expect(() => ensureHostWorkspace(root, {}, USER_HOME, fakeRunner().run)).toThrow(/is not a directory/);
   });
 
   it("reports a failed clone", () => {
     const base = makeTemp();
     const root = join(base, "agro");
 
-    expect(() => ensureHostWorkspace(root, fakeRunner(128).run)).toThrow(
+    expect(() => ensureHostWorkspace(root, {}, USER_HOME, fakeRunner(128).run)).toThrow(
       new RegExp(`could not clone .*${root}.*128`),
     );
     expect(existsSync(join(root, ".git"))).toBe(false);
   });
 });
 
-describe("the home of a docker node", () => {
-  function nodeHome(name: string, checkout = true) {
+describe("the nodes tree", () => {
+  function nodeHome() {
     const stateHome = makeTemp();
-    const root = join(stateHome, "workspaces", name);
-    mkdirSync(checkout ? join(root, ".git") : root, { recursive: true });
-    const marker = `${root}.node-home`;
-    writeFileSync(marker, "");
-    return { stateHome, root, marker, env: { AGRO_HOME: stateHome } };
+    const root = join(stateHome, "nodes", "alpha");
+    mkdirSync(join(root, ".git"), { recursive: true });
+    mkdirSync(join(root, "projects", "planted", ".git"), { recursive: true });
+    const link = join(stateHome, "workspaces", "linked");
+    mkdirSync(join(stateHome, "workspaces"));
+    symlinkSync(root, link);
+    return { stateHome, root, link, env: { AGRO_HOME: stateHome } };
   }
 
-  it.each([true, false])("is refused by ensureHostWorkspace, which runs no git (with .git: %s)", (checkout) => {
-    const { root, marker } = nodeHome("alpha", checkout);
-    const runner = fakeRunner();
-
-    expect(() => ensureHostWorkspace(root, runner.run)).toThrow(
-      `${root} belongs to the home of a docker node — choose another name or path; if that node and its folder no longer exist, delete ${marker}`,
-    );
-    expect(runner.calls).toEqual([]);
-    expect(existsSync(marker)).toBe(true);
-  });
-
-  it.each(["projects/planted", "missing/below"])("covers the path %s below it, also through a link", (below) => {
-    const { stateHome, root, env } = nodeHome("alpha");
-    mkdirSync(join(root, "projects", "planted", ".git"), { recursive: true });
-    const link = join(stateHome, "link");
-    symlinkSync(root, link);
-
+  it.each(["", "projects/planted", "missing/below"])("is refused at %j below a node home, also through a link", (below) => {
+    const { stateHome, root, link, env } = nodeHome();
     for (const path of [join(root, below), join(link, below)]) {
+      const refusal = `${path} is in ${join(stateHome, "nodes")}, which holds the homes of docker nodes, and a node can write there — use a path outside it`;
       const runner = fakeRunner();
-      expect(() => ensureHostWorkspace(path, runner.run)).toThrow("belongs to the home of a docker node");
+      expect(() => ensureHostWorkspace(path, env, stateHome, runner.run)).toThrow(refusal);
       expect(runner.calls).toEqual([]);
       const resolved = resolveExistingWorkspace("agro", path, env, stateHome);
-      expect(!resolved.ok && resolved.refusal).toContain(`${path} belongs to the home of a docker node`);
+      expect(!resolved.ok && resolved.refusal).toContain(`agro harness: ${refusal}\n`);
     }
     expect(existsSync(join(root, "missing"))).toBe(false);
   });
 
-  it("is omitted by listHostWorkspaces", () => {
-    const { stateHome, env } = nodeHome("alpha");
+  it("is omitted by listHostWorkspaces, also when the workspaces folder is a link", () => {
+    const { stateHome, root, env } = nodeHome();
     mkdirSync(join(stateHome, "workspaces", "beta", ".git"), { recursive: true });
-
     expect(listHostWorkspaces(env, stateHome)).toEqual(["beta"]);
+
+    rmSync(join(stateHome, "workspaces"), { recursive: true });
+    symlinkSync(join(root, "projects"), join(stateHome, "workspaces"));
+    expect(listHostWorkspaces(env, stateHome)).toEqual([]);
   });
 
-  it("is refused by resolveExistingWorkspace, also through a link", () => {
-    const { stateHome, root, marker, env } = nodeHome("alpha");
-    const link = join(stateHome, "link");
-    symlinkSync(root, link);
-
-    for (const path of [root, `${root}/`, link]) {
-      const resolved = resolveExistingWorkspace("agro", path, env, stateHome);
-      expect(!resolved.ok && resolved.refusal).toContain(
-        `agro harness: ${resolve(path)} belongs to the home of a docker node — choose another name or path; if that node and its folder no longer exist, delete ${marker}\n`,
-      );
-    }
-  });
-
-  it.each(["alpha", "alpha/sub"])("stays refused at %s without its folder until the marker is deleted", (path) => {
-    const { stateHome, root: folder, marker, env } = nodeHome("alpha");
-    rmSync(folder, { recursive: true });
-    const root = join(stateHome, "workspaces", path);
-    const runner = fakeRunner();
-
-    expect(() => ensureHostWorkspace(root, runner.run)).toThrow(marker);
-    const resolved = resolveExistingWorkspace("agro", root, env, stateHome);
-    expect(!resolved.ok && resolved.refusal).toContain(marker);
-    expect(runner.calls).toEqual([]);
-    expect([existsSync(folder), existsSync(marker)]).toEqual([false, true]);
-
-    rmSync(marker);
-    expect(ensureHostWorkspace(root, runner.run)).toEqual({ root, action: "cloned" });
+  it("does not hold the neighbor folder nodes-x", () => {
+    const { stateHome, env } = nodeHome();
+    const root = join(stateHome, "nodes-x", "alpha");
+    expect(ensureHostWorkspace(root, env, stateHome, fakeRunner().run)).toEqual({ root, action: "cloned" });
     expect(resolveExistingWorkspace("agro", root, env, stateHome)).toEqual({ ok: true, root });
-  });
-
-  it("stays refused when the folder returns after a refused create below it", () => {
-    const { stateHome, root, marker, env } = nodeHome("alpha");
-    rmSync(root, { recursive: true });
-    expect(() => ensureHostWorkspace(join(root, "sub"), fakeRunner().run)).toThrow(marker);
-    mkdirSync(join(root, "sub", ".git"), { recursive: true });
-
-    for (const path of [root, join(root, "sub")]) {
-      expect(() => ensureHostWorkspace(path, fakeRunner().run)).toThrow(marker);
-      expect(resolveExistingWorkspace("agro", path, env, stateHome).ok).toBe(false);
-    }
-  });
-
-  it.each(["alpha", "alpha/sub"])("is refused behind a dangling link at %s", (path) => {
-    const { stateHome, root, marker } = nodeHome("alpha");
-    rmSync(root, { recursive: true });
-    symlinkSync(join(stateHome, "unmounted"), root);
-    const runner = fakeRunner();
-
-    expect(() => ensureHostWorkspace(join(stateHome, "workspaces", path), runner.run)).toThrow(marker);
-    expect(runner.calls).toEqual([]);
-    expect(existsSync(marker)).toBe(true);
   });
 });

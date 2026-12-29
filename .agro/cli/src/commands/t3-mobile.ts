@@ -6,6 +6,7 @@ import { isOneOf } from "../command-table.js";
 import { runningInsideSandbox } from "../lib/execution/detect.js";
 import { spawnRunner, type LifecycleRunner, type RunResult } from "../lib/execution/runner.js";
 import { brainHarnessRoot } from "../lib/hands/provider.js";
+import { isInNodesTree, nodesRoot } from "../lib/host-config.js";
 import { resolveControlDir } from "../lib/layout.js";
 import { findTool } from "../lib/tools/catalog.js";
 import { nodeHomeOf, readPasswd, type PasswdReader } from "../lib/node-user.js";
@@ -179,14 +180,19 @@ function daemonScriptIn(root: string): string {
 
 function harnessRoots(host: T3MobileHost): string[] {
   const recorded = brainHarnessRoot(host.env, host.home);
-  if (!runningInsideSandbox(host.env, host.exists)) return [recorded];
+  const roots = recorded === undefined ? [] : [recorded];
+  if (!runningInsideSandbox(host.env, host.exists)) return roots;
   const home = nodeHomeOf(host.uid ?? userInfo().uid, host.home, host.passwd ?? readPasswd, host.env);
-  return [join(home, "harness"), recorded];
+  return [join(home, "harness"), ...roots];
 }
 
-function findDaemonScript(host: T3MobileHost): { script?: string; expected: string[] } {
-  const expected = harnessRoots(host).map(daemonScriptIn);
-  return { script: expected.find((path) => host.exists(path)), expected };
+function findDaemonScript(host: T3MobileHost): { script?: string; expected: string } {
+  const paths = harnessRoots(host).map(daemonScriptIn);
+  const present = paths.filter((path) => host.exists(path));
+  const script = present.find((path) => !isInNodesTree(path, host.env, host.home));
+  const refused = paths.length === 0 || present.length > 0;
+  const places = paths.join(" or ") || "a harness root";
+  return { script, expected: refused ? `${places} outside ${nodesRoot(host.env, host.home)}` : places };
 }
 
 function ensureDaemon(ctx: SetupContext): number {
@@ -194,7 +200,7 @@ function ensureDaemon(ctx: SetupContext): number {
   const { script, expected } = findDaemonScript(host);
   if (script === undefined) {
     io.stderr(
-      `${ctx.bin} tool setup t3-mobile: ${DAEMON_SCRIPT} not found at ${expected.join(" or ")}\n`,
+      `${ctx.bin} tool setup t3-mobile: ${DAEMON_SCRIPT} not found at ${expected}\n`,
     );
     return 1;
   }

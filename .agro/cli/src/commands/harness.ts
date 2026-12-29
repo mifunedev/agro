@@ -277,7 +277,7 @@ function renderTable(collected: Collected<HarnessState>, io: HarnessIO, bin: str
 
 export async function runHarnessList(opts: HarnessOptions, io: HarnessIO): Promise<number> {
   const run = opts.run ?? spawnRunner;
-  const root = resolveProjectRoot(opts.cwd);
+  const root = resolveProjectRoot(opts.cwd, opts.env, homeOf(opts));
   const collected = await collectStates(root, opts.cwd, run, homeOf(opts), opts.env);
   if (opts.json) {
     io.stdout(`${JSON.stringify(collected.items, null, 2)}\n`);
@@ -310,7 +310,7 @@ export async function runHarnessStatus(
   io: HarnessIO,
 ): Promise<number> {
   const run = opts.run ?? spawnRunner;
-  const root = resolveProjectRoot(opts.cwd);
+  const root = resolveProjectRoot(opts.cwd, opts.env, homeOf(opts));
 
   let only: HarnessEntry | undefined;
   if (name !== undefined) {
@@ -670,7 +670,7 @@ export async function runHarnessUninstall(
   io: HarnessIO,
 ): Promise<number> {
   const run = opts.run ?? spawnRunner;
-  const root = resolveProjectRoot(opts.cwd);
+  const root = resolveProjectRoot(opts.cwd, opts.env, homeOf(opts));
 
   const entry = resolveHarness(name, io, opts.bin);
   if (!entry) return unknownHarness(name, io, opts.bin);
@@ -715,6 +715,8 @@ export async function runHarnessInstall(
     (name === "hermes" || name === "openclaw") && runningInsideSandbox(env) && projectRoot !== undefined
       ? projectRoot
       : opts.cwd,
+    env,
+    homeOf(opts),
   );
 
   const entry = resolveHarness(name, io, opts.bin);

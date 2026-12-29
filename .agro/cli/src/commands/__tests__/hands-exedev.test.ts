@@ -626,6 +626,18 @@ describe("hands provider selection", () => {
     expect(brainHarnessRoot({}, dir)).toBe(join(dir, ".agro", "workspaces", "harness"));
   });
 
+  it("gives no harness root in the nodes tree and reads no agro.json there", async () => {
+    const dir = home(undefined);
+    const planted = join(dir, ".agro", "nodes", "alpha");
+    mkdirSync(planted, { recursive: true });
+    writeFileSync(join(planted, "agro.json"), JSON.stringify({ hands: {} }), "utf8");
+    writeFileSync(join(dir, ".agro", "config.json"), JSON.stringify({ version: 1, harnessRoot: planted }), "utf8");
+    expect(brainHarnessRoot({}, dir)).toBeUndefined();
+    const run = runProbe(dir);
+    expect(await run.result).toBe(2);
+    expect(run.stderr()).not.toContain("hands section");
+  });
+
   it("keeps console verbs working when agro.json has an unrelated invalid field", async () => {
     const run = runProbe(home(undefined, { version: 99 }));
     expect(await run.result).toBe(2);

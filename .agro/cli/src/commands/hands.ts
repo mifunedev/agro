@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { homedir, hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { HANDS_VERBS, NODE_VERBS, isOneOf } from "../command-table.js";
@@ -79,7 +79,7 @@ import { messageOf, spawnRunner, type LifecycleRunner, type RunResult } from "..
 import * as prompt from "../lib/prompt.js";
 import { AGRO_VERSION } from "../lib/version.js";
 import { consoleBrainImageRoute, dockerBrainImageRoute, handFolderImageRoute } from "./self-upgrade.js";
-import { isReadableFolder, makeNodeHome, readHostPath, type HandProviderId } from "../lib/host-config.js";
+import { isInNodesTree, isReadableFolder, nodesTreeRefusal, readHostPath, type HandProviderId } from "../lib/host-config.js";
 
 export { normalizeHandRef } from "../lib/hands/console-provider.js";
 export { resolveHandsConsoleConfig } from "../lib/console-api.js";
@@ -143,7 +143,8 @@ export interface HandsDeps extends ConsolePollDeps, ConsoleSessionDeps {
   removeTempDir: (path: string) => void;
   randomHex: () => string;
   readHostPath: DockerDeps["readHostPath"];
-  makeNodeHome: DockerDeps["makeNodeHome"];
+  isLink: DockerDeps["isLink"];
+  makeFolder: DockerDeps["makeFolder"];
   isReadableFolder: (path: string) => boolean;
 }
 
@@ -162,10 +163,6 @@ export function parseProjectSlug(value: string): ProjectSlug | undefined {
 
 function handProjectPath(slug: ProjectSlug): string {
   return `projects/${slug.owner}/${slug.repo}`;
-}
-
-function brainProjectPath(deps: HandsDeps, slug: ProjectSlug): string {
-  return join(brainHarnessRoot(deps.env, deps.userHome()), "projects", slug.owner, slug.repo);
 }
 
 const SSH_URL = /^ssh:\/\/(?:[^@/]+@)?([^@:/[]+)(?::\d+)?\//;
@@ -234,7 +231,8 @@ function defaultDeps(): HandsDeps {
     makeTempDir: () => mkdtempSync(join(tmpdir(), "agro-docker-config-")),
     removeTempDir: (path) => rmSync(path, { recursive: true, force: true }),
     readHostPath,
-    makeNodeHome,
+    isLink: (path) => lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() === true,
+    makeFolder: (path) => void mkdirSync(path, { recursive: true }),
     isReadableFolder,
     randomHex: () => randomBytes(3).toString("hex"),
   };
@@ -486,7 +484,7 @@ docker hands:
 A hand is the container <name> with the labels ${HAND_LABEL} and
 agro.hand.name=<name> on the Docker host of the brain. The container name and
 the host name equal the hand name. On the host, the default home of
-\`create\` is the folder \${AGRO_HOME:-~/.agro}/workspaces/<name>. \`create\`
+\`create\` is the folder \${AGRO_HOME:-~/.agro}/nodes/<name>. \`create\`
 makes the folder and exits 1 when it has content. In a brain container and
 for \`fork\`, the home is a volume. The default home volume is
 <name>_workspace. An older CLI named the container and the volume
@@ -1152,7 +1150,11 @@ function createdLine(hand: Hand, desktop?: DesktopState): string {
 }
 
 function brainProject(deps: HandsDeps, slug: ProjectSlug): { ok: true; path: string } | { ok: false; error: string } {
-  const path = brainProjectPath(deps, slug);
+  const home = deps.userHome();
+  const root = brainHarnessRoot(deps.env, home);
+  if (root === undefined) return { ok: false, error: nodesTreeRefusal("the harness root", deps.env, home) };
+  const path = join(root, "projects", slug.owner, slug.repo);
+  if (isInNodesTree(path, deps.env, home)) return { ok: false, error: nodesTreeRefusal(path, deps.env, home) };
   return deps.exists(join(path, ".git"))
     ? { ok: true, path }
     : { ok: false, error: `brain project ${path} not found` };
@@ -2209,7 +2211,8 @@ function dockerDeps(deps: HandsDeps): DockerDeps {
     removeTempDir: deps.removeTempDir,
     randomHex: deps.randomHex,
     readHostPath: deps.readHostPath,
-    makeNodeHome: deps.makeNodeHome,
+    isLink: deps.isLink,
+    makeFolder: deps.makeFolder,
   };
 }
 

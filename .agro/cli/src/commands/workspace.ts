@@ -100,17 +100,19 @@ export async function runWorkspaceCreate(
   }
 
   let action: string;
+  let cloning = false;
   const preexisting = existsSync(root);
+  const announce = () => {
+    cloning = true;
+    const at = opts.ref !== undefined ? ` at ${opts.ref}` : "";
+    if (!opts.json) io.stdout(`cloning ${AGRO_REPO_URL}${at} into ${root}…\n`);
+  };
   try {
-    if (!opts.json && !existsSync(join(root, ".git"))) {
-      const at = opts.ref !== undefined ? ` at ${opts.ref}` : "";
-      io.stdout(`cloning ${AGRO_REPO_URL}${at} into ${root}…\n`);
-    }
-    const created = ensureHostWorkspace(root, run, opts.ref);
+    const created = ensureHostWorkspace(root, env, home, run, opts.ref, announce);
     root = created.root;
     action = created.action;
   } catch (err) {
-    if (opts.ref !== undefined) {
+    if (opts.ref !== undefined && cloning) {
       if (!preexisting) rmSync(root, { recursive: true, force: true });
       io.stderr(
         `${bin} workspace: could not clone ref "${opts.ref}" — the ref does not exist in ${AGRO_REPO_URL} or the clone failed (${messageOf(err)})\n`,

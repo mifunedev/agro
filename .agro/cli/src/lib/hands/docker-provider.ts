@@ -29,7 +29,7 @@ import {
   type HandProvider,
   type HandRequest,
 } from "./provider.js";
-import { workspaceRoot, type HostPath } from "../host-config.js";
+import { nodeHomePath, type HostPath } from "../host-config.js";
 import { nodeHome, nodeUserOf, NODE_USER_LABEL } from "../node-user.js";
 
 export const HAND_LABEL = "agro.hand=1";
@@ -313,7 +313,8 @@ export interface DockerDeps {
   randomHex: () => string;
   home: () => string;
   readHostPath: (path: string) => HostPath | undefined;
-  makeNodeHome: (path: string) => void;
+  isLink: (path: string) => boolean;
+  makeFolder: (path: string) => void;
 }
 
 type HandMode = "host" | "container";
@@ -1410,11 +1411,12 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
   }
 
   function defaultHomeFolder(name: string): HandOutcome<string> {
-    const path = workspaceRoot(name, deps.env, deps.home());
+    const path = nodeHomePath(name, deps.env, deps.home());
     const refuse = (reason: string) => fail(`the default home folder ${path} ${reason} --volume <folder>`);
     if (!HOST_PATH.test(path)) return refuse(`has a character outside ${HOST_PATH_CHARACTERS}; give another folder with`);
     const found = readHostFolder(path);
     if (!found.ok) return found;
+    if (deps.isLink(path)) return refuse("is a symbolic link; give the real path with");
     if (found.value?.folder === false) return refuse("is not a folder; give another folder with");
     if (found.value?.empty === false) return refuse(`has content; mount it with --volume ${path}, or give another folder with`);
     return { ok: true, value: path };
@@ -1430,7 +1432,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
 
   function makeHomeFolder(path: string): HandOutcome<void> {
     try {
-      deps.makeNodeHome(path);
+      deps.makeFolder(path);
       return OK;
     } catch (error) {
       return fail(`could not make the home folder ${path}: ${messageOf(error)}`);

@@ -119,7 +119,8 @@ function setup(script: Script, over: Partial<DockerDeps> = {}, hostPaths: Record
     randomHex: () => "c0ffee",
     home: () => "/home/brain",
     readHostPath: (path) => hostPaths[path],
-    makeNodeHome: (path) => {
+    isLink: () => false,
+    makeFolder: (path) => {
       folders.push(path);
     },
     ...over,
@@ -189,7 +190,7 @@ const volumeRemedy = (volume: string, node?: string) =>
   `it can hold kept data; mount it on a new node ${node === undefined ? "that has another name" : `named ${node}`} with --volume ${volume}, or delete it with docker volume rm ${volume}`;
 const onVolume = (argv: string[], from: string, to: string) =>
   argv.map((arg) => (arg.startsWith(`${from}:`) || arg === `SANDBOX_VOLUME=${from}` ? arg.replace(from, to) : arg));
-const defaultFolder = (name: string) => `/home/brain/.agro/workspaces/${name}`;
+const defaultFolder = (name: string) => `/home/brain/.agro/nodes/${name}`;
 const bindOf = (folder: string, home = "/home/sandbox") => `type=bind,source=${folder},target=${home}`;
 const withHomeFolder = (argv: string[], volume: string, folder: string) =>
   onVolume(argv, volume, folder).flatMap((arg, i, args) => {
@@ -1262,7 +1263,8 @@ describe("docker provider pinned install", () => {
       randomHex: () => "c0ffee",
       home: () => "/home/brain",
       readHostPath: () => undefined,
-      makeNodeHome: () => {},
+      isLink: () => false,
+      makeFolder: () => {},
     });
     const result = await provider.create({ name: "alpha" }, silent);
     expect(result.ok).toBe(true);
@@ -5258,7 +5260,7 @@ describe("docker provider host folder home", () => {
   });
 
   it("puts the default folder below AGRO_HOME", async () => {
-    const folder = "/data/agro/workspaces/alpha";
+    const folder = "/data/agro/nodes/alpha";
     const { provider, folders } = setup(folderScript(folder), { env: { AGRO_HOME: "/data/agro" } });
     expect((await provider.create({ name: "alpha" }, silent)).ok).toBe(true);
     expect(folders).toEqual([folder]);
@@ -5285,19 +5287,34 @@ describe("docker provider host folder home", () => {
     expect(calls.some((c) => c.args[0] === "pull")).toBe(false);
   });
 
+  it.each([undefined, { ...FOLDER, empty: true }])("refuses a default folder that is a link and changes nothing", async (found) => {
+    const folder = defaultFolder("alpha");
+    const { provider, calls, folders } = setup(
+      folderScript(folder, { [IMAGE_INSPECT]: { status: 1 } }),
+      { isLink: (path) => path === folder },
+      found === undefined ? {} : { [folder]: found },
+    );
+    expect(await provider.create({ name: "alpha" }, silent)).toEqual({
+      ok: false,
+      error: `the default home folder ${folder} is a symbolic link; give the real path with --volume <folder>`,
+    });
+    expect([...folders, ...mutations(calls)]).toEqual([]);
+    expect(calls.some((c) => c.args[0] === "pull")).toBe(false);
+  });
+
   it("refuses a default folder with a character that a mount cannot hold", async () => {
     const { provider, calls, folders } = setup(createScript("alpha"), { home: () => "/home/a b" });
     expect(await provider.create({ name: "alpha" }, silent)).toEqual({
       ok: false,
       error:
-        "the default home folder /home/a b/.agro/workspaces/alpha has a character outside A-Z a-z 0-9 . _ / @ + -; give another folder with --volume <folder>",
+        "the default home folder /home/a b/.agro/nodes/alpha has a character outside A-Z a-z 0-9 . _ / @ + -; give another folder with --volume <folder>",
     });
     expect([...folders, ...mutations(calls)]).toEqual([]);
   });
 
   it("reports a default folder that it cannot make and starts no container", async () => {
     const { provider, calls } = setup(folderScript(defaultFolder("alpha")), {
-      makeNodeHome: () => {
+      makeFolder: () => {
         throw new Error("EACCES: permission denied");
       },
     });

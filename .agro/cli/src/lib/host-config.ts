@@ -23,6 +23,8 @@ export const HOST_CONFIG_FILE = "config.json";
 
 export const WORKSPACES_SUBDIR = "workspaces";
 
+const NODES_SUBDIR = "nodes";
+
 export const DEFAULT_WORKSPACE_NAME = "harness";
 
 export const HAND_PROVIDER_IDS = ["console", "exedev", "docker"] as const;
@@ -119,25 +121,35 @@ export function isReadableFolder(path: string): boolean {
   }
 }
 
-export function nodeHomeMarker(path: string): string {
-  return `${resolve(path)}.node-home`;
+export function nodesRoot(env: NodeJS.ProcessEnv, home: string): string {
+  return join(hostStateHome(env, home), NODES_SUBDIR);
 }
 
-export function findNodeHomeMarker(path: string): string | undefined {
-  const folders = withAncestors(resolve(path));
-  const nearest = folders.find((folder) => existsSync(folder)) ?? "/";
-  return [...folders, ...withAncestors(realpathSync(nearest))].map(nodeHomeMarker).find((marker) => existsSync(marker));
+export function nodeHomePath(name: string, env: NodeJS.ProcessEnv, home: string): string {
+  assertWorkspaceName(name);
+  return join(nodesRoot(env, home), name);
 }
 
-function withAncestors(path: string): string[] {
-  const parent = dirname(path);
-  return parent === path ? [path] : [path, ...withAncestors(parent)];
+export function isInNodesTree(path: string, env: NodeJS.ProcessEnv, home: string): boolean {
+  const roots = lexicalAndReal(nodesRoot(env, home));
+  return lexicalAndReal(path).some((found) => roots.some((root) => found === root || found.startsWith(`${root}/`)));
 }
 
-export function makeNodeHome(path: string): void {
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(nodeHomeMarker(path), "");
-  mkdirSync(path, { recursive: true });
+export function nodesTreeRefusal(path: string, env: NodeJS.ProcessEnv, home: string): string {
+  return `${path} is in ${nodesRoot(env, home)}, which holds the homes of docker nodes, and a node can write there — use a path outside it`;
+}
+
+export function assertOutsideNodesTree(path: string, env: NodeJS.ProcessEnv, home: string): void {
+  if (isInNodesTree(path, env, home)) throw new Error(nodesTreeRefusal(path, env, home));
+}
+
+function lexicalAndReal(path: string): string[] {
+  const lexical = resolve(path);
+  return [lexical, realPathOfNearest(lexical)];
+}
+
+function realPathOfNearest(path: string): string {
+  return existsSync(path) ? realpathSync.native(path) : join(realPathOfNearest(dirname(path)), basename(path));
 }
 
 export function defaultHarnessRoot(env: NodeJS.ProcessEnv, home: string): string {
@@ -286,10 +298,9 @@ export function resolveHarnessRoot(
   env: NodeJS.ProcessEnv,
   home: string,
 ): string {
-  if (typeof explicit === "string" && explicit !== "") return resolve(explicit);
-  const configured = readHostConfig(env, home).harnessRoot;
-  if (typeof configured === "string" && configured !== "") return resolve(configured);
-  return defaultHarnessRoot(env, home);
+  const root = resolve(explicit || readHostConfig(env, home).harnessRoot || defaultHarnessRoot(env, home));
+  assertOutsideNodesTree(root, env, home);
+  return root;
 }
 
 export function recordHarnessRoot(root: string, env: NodeJS.ProcessEnv, home: string): void {

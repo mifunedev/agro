@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { LifecycleRunner, RunResult } from "../../lib/execution/runner.js";
@@ -358,7 +358,7 @@ function harness(run: LifecycleRunner, overrides: Partial<HandsDeps> = {}, marke
     ...overrides,
   };
   const io = { stdout: (s: string) => out.push(s), stderr: (s: string) => err.push(s) };
-  const homeFolder = (name: string) => join(home, ".agro", "workspaces", name);
+  const homeFolder = (name: string) => join(home, ".agro", "nodes", name);
   return { home, homeFolder, io, deps, temps, stdout: () => out.join(""), stderr: () => err.join("") };
 }
 
@@ -2273,22 +2273,62 @@ describe("agro node with the home in a host folder", () => {
     expect(h.stdout()).not.toContain("home volume:");
   });
 
-  it.each(["folder", "marker", "nothing"])("marks the default folder as a node home before a container mounts it, and destroy keeps both (%s exists)", async (existing) => {
+  it("uses an empty default folder that a failed create left, and destroy keeps it", async () => {
     const r = fakeDocker({ hands: [] });
-    const markedAtRun: boolean[] = [];
-    const run: LifecycleRunner = (cmd, args, opts) => {
-      if (cmd === "docker" && args[0] === "run") markedAtRun.push(existsSync(`${folder}.node-home`));
-      return r.run(cmd, args, opts);
-    };
-    const h = harness(run);
+    const h = harness((cmd, args, opts) =>
+      cmd === "docker" && args[0] === "run" ? { status: 125, stdout: "", stderr: "no space left\n" } : r.run(cmd, args, opts),
+    );
     const folder = h.homeFolder("alpha");
-    if (existing === "folder") mkdirSync(folder);
-    if (existing === "marker") writeFileSync(`${folder}.node-home`, "");
+    expect(await runHands(CREATE, h.io, h.deps)).toBe(1);
+    expect(readdirSync(join(h.home, ".agro", "nodes"))).toEqual(["alpha"]);
+    expect(await runHands(CREATE, h.io, { ...h.deps, run: r.run })).toBe(0);
+    const made = fakeDocker({ hands: [{ ...ALPHA, hostFolder: folder }] });
+    expect(await runHands(["destroy", "alpha", "--yes"], h.io, { ...h.deps, run: made.run })).toBe(0);
+    expect(existsSync(folder)).toBe(true);
+  });
+
+  it("gives a node named harness its own folder beside the workspace harness", async () => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "harness"], h.io, h.deps)).toBe(0);
+    expect(nodeRun(r.calls)).toContain(`type=bind,source=${h.homeFolder("harness")},target=/home/sandbox`);
+    expect(readdirSync(join(h.home, ".agro", "workspaces", "harness"))).toEqual(["projects"]);
+  });
+
+  it.each(["folder", "missing folder"])("refuses a default folder that is a link to a %s", async (kind) => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    const real = join(h.home, "elsewhere");
+    if (kind === "folder") mkdirSync(real);
+    mkdirSync(join(h.home, ".agro", "nodes"));
+    symlinkSync(real, h.homeFolder("alpha"));
+    expect(await runHands(CREATE, h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain(`the default home folder ${h.homeFolder("alpha")} is a symbolic link; give the real path with --volume <folder>`);
+    expect(dockerCalls(r.calls).some((args) => args[0] === "run" || args[0] === "pull")).toBe(false);
+    expect(existsSync(real)).toBe(kind === "folder");
+  });
+
+  it("allows a link at the nodes folder itself", async () => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    mkdirSync(join(h.home, "disk"));
+    symlinkSync(join(h.home, "disk"), join(h.home, ".agro", "nodes"));
     expect(await runHands(CREATE, h.io, h.deps)).toBe(0);
-    expect(markedAtRun).toEqual([true, true]);
-    const made = harness(fakeDocker({ hands: [{ ...ALPHA, hostFolder: folder }] }).run);
-    expect(await runHands(["destroy", "alpha", "--yes"], made.io, made.deps)).toBe(0);
-    expect([existsSync(folder), existsSync(`${folder}.node-home`)]).toEqual([true, true]);
+    expect(readdirSync(join(h.home, "disk"))).toEqual(["alpha"]);
+  });
+
+  it("runs no git in a brain project that is a link into the nodes tree", async () => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    const project = join(h.home, ".agro", "workspaces", "harness", ...PROJECT_SUFFIX);
+    const planted = join(h.homeFolder("beta"), "planted");
+    mkdirSync(join(planted, ".git"), { recursive: true });
+    rmSync(project, { recursive: true });
+    symlinkSync(planted, project);
+    expect(await runHands([...CREATE, "--project", PROJECT_SUFFIX.slice(-2).join("/")], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain(`${project} is in ${join(h.home, ".agro", "nodes")}, which holds the homes of docker nodes, and a node can write there — use a path outside it\n`);
+    expect(r.calls.some((call) => call.cmd === "git")).toBe(false);
+    expect(nodeRun(r.calls)).toBeUndefined();
   });
 
   it.each([
@@ -2306,31 +2346,11 @@ describe("agro node with the home in a host folder", () => {
     );
   });
 
-  it("starts no container when the marker of the default folder cannot be written", async () => {
-    const r = fakeDocker();
-    const h = harness(r.run);
-    const folder = h.homeFolder("alpha");
-    mkdirSync(`${folder}.node-home`);
-    expect(await runHands(CREATE, h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toContain(`could not make the home folder ${folder}: EISDIR`);
-    expect(existsSync(folder)).toBe(false);
-    expect(dockerCalls(r.calls).some((args) => args[0] === "run")).toBe(false);
-  });
-
-  it.each([true, false])("writes and removes no marker for a folder in --volume (marked before: %s)", async (marked) => {
-    const h = harness(fakeDocker().run);
-    const folder = h.homeFolder("alpha");
-    mkdirSync(folder);
-    if (marked) writeFileSync(`${folder}.node-home`, "");
-    expect(await runHands([...CREATE, "--volume", folder], h.io, h.deps)).toBe(0);
-    expect(existsSync(`${folder}.node-home`)).toBe(marked);
-  });
-
   it("exits 1 and names --volume when the default folder holds a file", async () => {
     const r = fakeDocker();
     const h = harness(r.run);
     const folder = h.homeFolder("alpha");
-    mkdirSync(folder);
+    mkdirSync(folder, { recursive: true });
     writeFileSync(join(folder, "notes"), "mine\n");
     expect(await runHands(CREATE, h.io, h.deps)).toBe(1);
     expect(h.stderr()).toContain(`has content; mount it with --volume ${folder}`);
@@ -2422,7 +2442,7 @@ describe("agro node with the home in a host folder", () => {
   it("documents the host folder home in the help", () => {
     const help = handsHelp("agro").replace(/\s+/g, " ");
     expect(help).toContain("[--volume <volume|absolute path>] [--allow-host-home]");
-    expect(help).toContain("On the host, the default home of `create` is the folder ${AGRO_HOME:-~/.agro}/workspaces/<name>.");
+    expect(help).toContain("On the host, the default home of `create` is the folder ${AGRO_HOME:-~/.agro}/nodes/<name>.");
     expect(help).toContain("No verb deletes a host folder.");
   });
 });
