@@ -44,8 +44,15 @@ steps 7 and 8. Use the label of the closed tab, or ask the operator for a label.
    `<new-tab>`.
 2. Start the resume command in `<new-pane>` with
    `herdr pane run <new-pane> '<resume-cmd>'`.
-3. Wait for agent registration and `idle` status with
-   `herdr agent wait <new-pane> --status idle`.
+3. Wait for agent registration, for a maximum of 60 seconds. `herdr agent wait`
+   fails immediately when the pane has no registered agent:
+
+   ```bash
+   timeout 60 bash -c 'until herdr agent get "$1" >/dev/null 2>&1; do sleep 1; done' _ <new-pane>
+   ```
+
+   If this command exits non-zero, step 3 fails. Otherwise, wait for `idle`
+   status with `herdr agent wait <new-pane> --status idle --timeout 60000`.
 4. Read the visible screen with `herdr pane read <new-pane> --source visible`
    and confirm the `Message @` count is `0`.
 5. Send the grounded continuation prompt with

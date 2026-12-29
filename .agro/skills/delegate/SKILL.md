@@ -102,7 +102,8 @@ phases share substantial context or need iterative refinement.
 Resolve the input from the arguments. With `--dry-run`, § Dry run replaces each
 step that writes a file, an issue, a branch, or a PR.
 
-1. `<task-slug>`: read `.agro/tasks/<slug>/prd.json`. If `prd.json`, the task
+1. `<task-slug>`: do § Find the task checkout, then read
+   `.agro/tasks/<slug>/prd.json` in the task checkout. If `prd.json`, the task
    branch, or the PR is missing, do § Set up the task first.
 2. `--plan <path>`: read the `prd.json` at `<path>`.
 3. A free-text plan with no `prd.md`: run `/prd` first to write the plan. After
@@ -120,6 +121,25 @@ Each story in `userStories` is one task:
 
 The advisor skips each story with `passes: true`.
 
+## Find the task checkout
+
+A worktree can hold the task branch. Then `prd.json` can exist only in that
+worktree, and `git checkout` of the branch fails in each other checkout. Search
+the worktrees before you decide that `prd.json` is missing and before you check
+out the branch:
+
+```bash
+git worktree list --porcelain | grep -E -B2 '^branch refs/heads/[^/]+/[0-9]+-<slug>$'
+```
+
+If `prd.json` exists in the current checkout, search for its `branchName`
+instead: `grep -Fx -B2 'branch refs/heads/<branchName>'`.
+
+- One match: the path on the `worktree` line is the task checkout. Read
+  `prd.json` there, and do all steps for the task branch there without a checkout.
+- More than one match: ask the operator which branch holds the task.
+- No match: the current checkout is the task checkout.
+
 ## Set up the task
 
 Do these steps only when the operator approved `prd.md`, and `prd.json`, the task
@@ -132,8 +152,10 @@ approval, ask the operator and stop. With `--dry-run`, do none of these steps.
    Start at the first missing step. Do not repeat a completed step:
    - Issue: `branchName` in `prd.json` holds `<N>`. If `prd.json` is missing,
      search the open issues for this task before you open an issue.
-   - Branch: if the task branch exists locally or on `origin`, do the
-     tracked-files check of step 2 of that section. Then check out that branch.
+   - Branch: if § Find the task checkout found the branch in a worktree, do not
+     check out the branch. Otherwise, if the task branch exists locally or on
+     `origin`, do the tracked-files check of step 2 of that section. Then check
+     out that branch.
    - PR: run `gh pr list --head <branchName> --state all`. If the PR is open,
      use that PR. If `pr` is missing, write and commit `pr` as in step 4 of that
      section. For a merged or closed PR, open no second PR and ask the

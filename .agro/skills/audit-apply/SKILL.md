@@ -25,16 +25,18 @@ Arguments received: `$ARGUMENTS`
 /audit-apply harness --external <url|path> --apply issue [--confirm | --dry-run]
 ```
 
-Validate all arguments before the first read. If an argument is missing, unknown, or invalid,
-print this usage and stop.
+Before the first read, validate the arguments with the script that owns the argument rules. Pass
+each argument in its own single quotes:
 
-- `<N>` is a positive integer. `--stale-days` and `--close-stale-days` take a non-negative integer.
-- `--repo` is `owner/name`. Resolve an omitted repository once with
-  `gh repo view --json nameWithOwner -q .nameWithOwner` from the repository root.
-- `pr` requires `--proof`. `prs` requires at least one `--apply`, and `--apply` is repeatable.
-- `--apply close` requires `--close-stale-days N`, and `--close-stale-days` requires `--apply close`.
-- `--author` and `--mine` are mutually exclusive.
-- `--apply issue` and `--confirm` are valid only with `harness --external`. `--confirm` requires `--apply issue`.
+```bash
+"$(git rev-parse --show-toplevel)/.agro/skills/audit-apply/scripts/validate-args.sh" '<arg1>' '<arg2>' ...
+```
+
+If the exit status is not 0, print the output of the script and stop. Do not correct the arguments.
+
+- `--apply` is repeatable for `prs`. `--apply close` and `--close-stale-days N` require each other.
+- Resolve an omitted repository once with `gh repo view --json nameWithOwner -q .nameWithOwner`
+  from the repository root.
 
 ## Rules for each write
 
@@ -66,10 +68,12 @@ Do this sequence for `pr` and `prs`:
 1. Acquire and classify. Build the plan from the classifier JSON.
 2. Print the exact preview. With `--dry-run`, stop here.
 3. Ask for confirmation.
-4. Immediately before a confirmed write, reacquire and classify under the same run, tagged
-   `freshPreAction: true`. If the new result changes the plan, go back to step 2.
-5. Write to GitHub.
-6. Read back the result.
+4. Immediately before the first write to a target, reacquire and classify that target one time under
+   the same run, tagged `freshPreAction: true`. If the new result changes the plan, go back to step 2.
+5. Do all confirmed actions for that target in sequence, with `close` last. Read back each result.
+   Do not reacquire between these actions. A comment or a label from this run sets a new
+   `updatedAt`, and that update does not change the plan.
+6. Do steps 4 and 5 for the next target.
 
 ## `pr --proof`
 
