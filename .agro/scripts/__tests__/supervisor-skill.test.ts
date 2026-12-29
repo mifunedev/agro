@@ -1,18 +1,26 @@
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { DOCKERENV_FILE, MIFUNETU_CONTRACT_FILE, SANDBOX_MARKER_FILE } from "../../cli/src/lib/execution/detect.js";
 import { skillDescription } from "./helpers/skill-doc.js";
 
 const repoRoot = resolve(import.meta.dirname, "../../..");
 const skill = readFileSync(join(repoRoot, ".agro/skills/supervisor/SKILL.md"), "utf8");
 
-function rootBlock(): string {
-  const section = /^### Harness folder and operator rules\n([\s\S]*?)(?=^## )/m.exec(skill)?.[1] ?? "";
-  const blocks = [...section.matchAll(/^```bash\n([\s\S]*?)^```$/gm)].map((match) => match[1]);
+const harnessSection = /^### Harness folder and operator rules\n([\s\S]*?)(?=^## )/m.exec(skill)?.[1] ?? "";
+
+function sectionBlock(functionName: string): string {
+  const blocks = [...harnessSection.matchAll(/^```bash\n([\s\S]*?)^```$/gm)]
+    .map((match) => match[1])
+    .filter((block) => block.startsWith(`${functionName}() {\n`));
   expect(blocks).toHaveLength(1);
   return blocks[0];
+}
+
+function rootBlock(): string {
+  return sectionBlock("harness_root");
 }
 
 describe("supervisor harness root block", () => {
@@ -70,6 +78,78 @@ describe("supervisor harness root block", () => {
 
   it("keeps the calling shell alive after a failure", () => {
     expect(run(`${rootBlock()}\nprintf alive`).stdout).toBe("alive");
+  });
+});
+
+describe("supervisor isolation block", () => {
+  const dedicatedVmMarker = "/etc/agro/dedicated-vm";
+  const markers = [SANDBOX_MARKER_FILE, MIFUNETU_CONTRACT_FILE, DOCKERENV_FILE, dedicatedVmMarker];
+  const markerLoop = /for marker in ([^;]+); do/;
+  let root: string;
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), "supervisor-isolation-"));
+  });
+
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  function markerList(block: string): string[] {
+    return markerLoop.exec(block)?.[1].split(" ") ?? [];
+  }
+
+  function addFile(path: string): void {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), "");
+  }
+
+  function run() {
+    const block = sectionBlock("isolated_node");
+    const relocated = markerList(block).map((marker) => `"$MARKER_ROOT"${marker}`);
+    expect(relocated).not.toHaveLength(0);
+    const script = block.replace(markerLoop, () => `for marker in ${relocated.join(" ")}; do`);
+    return spawnSync("bash", ["-c", script], {
+      cwd: root,
+      encoding: "utf8",
+      env: { PATH: process.env.PATH, HOME: root, MARKER_ROOT: root },
+    });
+  }
+
+  function expectNotIsolated(): void {
+    const result = run();
+    expect(result.stdout).toBe("");
+    expect(result.stderr).not.toBe("");
+    expect(result.status).not.toBe(0);
+  }
+
+  it("names only the detect.ts markers and the dedicated VM marker", () => {
+    expect(markerList(sectionBlock("isolated_node"))).toEqual(markers);
+  });
+
+  it.each(markers)("passes and prints %s when only that marker exists", (marker) => {
+    addFile(marker);
+    const result = run();
+    expect(result.stdout).toBe(`${join(root, marker)}\n`);
+    expect(result.status).toBe(0);
+  });
+
+  it("does not pass without a marker", () => {
+    expectNotIsolated();
+  });
+
+  it("does not pass with harness folders and no marker", () => {
+    addFile("harness/.agro/skills/supervisor/SKILL.md");
+    addFile(".agro/workspaces/harness/.agro/skills/supervisor/SKILL.md");
+    expectNotIsolated();
+  });
+
+  it("reserves the dedicated VM marker for the operator", () => {
+    const prose = harnessSection.replace(/\s+/g, " ");
+    expect(prose).toContain(`sudo install -D -m 0644 /dev/null ${dedicatedVmMarker}`);
+    expect(prose).toContain("Only the operator creates this file, one time per machine.");
+    expect(prose).toContain("Never create this file on a personal laptop host.");
+    expect(prose).toContain("An agent never creates this file.");
   });
 });
 
