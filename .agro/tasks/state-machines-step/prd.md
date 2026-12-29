@@ -82,3 +82,11 @@ None.
 - [ ] CI is green, and the PR is ready. The advisor does not merge.
 
 ## Lessons
+
+- `/simplify` ran with three reviewers instead of four, and one reviewer took two angles. It gave 3 repairs: one statement of the approval deadline, a count command, and a `/prd` pointer that covers the skip. Fixed in this PR. Dropped: a `grep` recipe in `/prd`, because the link names the section.
+- `/code-review` pass 1 gave 7 findings. Three concern the record: a false match in the count command, a record that a session can lose, and no path for NO-VERDICT. Four concern the procedure: a fold of results that are not bugs, no fixed-model table, no new check of the plan, and no mode for a supervised advisor. Evidence: the first count command returned #1891. Fixed in this PR at `6a0f9564`.
+- `/code-review` pass 2 gave 1 finding: `/delegate` § Close did not name the record line. Step 2a now adds the line as a task-level criterion, which Close checks. Fixed in this PR at `fae477ae`, with no edit to `/delegate`. The advisor read the diff of this repair. No third independent pass ran.
+- Two parallel vitest shards made 12 tests fail, and 11 of the 12 errors were timeouts at 5 seconds. The full suite without shards passed 5 times. Vitest already runs its files in parallel. Dropped: a tooling observation.
+- The advisor did not run `next.sh --claim`, because its Stop hook escalates and the contract forbids that. Dropped: a contract rule.
+- The task ran in a worktree, and the advisor also verified there. The main checkout holds an uncommitted edit of another session. Dropped: a correct result of the isolation rule.
+- This task is not eligible for step 2a, because it changes only instruction text. Dropped: no action.
