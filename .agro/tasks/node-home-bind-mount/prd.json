@@ -31,7 +31,7 @@
       ],
       "priority": 1,
       "passes": false,
-      "notes": "Executed by the advisor in the task worktree at e5ae3ab9: pnpm run typecheck exit 0; vitest --shard=1/2 exit 0 (2567 passed, 1 skipped); vitest --shard=2/2 exit 0 (2950 passed, 7 skipped). Red test: with the six production files of dab68f54, 23 tests of hands-docker.test.ts fail and docker-provider.test.ts does not load, exit 1. Each criterion has a test in the blocks docker provider host folder home and agro node with the home in a host folder. Reasoned by diff review: no path deletes a host folder or passes one to docker volume rm. Not yet executed: a real node (US-003). Reopened: the security review found that a default node home can pass as a trusted host workspace, and /simplify gave five cleanups. Round 1 repair 94d1ed9b and ebb47b77. Executed by the advisor: typecheck exit 0; vitest run --shard=1/2 exit 0 (2575 passed, 1 skipped); --shard=2/2 exit 1 (2958 passed, 7 skipped, 1 failed: the stale routing fixture). A second scratch node run: marker written, workspace create and list refuse the node home, in-use refusal, recreate, fork, destroy. Unit test only: the refusal of agro harness install --host. Reopened, round 2: /code-review findings. Round 2 repair dee1f362. Executed by the advisor: typecheck exit 0; shard 1 exit 0 (2578 passed); shard 2 exit 1 (2971 passed, 1 failed: the stale routing fixture); a third scratch node run. Not accepted: the second review pass found two defects, see Lessons. Supervisor approved round 3, the last round, for these two defects. Round 3 repair 0c7220c6 and 43a607eb. Executed by the advisor: typecheck exit 0; build exit 0; vitest run --shard=1/2 exit 0 (2582 passed, 1 skipped); --shard=2/2 exit 0 (2972 passed, 7 skipped) after the routing replay; a fourth scratch node run. Unit test only: the stale parent marker and the dangling symlink. Reopened, round 4, approved by the operator (option A): the third review pass found that agro workspace create deletes the marker of a missing node home while the node can still exist.",
+      "notes": "Executed by the advisor in the task worktree at e5ae3ab9: pnpm run typecheck exit 0; vitest --shard=1/2 exit 0 (2567 passed, 1 skipped); vitest --shard=2/2 exit 0 (2950 passed, 7 skipped). Red test: with the six production files of dab68f54, 23 tests of hands-docker.test.ts fail and docker-provider.test.ts does not load, exit 1. Each criterion has a test in the blocks docker provider host folder home and agro node with the home in a host folder. Reasoned by diff review: no path deletes a host folder or passes one to docker volume rm. Not yet executed: a real node (US-003). Reopened: the security review found that a default node home can pass as a trusted host workspace, and /simplify gave five cleanups. Round 1 repair 94d1ed9b and ebb47b77. Executed by the advisor: typecheck exit 0; vitest run --shard=1/2 exit 0 (2575 passed, 1 skipped); --shard=2/2 exit 1 (2958 passed, 7 skipped, 1 failed: the stale routing fixture). A second scratch node run: marker written, workspace create and list refuse the node home, in-use refusal, recreate, fork, destroy. Unit test only: the refusal of agro harness install --host. Reopened, round 2: /code-review findings. Round 2 repair dee1f362. Executed by the advisor: typecheck exit 0; shard 1 exit 0 (2578 passed); shard 2 exit 1 (2971 passed, 1 failed: the stale routing fixture); a third scratch node run. Not accepted: the second review pass found two defects, see Lessons. Supervisor approved round 3, the last round, for these two defects. Round 3 repair 0c7220c6 and 43a607eb. Executed by the advisor: typecheck exit 0; build exit 0; vitest run --shard=1/2 exit 0 (2582 passed, 1 skipped); --shard=2/2 exit 0 (2972 passed, 7 skipped) after the routing replay; a fourth scratch node run. Unit test only: the stale parent marker and the dangling symlink. Reopened, round 4, approved by the operator (option A): the third review pass found that agro workspace create deletes the marker of a missing node home while the node can still exist. Round 4 repair fbda6ace. Executed by the advisor: typecheck exit 0; build exit 0; vitest run --shard=1/2 exit 0 (2582 passed, 1 skipped); --shard=2/2 exit 1 (2972 passed, 7 skipped, 1 failed: the stale routing fixture); a fifth scratch node run. Not accepted: three findings of the fourth review pass, see Lessons.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/lib/hands/docker-provider.ts",
@@ -46,8 +46,8 @@
         ".agro/cli/src/lib/host-workspace.ts",
         ".agro/cli/src/commands/self-upgrade.ts"
       ],
-      "commit": "43a607eb",
-      "rounds": 3
+      "commit": "fbda6ace",
+      "rounds": 4
     },
     {
       "id": "US-002",
@@ -95,5 +95,6 @@
       ],
       "commit": "fbb0bbc3"
     }
-  ]
+  ],
+  "blocked": "Two decisions. (1) Repair round 5 for three findings of the fourth review pass: t3-mobile.ts:181 can run a script from a node home on the host (security); host-config.ts makeNodeHome writes no marker next to the real path of a symlinked default folder (security); makeNodeHome leaves a marker after a failed mkdir. (2) The routing replay did not start: the stop rule as written projects 17 x 0.8365 = 14.22 USD, above the cap of 14 USD. Clear this field to resume."
 }
