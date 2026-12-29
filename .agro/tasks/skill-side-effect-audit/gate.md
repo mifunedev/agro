@@ -78,3 +78,10 @@ action part gets the flag.
 
 escalate stays automatic. The result of G confirms the reason: an unattended session cannot start
 a flagged skill, and no operator is present to type the command.
+
+## Notes after the splits
+
+- The line citations in this file refer to the base, 207934a3.
+- After the prd split, `/prd` hands off to `/delegate` and does not run it or the `/git` steps. The
+  deferral of delegate and git stays: supervisor briefs tell an advisor to use `/delegate`, and
+  `/delegate` runs the `/git` steps in unattended runs.
