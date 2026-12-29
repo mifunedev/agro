@@ -32,7 +32,7 @@ usage: /audit <implementation|pr|prs|harness|context|skills|drift|full> [target 
 | `harness` | `/audit harness [--focus area] [--external URL|path] [--dry-run]` | Tier 1/2/3 + Recommended Next 3 Actions |
 | `context` | `/audit context [all|--baseline]` | `KEEP` / `TRIM` / `DEMOTE` / `CUT` |
 | `skills` | `/audit skills [all|root|name]` | `CURRENT` / `STALE` / `BROKEN` / `DELETE` |
-| `drift` | `/audit drift` | per-class `OK` / aggregate `DRIFT:` |
+| `drift` | `/audit drift` | per-class `OK as of last fetch` or `unknown` / aggregate `DRIFT:` |
 | `full` | `/audit full [--repo O/N] [--focus area] [--health-target target]` | `AUDIT-CAMPAIGN-COMPLETE` / `AUDIT-CAMPAIGN-PARTIAL` |
 
 For missing/unknown targets or missing required arguments, print the exact usage line and this table, then stop. Exactly these eight cases are public:
