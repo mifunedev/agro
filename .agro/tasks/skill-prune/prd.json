@@ -68,13 +68,14 @@
     },
     {
       "id": "US-004",
-      "title": "Remove langfuse and the approved skills",
+      "title": "Remove langfuse, behavioral-training, typesafe-ai, t3, health-check, and audit",
       "description": "As an agent, I want only the skills that support the default workflows so that the skill list stays small.",
       "acceptanceCriteria": [
-        "Each approved skill folder is absent, and `langfuse` is absent.",
-        "No caller, doc, script, test, or manifest entry names a removed skill.",
+        "These folders are absent: langfuse, behavioral-training, typesafe-ai, t3, health-check, health-check-reclaim, audit, audit-apply. state-machines stays.",
+        "No caller, doc, script, test, or manifest entry outside `.agro/tasks/` and `CHANGELOG.md` names a removed skill, except `.agro/manifest.json` `retire`.",
+        "The docs give one tmux start command for T3 Code that removes the `HERDR_*` variables and writes no log file, and `docs/connecting.md` owns the tmux convention.",
         "`bash .agro/scripts/link-providers.sh --check` exits 0.",
-        "`CHANGELOG.md` has an entry under `## [Unreleased]`."
+        "`CHANGELOG.md` has an entry for each removal under `## [Unreleased]`."
       ],
       "priority": 4,
       "passes": false,
@@ -96,21 +97,33 @@
     },
     {
       "id": "US-005",
-      "title": "Apply the approved revisions of #1887",
+      "title": "Apply D2a package 2",
       "description": "As an operator, I want each approved revise or revert so that the kept skills match the vision.",
       "acceptanceCriteria": [
-        "Each approved revise or revert is in the diff.",
+        "`skill-builder` § Side-effect rule holds the consequence rule, and `rsi` and `supervisor` have no flag. `release` and `validate-agro` keep the flag.",
+        "`recover` holds the Herdr steps with the guards of `recover-execute`, and the `recover-execute` folder is absent.",
+        "`delegate` § Find the task checkout has no inline parser.",
+        "`git`, `release`, `cloudflared`, and `ci-status` name no absent path.",
         "The diff has no unapproved change."
       ],
       "priority": 5,
       "passes": false,
       "notes": "",
       "dependsOn": [
-        "US-004"
+        "US-003"
       ],
       "files": [
-        ".agro/skills/",
-        ".agro/scripts/__tests__/"
+        ".agro/skills/skill-builder/",
+        ".agro/skills/rsi/",
+        ".agro/skills/supervisor/",
+        ".agro/skills/recover/",
+        ".agro/skills/recover-execute/",
+        ".agro/skills/delegate/",
+        ".agro/skills/git/",
+        ".agro/skills/release/",
+        ".agro/skills/cloudflared/",
+        ".agro/skills/ci-status/",
+        ".agro/scripts/__tests__/audit-skill-scripts.test.ts"
       ]
     },
     {
@@ -119,19 +132,80 @@
       "description": "As a reviewer, I want executed evidence so that I can accept the PR with little reading.",
       "acceptanceCriteria": [
         "`pnpm run typecheck`, `pnpm run build`, and `pnpm run test` exit 0.",
+        "The routing replay passes 17 of 17 cases, and `decisions.json` holds the new hashes.",
         "`evidence/manual-review.md` holds the commands and their observed output."
       ],
-      "priority": 6,
+      "priority": 8,
       "passes": false,
       "notes": "",
       "dependsOn": [
-        "US-005"
+        "US-004",
+        "US-005",
+        "US-008",
+        "US-009"
       ],
       "files": [
         ".agro/tasks/skill-prune/evidence/"
       ]
+    },
+    {
+      "id": "US-007",
+      "title": "Open the explainer-video PR in ryaneggz/pages",
+      "description": "As an operator, I want the skill in my private repository so that the brand text leaves the public one.",
+      "acceptanceCriteria": [
+        "The PR in `ryaneggz/pages` adds the skill at `.agro/skills/explainer-video/`, the provider links, and the reference for the video pages.",
+        "The reference cites `file:line` or a commit for each claim, and `SKILL.md` links it.",
+        "At most 3 graders in 1 batch score the skill with `.agro/tasks/skill-builder-eval/rubric-v2.md` before the PR opens."
+      ],
+      "priority": 5,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-003"
+      ],
+      "files": [
+        ".agro/tasks/skill-prune/"
+      ]
+    },
+    {
+      "id": "US-008",
+      "title": "Remove explainer-video from the harness",
+      "description": "As a reader of the public repository, I want no brand-specific skill.",
+      "acceptanceCriteria": [
+        "The PR of US-007 is merged before the removal commit.",
+        "The folder is absent, `retire` lists it, and no file outside `.agro/tasks/` and `CHANGELOG.md` names it."
+      ],
+      "priority": 7,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-004",
+        "US-007"
+      ],
+      "files": [
+        ".agro/skills/explainer-video/",
+        ".agro/manifest.json",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "US-009",
+      "title": "Propose a place for state-machines",
+      "description": "As an operator, I want evidence of what the skill catches so that I can place it in the advisor workflow.",
+      "acceptanceCriteria": [
+        "`state-machines-placement.md` gives what the skill catches, a comparison with PDD Kit, and one recommendation, each with a source.",
+        "No commit of this branch changes the workflow for the proposal."
+      ],
+      "priority": 5,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-003"
+      ],
+      "files": [
+        ".agro/tasks/skill-prune/"
+      ]
     }
   ],
-  "pr": 1889,
-  "blocked": "Operator decision needed: (1) which D2 remove verdicts to apply, with the close ones health-check, t3, and behavioral-training, and whether audit stays; (2) t3 option A or B, and the paid replay of about 13 USD that each needs; (3) D2a package 1 or 2 in vision-review.md. Decided already: langfuse goes, and explainer-video moves to ryaneggz/pages first."
+  "pr": 1889
 }

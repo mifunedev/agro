@@ -1,6 +1,6 @@
 # PRD: Prune the legacy skills
 
-Status: DRAFT
+Status: APPROVED
 
 The operator gave this contract and its Definition of Done on 2026-12-28. The contract authorizes US-001 to US-003. US-004 and US-005 wait for the operator decision.
 
@@ -117,7 +117,15 @@ N/A. The change edits tracked text files only.
 
 ## Open Questions
 
-- Which remove verdicts, revisions, and reverts does the operator approve? US-003 collects the input.
+None. The operator decided on 2026-12-28:
+
+- Remove langfuse, behavioral-training, typesafe-ai, t3, health-check with health-check-reclaim, and audit with audit-apply.
+- Keep state-machines, and get a proposal for its place in the workflow.
+- T3 Code: docs only, no CLI change. One paid replay of about 13 USD.
+- D2a: package 2 of `vision-review.md`.
+- Move explainer-video to `ryaneggz/pages`. The operator merges that PR before the removal here.
+
+`prd.json` holds the current stories and criteria, which replace the criteria of US-004 and US-005 above.
 
 ## Acceptance Criteria
 
