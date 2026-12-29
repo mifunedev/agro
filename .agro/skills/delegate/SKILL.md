@@ -129,8 +129,11 @@ the worktrees before you decide that `prd.json` is missing and before you check
 out the branch:
 
 1. Run `git worktree list --porcelain`.
-2. Find the worktree that holds `branchName` of `prd.json`. If `prd.json` is
-   missing in the current checkout, find a branch that ends in `/<N>-<slug>`.
+2. Find the worktree with `branchName` of `prd.json` checked out. If the
+   current checkout has no `prd.json`, read `.agro/tasks/<slug>/prd.json` in
+   each listed worktree, and use the `branchName` of the file that you find. The
+   file can be in a worktree of another branch. If no worktree has the file,
+   find a branch that ends in `/<N>-<slug>`.
 3. If more than one worktree matches, or the path of the match is missing, ask
    the operator and stop the setup.
 4. If one worktree matches, that worktree is the task checkout. Read `prd.json`

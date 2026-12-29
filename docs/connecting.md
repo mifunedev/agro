@@ -261,7 +261,8 @@ the script starts `tailscaled` again. After a container recreate, repeat step 1.
 T3 pairing and tailnet access are separate. Revoke both:
 
 ```bash
-t3 auth                            # inspect and revoke T3 sessions and pairing credentials
+t3 auth pairing list               # list the T3 pairing tokens
+t3 auth pairing revoke <id>        # revoke one T3 pairing token
 t3 auth session list               # list the T3 sessions
 t3 auth session revoke <id>        # revoke one T3 session
 agro tool setup t3-mobile disable  # remove the Serve mapping; it persists until you do
@@ -327,7 +328,9 @@ Rules:
 - If the process of a session opens terminals, for example T3 Code, remove every
   `HERDR_*` variable inside the session command. The tmux server can hold these
   variables, and `herdr` refuses to start in a terminal with
-  `HERDR_*` variables. Use `bash -c 'unset "${!HERDR_@}"; exec <command>'`.
+  `HERDR_*` variables. Pass one quoted string, so that zsh starts first and
+  `~/.zshenv` loads the Langfuse variables:
+  `tmux new-session -d -s <name> 'bash -c "unset \${!HERDR_@}; exec <command>"'`.
 - Do not use `nohup <command> &`. `tmux ls` does not show that process.
 
 A headless gateway runs in tmux because Pi needs an interactive terminal.

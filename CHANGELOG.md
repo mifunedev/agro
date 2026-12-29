@@ -26,6 +26,8 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 - **BREAKING:** Remove the vendored `/langfuse` skill; `agro config langfuse` and `agro langfuse` tracing stay ([#1889](https://github.com/mifunedev/agro/pull/1889)).
 - **BREAKING:** Remove `/t3`; start and pair T3 Code with the tmux commands in `docs/harnesses/t3code.md` ([#1889](https://github.com/mifunedev/agro/pull/1889)).
 - **BREAKING:** Remove `/typesafe-ai`, `.agro/scripts/typesafe.mjs`, and the `TYPESAFE_API_KEY` key of `agro secret` and Compose, with no replacement ([#1889](https://github.com/mifunedev/agro/pull/1889)).
+- Delete `TYPESAFE_API_KEY` from `.env` and revoke the key at the provider, because `agro secret list` no longer shows it ([#1889](https://github.com/mifunedev/agro/pull/1889)).
+- `agro update` deletes the `.agro/skills/` folders of the removed skills on each run; give your own skill a different name ([#1889](https://github.com/mifunedev/agro/pull/1889)).
 
 ### Fixed
 

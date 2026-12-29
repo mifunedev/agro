@@ -26,6 +26,12 @@
     "skills/typesafe-ai/**",
     "skills/t3/**",
     "skills/health-check/**",
-    "skills/audit/**"
+    "skills/audit/**",
+    "scripts/typesafe.mjs",
+    "scripts/__tests__/behavioral-training-*.test.ts",
+    "scripts/__tests__/fixtures/behavioral-training/**",
+    "scripts/__tests__/t3-code.test.ts",
+    "scripts/__tests__/typesafe.test.mjs",
+    "scripts/__tests__/unrequested-action-replay.test.ts"
   ]
 }

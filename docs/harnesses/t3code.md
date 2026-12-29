@@ -53,10 +53,10 @@ T3 Code stays bound to **container loopback** (`127.0.0.1:3773`); the harness pu
 Start the server:
 
 ```bash
-tmux new-session -d -s agent-t3code bash -c 'unset "${!HERDR_@}"; exec npx --yes t3@latest serve'
+tmux new-session -d -s agent-t3code 'bash -c "unset \${!HERDR_@}; exec npx --yes t3@latest serve"'
 ```
 
-The command removes every `HERDR_*` variable, so `herdr` works in the terminals that T3 Code opens. The command writes no log file, because the output holds a pairing token.
+The command removes every `HERDR_*` variable, so `herdr` works in the terminals that T3 Code opens. Keep the outer quotes: tmux then starts the command through zsh, and `~/.zshenv` loads the Langfuse variables. The command writes no log file, because the output holds a pairing token.
 
 Show the session status:
 
