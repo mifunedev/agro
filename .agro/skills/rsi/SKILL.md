@@ -316,8 +316,8 @@ run branch is the only trusted state. Read nothing else.
 
 ### Local path
 
-1. Run `/rsi` on the branch `rsi/<branch-slug>`. If the current branch is not a run
-   branch, create `rsi/<branch-slug>` from the current head in an isolated worktree.
+1. The operator runs `/rsi` on the branch `rsi/<branch-slug>`. If the current branch is
+   not a run branch, create `rsi/<branch-slug>` from the current head in an isolated worktree.
    Make `<branch-slug>` a kebab-case name from the first scope path.
 2. Write no `prd.json`. The task stays "not complete" under
    [`.agro/tasks/AGENTS.md`](../../tasks/AGENTS.md). That state is correct until
@@ -333,7 +333,8 @@ run branch is the only trusted state. Read nothing else.
 2. The operator approves `prd.md`.
 3. The `/git` procedure "Draft PR for a task" opens the issue and creates
    `task/<N>-<branch-slug>`. The plan commit is the first commit.
-4. Run `/rsi` on `task/<N>-<branch-slug>`. The loop commits land after the plan commit.
+4. The operator runs `/rsi` on `task/<N>-<branch-slug>`. The loop commits land after
+   the plan commit.
 5. After loop `<N>`, rerun the metric and the holdout on the task branch.
 6. Write `passes`, `commit`, and `notes` for `US-001` in `prd.json`.
 7. Put the loop table from the ledger in the PR `Verification` section. Include
