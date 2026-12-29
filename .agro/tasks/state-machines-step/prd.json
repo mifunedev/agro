@@ -19,8 +19,8 @@
         "`ste-check.sh` reports no new finding in a changed skill file."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed by the advisor at a547abcc: typecheck, build, test, and link check exit 0; ste-check adds no finding (0, 6, 14 as before). Executed by the worker: the new test failed before the skill edit; description 911 characters. Reasoned from the diff: D1 to D4; /delegate, AGENTS.md, and docs/ stay true without an edit.",
       "dependsOn": [],
       "files": [
         ".agro/skills/supervisor/SKILL.md",
@@ -28,7 +28,8 @@
         ".agro/skills/state-machines/SKILL.md",
         ".agro/scripts/__tests__/supervisor-skill.test.ts",
         "CHANGELOG.md"
-      ]
+      ],
+      "commit": "a547abcc"
     }
   ],
   "pr": 1891
