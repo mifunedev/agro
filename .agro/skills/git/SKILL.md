@@ -282,17 +282,18 @@ the fast-forward promotion, monitoring, and verification procedure.
 
 ## Draft PR for a task
 
-[`/delegate` § Set up the task](../delegate/SKILL.md#set-up-the-task) runs these
-steps. [`/delegate` § Task lifecycle](../delegate/SKILL.md#task-lifecycle)
-holds the approval rule.
+[`/delegate` § Task lifecycle](../delegate/SKILL.md#task-lifecycle) holds the
+approval rule.
 
 1. Open the issue. Use the `.github/ISSUE_TEMPLATE/feat.md` shape. Fill User
-   Stories, Summary, and Acceptance Criteria from `prd.md`. Record `<N>`. Then
-   convert `prd.md` to `prd.json` with `--issue <N>` (`/delegate` § Set up the task):
+   Stories, Summary, and Acceptance Criteria from `prd.md`:
 
    ```bash
    gh issue create --title "<prefix>: <shortdesc>" --body-file <issue-body.md>
    ```
+
+   Record `<N>`. Then convert `prd.md` to `prd.json` with `--issue <N>`, following
+   [`tracker.md`](../prd/references/tracker.md).
 
 2. Run `/worktrees` § DECIDE for the task. If the answer is worktree, create
    branch `<prefix>/<N>-<slug>` from `$BASE` with § Worktrees. Otherwise, create

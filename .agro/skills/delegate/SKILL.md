@@ -127,10 +127,8 @@ is never approval. Without that approval, ask the operator and stop. With
 `--dry-run`, do none of these steps.
 § Task lifecycle holds the approval scope.
 
-1. Open the issue. Do step 1 of § Draft PR for a task in [`.agro/skills/git/SKILL.md`](../git/SKILL.md). Record `<N>`.
-2. Convert `prd.md` to `.agro/tasks/<slug>/prd.json` with `--issue <N>`. Follow [`tracker.md`](../prd/references/tracker.md). The conversion writes `"review": true` by default. `--no-review` turns the review off.
-3. Do steps 2 to 4 of § Draft PR for a task in [`.agro/skills/git/SKILL.md`](../git/SKILL.md).
-4. Continue with § Task lifecycle: run the claim, then the first wave.
+1. Do § Draft PR for a task in [`.agro/skills/git/SKILL.md`](../git/SKILL.md).
+2. Continue with § Task lifecycle: run the claim, then the first wave.
 
 ## Dispatch record
 

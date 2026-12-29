@@ -73,26 +73,26 @@ Do this sequence for `pr` and `prs`:
 
 ## `pr --proof`
 
-`--proof` is the sole focused write: preview the exact idempotent `<!-- pr-audit-proof -->`
-comment and require confirmation. If the PR has a comment with this marker, update that comment.
+`--proof` writes only one proof comment. The comment contains
+`<!-- pr-audit-proof -->`. If the PR has a comment with this marker, update the marked comment.
+Otherwise, create the comment.
 
 ## `prs --apply`
 
-- `proof`: proof comments retain `<!-- pr-audit-proof -->` and update the existing marked comment.
-- `labels`: label application skips absent labels without creating them.
-- `close`: close touches only targets older than `--close-stale-days`.
+- `proof`: write the comment of § `pr --proof` on each target.
+- `labels`: skip each label that the repository does not have. Do not create a label.
+- `close`: close only targets older than `--close-stale-days`.
 
 ## `harness --external --apply issue`
 
 Use the recommendation of `/audit harness --external <url|path>` from this conversation. If the
 conversation has no such recommendation, run that report first.
 
-Issue create/update/comment/label operations require all of
-`--external ... --apply issue --confirm`. Before confirmation print the exact create-or-update
-decision after a fresh duplicate check, repository, title or issue number, body/comment summary,
-and labels. `--apply issue --dry-run` prints the identical plan and writes nothing.
-`--apply issue` without `--confirm` stops after preview. For this action, `--confirm` in the typed
-command is the confirmation.
+Each issue create, update, comment, or label operation requires `--confirm`. For this action,
+`--confirm` in the typed command is the confirmation. Without `--confirm`, stop after the preview.
+
+Do a fresh duplicate check before the preview. The preview shows the create-or-update decision,
+the repository, the title or issue number, the body or comment summary, and the labels.
 
 ## Report
 

@@ -122,10 +122,10 @@ Before editing, state internally:
 - what is in scope, out of scope, and considered done;
 - the minimum tools, context, and supporting resources required;
 - the repository-specific behavior, and the inspected file that proves each part;
-- each side effect that the skill causes directly, through a script, or through the
-  part of another skill that the skill runs. Read the called part to find the effects
-  that the call reaches. Do not count a handoff. Include a single step inside guidance.
-  If the list is not empty, read `references/side-effects.md` now.
+- each side effect that the skill causes directly, through a script, or through a skill
+  that it runs. Read the called part. Include a single step inside guidance.
+  § Side-effect rule defines what counts. If the list is not empty, read
+  `references/side-effects.md` now.
 
 Ask a question only when unresolved ambiguity would materially change the skill or
 create unsafe side effects. Otherwise use the request and repository evidence, and

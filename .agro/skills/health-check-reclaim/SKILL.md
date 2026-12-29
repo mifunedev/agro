@@ -40,9 +40,7 @@ Walk the ladder top-down. Run tier 1 freely. Stop and **confirm** before tiers 2
 | 3 | Dangling images (`docker image prune -f`) | Medium | Low — only untagged layers | Confirm |
 | 4 | Orphaned volumes (`docker volume prune` / named `docker volume rm`) | Usually small, occasionally large | Destructive — may hold DB state | Confirm each named volume individually |
 
-Rank candidates by **safety × yield**, not yield alone. The default action of this skill is tier 1 only; everything below is a proposal.
-
-An exited sandbox that is not one of the live ones is the prototypical safe-to-reclaim target — but still confirm, per the don't-delete-what-you-didn't-create rule.
+The default action is tier 1 only. Everything below it is a proposal.
 
 ## 4. Run tier 1
 
@@ -64,10 +62,10 @@ Optional further reclaim:
 - <name> (exited <N>d ago, <size>) — removing frees ~<X>G → <new free>/<new %>.
 ```
 
-Build this list from the baseline files and, when needed, one cached verbose snapshot. For volume candidates, read the `Local Volumes` section from `$SNAP/docker-df-v.txt`; never run `docker system df -v` once per volume.
+Build this list, including the volumes, from the step 2 candidates.
 
 Then ask (use `AskUserQuestion`). Run the removal only on explicit approval. With `--dry-run`, propose everything and write nothing — including skipping the tier-1 prune.
 
 ## 6. Report
 
-Recheck with `df -h /` and `docker system df`. Report one state: `reclaimed`, `no-op`, `dry-run`, `blocked`, or `failed`. List each removed artifact and the space that it freed. No removal has a rollback. Only the build cache rebuilds.
+If a tier 2–4 removal ran, recheck with `df -h /` and `docker system df`. Otherwise, use the recheck output of step 4. With `--dry-run`, use the step 2 files. Report one state: `reclaimed`, `no-op`, `dry-run`, `blocked`, or `failed`. List each removed artifact and the space that it freed. No removal has a rollback. Only the build cache rebuilds.

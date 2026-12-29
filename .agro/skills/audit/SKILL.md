@@ -109,4 +109,4 @@ command to type, then stop:
 | Proof comments, labels, or closes in the queue | `/audit-apply prs [--repo O/N] [filters] --apply proof\|labels\|close [--close-stale-days N]` |
 | Issue for an external proposal | `/audit-apply harness --external <url\|path> --apply issue [--confirm]` |
 
-Add `--dry-run` to print the plan and write nothing. Without `--confirm`, the issue command stops after the preview.
+Add `--dry-run` to print the plan and write nothing. Without `--confirm`, the issue command stops after the preview. A close requires `--close-stale-days N`.

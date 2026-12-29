@@ -10,4 +10,4 @@ Emit `PR-AUDIT-PROMOTABLE` iff `.promotable == true && .evidenceComplete == true
 
 This route writes no repository file. When the caller is an orchestrating workflow that must leave the reviewer proof in the PR (e.g. the advisor at `/git` § Ready for review), it — not this route — records the returned observations in the **PR body** per [`reviewer-evidence-doc.md`](reviewer-evidence-doc.md).
 
-`--deep` may add bounded root-cause evidence for this PR but cannot alter classification. Diff correctness is outside audit scope. This route writes nothing to GitHub. For a proof comment, tell the operator to type `/audit-apply pr <N> --proof`, with the same `--repo` and `--base`, and stop. Never call `gh pr ready` or merge.
+`--deep` may add bounded root-cause evidence for this PR but cannot alter classification. Diff correctness is outside audit scope. This route writes nothing to GitHub. For a write, give the operator the command from the write table in [`SKILL.md`](../SKILL.md), with the same options, then stop. Never call `gh pr ready` or merge.

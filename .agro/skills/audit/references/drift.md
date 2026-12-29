@@ -11,9 +11,23 @@ fetch, the operator asks for the audit again.
 
 ## Instructions
 
-Run both sections in order and collect the one-line summary for each.
+Read the last fetch time. Then run both sections in order and collect the one-line summary for each.
 At the end, emit the aggregate `DRIFT:` line only when at least one class
 is non-clean.
+
+---
+
+### Last fetch time
+
+Always read the time, also when the `upstream` remote does not exist. Both sections use the result:
+
+```bash
+stat -c 'FETCH_HEAD written %y' "$(git rev-parse --git-path FETCH_HEAD)" 2>/dev/null \
+  || echo 'FETCH_HEAD not found in this checkout'
+```
+
+`FETCH_HEAD` belongs to one checkout, and its time covers the last fetch of any
+remote. Report the time as a hint, not as the fetch time of one remote.
 
 ---
 
@@ -42,12 +56,9 @@ remote does not exist.
 for ref in origin/development upstream/development; do
   git log -1 --format="$ref %h, commit date %ci (%cr)" "$ref" --
 done
-stat -c 'FETCH_HEAD written %y' "$(git rev-parse --git-path FETCH_HEAD)" 2>/dev/null \
-  || echo 'FETCH_HEAD not found in this checkout'
 ```
 
-`FETCH_HEAD` belongs to one checkout, and its time covers the last fetch of any
-remote. Report the time as a hint, not as the fetch time of `upstream`. Print:
+Print:
 
 ```
 REF-AGE (A): upstream/development <hash>, commit date <date>; last fetch <time | unknown>
@@ -140,8 +151,7 @@ fi
 git log -1 --format="origin/$BRANCH %h, commit date %ci (%cr)" "origin/$BRANCH" --
 ```
 
-Use the `FETCH_HEAD` time from Step A-2. If Section (A) stopped before Step A-2,
-run the `stat` command of that step now. Print:
+Print:
 
 ```
 REF-AGE (B): origin/<branch> <hash>, commit date <date>; last fetch <time | unknown>

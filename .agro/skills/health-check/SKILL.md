@@ -52,7 +52,7 @@ Branch on `DOCKER_TRIAGE`:
 | Value | Meaning | What to do |
 |---|---|---|
 | `available` | The daemon answered | Run every step below as written. |
-| `host-only` | No endpoint here, or no CLI to reach one | **Skip steps 2, 4 and 5 without issuing a Docker call.** Report the notice, the scoped metrics, and the [host-side procedure](#host-side-docker-triage). |
+| `host-only` | No endpoint here, or no CLI to reach one | **Skip each step marked `host-only` without issuing a Docker call.** Report the notice, the scoped metrics, and the [host-side procedure](#host-side-docker-triage). |
 | `unreachable` | The endpoint exists and the daemon did not answer | Same skip. The one round-trip already spent is the whole diagnosis — do not retry per command. Report the notice; the endpoint may be a dead daemon or a socket this user cannot open. |
 
 Do not test for the `docker` binary to decide this. `/usr/bin/docker` is installed in the sandbox and proves nothing about reachability — treating its presence as availability is precisely the defect #762 records.
