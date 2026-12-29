@@ -401,8 +401,11 @@ Require a successful visible-pane read with the current prompt present.
 A failed read, empty output, or missing prompt forbids sending, even if partial
 output looks valid. Only then interpret the count: `0` targets the advisor;
 a positive count targets a worker. `grep -c` exits `1` for a zero count;
-that exit does not prove the read succeeded. For a positive count, press `Left`
-to leave the agent selector. Repeat the guarded check before sending.
+that exit does not prove the read succeeded. For a positive count, leave the
+worker view, then repeat the guarded check before sending. In Claude Code, press
+`Down` until the selector shows `❯ ◯ main`, then press `Enter`. Do not press
+`Left` there: `Left` can open the `Background this session?` dialog. If that
+dialog opens, choose `Stay`.
 
 Never send to an advisor pane without this check. A misrouted brief is
 indistinguishable, from the advisor's side, from a worker that invented its own

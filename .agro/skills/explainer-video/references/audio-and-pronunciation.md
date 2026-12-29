@@ -6,7 +6,8 @@
 2. [Mandatory phonetic pronunciation gate](#mandatory-phonetic-pronunciation-gate)
 3. [Neural TTS synthesis and timing export](#neural-tts-synthesis-and-timing-export)
 4. [Silent-gap tail splicing and mastering](#silent-gap-tail-splicing-and-mastering)
-5. [Exact audio stream reuse across formats](#exact-audio-stream-reuse-across-formats)
+5. [Voice-only revision of an approved video](#voice-only-revision-of-an-approved-video)
+6. [Exact audio stream reuse across formats](#exact-audio-stream-reuse-across-formats)
 
 ## Friend-style script pacing
 
@@ -32,13 +33,21 @@ term in isolation before synthesizing the full narration.
 2. Generate a short candidate clip containing two or three phonetic respellings
    (for example, `Meh-foon`, `Mee-foon`, `Muh-foon`) separated by commas.
 3. Inspect the candidate clip with `read_file` audio playback to hear the exact
-   output. Do not judge pronunciation from text alone.
+   output. Do not judge pronunciation from text alone. If the session cannot
+   play audio, put the candidates on one page beside an approved reference clip
+   and ask the operator to choose. Do not report a measurement as a listening
+   check.
 4. Select the phonetic spelling that sounds clearest in the target voice. Keep
    the phonetic spelling in the TTS input string and keep the real spelling in
-   the on-screen `CAPTIONS` array (for example, TTS speaks `Meh-foon` and
-   `meh-foon dot app` while captions display `Mifune` and `mifune.app`).
-5. Whenever you change the voice, speech rate, or product terminology, re-run
-   the listening check.
+   the on-screen `CAPTIONS` array (for example, TTS speaks `Muh-foon` and
+   `muh-foon dot app` while captions display `Mifune` and `mifune.app`).
+5. Test the spelling inside its real sentence. One spelling can move the stress
+   in a new sentence. `Meh-foon` was correct in `mifune-architecture-15s`, but
+   measured as `MEH-foon` in a later script. The operator then chose `Muh-foon`
+   by ear for `en-US-AndrewMultilingualNeural`. Start with `Muh-foon` for
+   `Mifune`.
+6. Whenever you change the voice, speech rate, sentence, or product terminology,
+   re-run the listening check.
 
 ## Neural TTS synthesis and timing export
 
@@ -125,6 +134,32 @@ aformat=sample_rates=48000:channel_layouts=stereo[out]" \
 5. Check the mastered file with `read_file` audio playback and `ffmpeg -af
    volumedetect`. Confirm `max_volume` stays at or below `-0.5 dB` (baseline
    achieves `-6.9 dB` peak and `-24.6 dB` mean) with zero audible seam.
+
+## Voice-only revision of an approved video
+
+Use this procedure when the operator approves the picture but reports a wrong
+name or a scratchy voice.
+
+1. Keep the approved file. Write each revision to a new file.
+2. Find the source of the roughness before you process the sound. Compare the
+   raw take, the mastered line, and the final track. If the raw take is already
+   rough, replace the take. Do not hide the fault with a filter.
+3. Use narration that the operator called good as the reference. A generic
+   roughness limit can pass audio that the operator hears as scratchy.
+4. Record at most 4 new takes for each line. If no take is good enough, propose
+   a small wording change to the operator. A wording change also changes the
+   captions.
+5. Keep each caption change within `0.1 s` of its spoken word. If a take does
+   not fit, use another take or move the start of the line inside the silence.
+6. Copy the approved picture stream. Confirm that both files print the same
+   hash:
+
+```bash
+ffmpeg -v error -i "${VIDEO}" -map 0:v -c copy -f hash -hash sha256 -
+```
+
+7. Give the operator the time ranges to listen to, and state which lines still
+   measure rougher than the reference.
 
 ## Exact audio stream reuse across formats
 

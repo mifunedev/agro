@@ -24,7 +24,8 @@ Load or run each bundled file at the stage that uses it:
 
 - [`references/audio-and-pronunciation.md`](references/audio-and-pronunciation.md):
   Load in Stage 1 and Stage 2 for pacing targets, phonetic tests, tail splicing,
-  and audio stream reuse.
+  and audio stream reuse. Load it again to replace the voice of an approved
+  video.
 - [`references/brand-and-layout.md`](references/brand-and-layout.md):
   Load in Stage 3 for 16:9 and 9:16 geometry, caption pills, typography floors,
   local `.woff2` caching, and smooth transition rules.
@@ -80,7 +81,8 @@ scratch audio.
 "/tmp/${SLUG}/venv/bin/edge-tts" --voice en-US-AndrewMultilingualNeural --rate=+14% --text "${PHONETIC_TEST}" --write-media "/tmp/${SLUG}/pron_test.mp3"
 ```
 2. Inspect the test clip directly with `read_file` audio playback before
-   generating the full narration. Never skip this listening check.
+   generating the full narration. Never skip this listening check. If the
+   session cannot play audio, ask the operator to listen and choose.
 3. If any term sounds wrong, adjust the phonetic spelling in the TTS script and
    repeat steps 1 and 2 until the clip sounds clear.
 4. Generate the full narration track with word and sentence timing JSON using
@@ -181,7 +183,9 @@ ffmpeg -y -i "${MASTER_16X9}" -vn -c:a copy "${APPROVED_M4A}"
 7. Include a format-aware Thumbnail Selections gallery under the player. Clicking
    any thumbnail card applies that PNG live as `<video poster>`, and each card
    provides a 1-click `Download PNG` link.
-8. Constrain the vertical frame with `aspect-ratio: 9 / 16` and `max-width:
+8. Keep the page to the player, thumbnails, and publish captions. Put review
+   notes, check results, and disclosures in the PR body.
+9. Constrain the vertical frame with `aspect-ratio: 9 / 16` and `max-width:
    420px` so desktop reviewers see the full vertical frame without scrolling.
 
 ## Stage 6: Mandatory verification gate
