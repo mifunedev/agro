@@ -48,7 +48,7 @@ the states in this order: `story`, `close`, `push`, `ci`, `ready`, `done`. When
 ```text
  OPERATOR            ADVISOR (/delegate, next.sh loop)              WORKERS / CI
  /prd ──▶ prd.md
- ◆ APPROVE ◆ ─▶ prd §7: issue #N → prd.json → DRAFT PR
+ ◆ APPROVE ◆ ─▶ set up: issue #N → prd.json → DRAFT PR
                 story <id> ──dispatch──────────────────────────▶ worker
                    ▲  verify → passes:true ◀──report────────────┘
                    └─ next story / wave
@@ -101,9 +101,11 @@ phases share substantial context or need iterative refinement.
 
 Resolve the input from the arguments:
 
-1. `<task-slug>`: read `.agro/tasks/<slug>/prd.json`.
+1. `<task-slug>`: read `.agro/tasks/<slug>/prd.json`. If only `prd.md` exists, do
+   § Set up the task first.
 2. `--plan <path>`: read the `prd.json` at `<path>`.
-3. A free-text plan with no `prd.json`: run `/prd` first to make the tracker.
+3. A free-text plan with no `prd.md`: run `/prd` first to write the plan. After
+   the operator approves the plan, do § Set up the task to make the tracker.
    To skip the tracker, dispatch once with no saved state. Tell the operator
    which path you took.
 4. No input: print the usage line from `argument-hint`, then stop.
@@ -116,6 +118,19 @@ Each story in `userStories` is one task:
 - `files` are the owned write paths of the worker.
 
 The advisor skips each story with `passes: true`.
+
+## Set up the task
+
+Do these steps only when the operator approved `prd.md` and `prd.json` does not
+exist. The approval is an explicit operator statement. Writing or revising a plan
+is never approval. Without that approval, ask the operator and stop. With
+`--dry-run`, do none of these steps.
+§ Task lifecycle holds the approval scope.
+
+1. Open the issue. Do step 1 of § Draft PR for a task in [`.agro/skills/git/SKILL.md`](../git/SKILL.md). Record `<N>`.
+2. Convert `prd.md` to `.agro/tasks/<slug>/prd.json` with `--issue <N>`. Follow [`tracker.md`](../prd/references/tracker.md). The conversion writes `"review": true` by default. `--no-review` turns the review off.
+3. Do steps 2 to 4 of § Draft PR for a task in [`.agro/skills/git/SKILL.md`](../git/SKILL.md).
+4. Continue with § Task lifecycle: run the claim, then the first wave.
 
 ## Dispatch record
 

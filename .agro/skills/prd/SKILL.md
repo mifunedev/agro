@@ -229,16 +229,13 @@ Use `DRAFT` only when the plan passes these checks and waits for operator approv
 Use `BLOCKED` when a required decision, prerequisite, or check remains open.
 If the write fails, report `FAILED` with the cause. Do not report a plan that you did not read back.
 
-## 7. After operator approval
+## Handoff
 
-Do these steps only after the operator approves the plan. The approval is an
-explicit operator statement. Writing or revising a plan is never approval.
-[`/delegate` § Task lifecycle](../delegate/SKILL.md#task-lifecycle) holds the approval scope.
-
-1. Open the issue. Do step 1 of § Draft PR for a task in [`.agro/skills/git/SKILL.md`](../git/SKILL.md). Record `<N>`.
-2. Convert `prd.md` to `.agro/tasks/<slug>/prd.json` with `--issue <N>`. Follow [`references/tracker.md`](references/tracker.md). The conversion writes `"review": true` by default. `--no-review` turns the review off.
-3. Do steps 2 to 4 of § Draft PR for a task in [`.agro/skills/git/SKILL.md`](../git/SKILL.md).
-4. Run `/delegate <slug>`.
+This skill ends with the plan. Ask the operator to approve `prd.md`, and stop.
+Writing or revising a plan is never approval. After an explicit operator
+approval, the owner is `/delegate <slug>`.
+[`/delegate` § Set up the task](../delegate/SKILL.md#set-up-the-task) opens the
+issue, converts `prd.md` to `prd.json`, and opens the draft PR.
 
 ## Examples
 
