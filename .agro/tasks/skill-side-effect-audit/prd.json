@@ -106,8 +106,8 @@
         "`evidence/manual-review.md` holds a transcript that shows a flagged skill and an advice skill in a fresh session."
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed: 2 reviewers per changed skill, 18 pairs agree, 16 conform and delegate and git are deferred (evidence/review-*). Executed: 78 fresh sessions, 26 queries, each query passes (triggers.md). Executed: 3 transcripts in evidence/manual-review.md. Full tests at this commit: 5811 passed, 8 skipped. Limit: the trigger sessions had no shell.",
       "dependsOn": [
         "US-002",
         "US-003",
@@ -117,7 +117,8 @@
         ".agro/tasks/skill-side-effect-audit/triggers.md",
         ".agro/tasks/skill-side-effect-audit/evidence/",
         ".agro/tasks/skill-side-effect-audit/audit.md"
-      ]
+      ],
+      "commit": "2f024021"
     }
   ],
   "pr": 1887,
