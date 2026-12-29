@@ -81,14 +81,15 @@
         "The transcript destroys each `scratch-` node, and the host folder still holds the files."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed by the advisor: the scratch node run at the code of e5ae3ab9, with writes on both sides, recreate, fork, destroy, refusals, and the default folder. The advisor compared the evidence file with the logs. Host mode ran in a scratch container that emulates a host. Unverified: a real host CLI, a live brain on a host folder, a live --allow-host-home, and a native Linux Docker host. No scratch container, volume, or folder remains.",
       "dependsOn": [
         "US-002"
       ],
       "files": [
         ".agro/tasks/node-home-bind-mount/evidence/manual-review.md"
-      ]
+      ],
+      "commit": "fbb0bbc3"
     }
   ]
 }
