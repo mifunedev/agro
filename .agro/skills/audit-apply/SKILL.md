@@ -1,0 +1,103 @@
+---
+name: audit-apply
+description: |
+  Write to GitHub what /audit only reports: a proof comment on one pull request;
+  proof comments, labels, or stale closes in the pull request queue; or an issue
+  for an external proposal. Each write needs an exact preview and a confirmation.
+  Manual-only: the operator types /audit-apply. The automatic partner /audit
+  gives the verdicts and writes nothing to GitHub.
+argument-hint: "<pr N --proof | prs --apply proof|labels|close | harness --external URL|path --apply issue> [options] [--dry-run]"
+disable-model-invocation: true
+---
+
+# Audit apply
+
+Do the GitHub writes for a result of [`/audit`](../audit/SKILL.md).
+
+Arguments received: `$ARGUMENTS`
+
+## Usage
+
+```text
+/audit-apply pr <N> [--repo O/N] [--base B] --proof [--dry-run]
+/audit-apply prs [--repo O/N] [--label L] [--author A | --mine] [--base B] [--stale-days N]
+                 --apply proof|labels|close [--close-stale-days N] [--dry-run]
+/audit-apply harness --external <url|path> --apply issue [--confirm | --dry-run]
+```
+
+Validate all arguments before the first read. If an argument is missing, unknown, or invalid,
+print this usage and stop.
+
+- `<N>` is a positive integer. `--stale-days` and `--close-stale-days` take a non-negative integer.
+- `--repo` is `owner/name`. Resolve an omitted repository once with
+  `gh repo view --json nameWithOwner -q .nameWithOwner` from the repository root.
+- `pr` requires `--proof`. `prs` requires at least one `--apply`, and `--apply` is repeatable.
+- `--apply close` requires `--close-stale-days N`, and `--close-stale-days` requires `--apply close`.
+- `--author` and `--mine` are mutually exclusive.
+- `--apply issue` and `--confirm` are valid only with `harness --external`. `--confirm` requires `--apply issue`.
+
+## Rules for each write
+
+- Never call `gh pr ready` or merge.
+- Actions are independent and require exact target/body/label/close previews plus confirmation.
+- `--dry-run` prints the identical plan and writes nothing.
+- Without a confirmation, write nothing and report `blocked`.
+- After each write, read the target back from GitHub and report the observed state.
+
+## Acquire and classify
+
+Use the read-only scripts of `/audit`. Do not copy them, and do not derive their fields again. Set
+one run ID, for example `audit-20261228T120000Z-apply`, and use it for each call of this run:
+
+```bash
+ROOT=$(git rev-parse --show-toplevel)
+export AUDIT_RUN_ID=<run-id>
+"$ROOT/.agro/skills/audit/scripts/pr-acquire.sh" pr --repo "$REPO" --pr "$N" --base "$BASE" \
+  | "$ROOT/.agro/skills/audit/scripts/pr-classify.sh"
+"$ROOT/.agro/skills/audit/scripts/pr-acquire.sh" prs --repo "$REPO" <filters> \
+  | "$ROOT/.agro/skills/audit/scripts/pr-classify.sh"
+```
+
+The default of `--base` for `pr` is `development`. Run the calls under `set -o pipefail`. If the
+acquisition fails, or if the evidence for a target is incomplete, do not write to that target.
+
+Do this sequence for `pr` and `prs`:
+
+1. Acquire and classify. Build the plan from the classifier JSON.
+2. Print the exact preview. With `--dry-run`, stop here.
+3. Ask for confirmation.
+4. Immediately before a confirmed write, reacquire and classify under the same run, tagged
+   `freshPreAction: true`. If the new result changes the plan, go back to step 2.
+5. Write to GitHub.
+6. Read back the result.
+
+## `pr --proof`
+
+`--proof` is the sole focused write: preview the exact idempotent `<!-- pr-audit-proof -->`
+comment and require confirmation. If the PR has a comment with this marker, update that comment.
+
+## `prs --apply`
+
+- `proof`: proof comments retain `<!-- pr-audit-proof -->` and update the existing marked comment.
+- `labels`: label application skips absent labels without creating them.
+- `close`: close touches only targets older than `--close-stale-days`.
+
+## `harness --external --apply issue`
+
+Use the recommendation of `/audit harness --external <url|path>` from this conversation. If the
+conversation has no such recommendation, run that report first.
+
+Issue create/update/comment/label operations require all of
+`--external ... --apply issue --confirm`. Before confirmation print the exact create-or-update
+decision after a fresh duplicate check, repository, title or issue number, body/comment summary,
+and labels. `--apply issue --dry-run` prints the identical plan and writes nothing.
+`--apply issue` without `--confirm` stops after preview. For this action, `--confirm` in the typed
+command is the confirmation.
+
+## Report
+
+Give one terminal state for each target: `written`, `no-op`, `dry-run`, `blocked`, or `failed`.
+Add the URL of each comment, PR, or issue that changed.
+
+To undo a write, delete the comment, remove the label, or run `gh pr reopen <N>` or
+`gh issue close <N>`. The operator decides each undo.

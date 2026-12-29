@@ -27,9 +27,9 @@ usage: /audit <implementation|pr|prs|harness|context|skills|drift|full> [target 
 | Target | Invocation | Native result |
 |---|---|---|
 | `implementation` | `/audit implementation <slug> [--pr N --repo O/N] [--base B] [--branch B]` | `AUDIT-PASS` / `AUDIT-FAIL` / `AUDIT-TOOLING-BLOCKED` |
-| `pr` | `/audit pr <N> [--repo O/N] [--base B] [--deep] [--proof] [--dry-run]` | `PR-AUDIT-PROMOTABLE` / `PR-AUDIT-BLOCKED` / `PR-AUDIT-UNKNOWN` / `PR-AUDIT-TOOLING-BLOCKED` |
-| `prs` | `/audit prs [--repo O/N] [filters/actions]` | buckets + `PRS-AUDIT-COMPLETE` / `PRS-AUDIT-PARTIAL` |
-| `harness` | `/audit harness [--focus area] [--external URL|path] [actions]` | Tier 1/2/3 + Recommended Next 3 Actions |
+| `pr` | `/audit pr <N> [--repo O/N] [--base B] [--deep]` | `PR-AUDIT-PROMOTABLE` / `PR-AUDIT-BLOCKED` / `PR-AUDIT-UNKNOWN` / `PR-AUDIT-TOOLING-BLOCKED` |
+| `prs` | `/audit prs [--repo O/N] [filters]` | buckets + `PRS-AUDIT-COMPLETE` / `PRS-AUDIT-PARTIAL` |
+| `harness` | `/audit harness [--focus area] [--external URL|path] [--dry-run]` | Tier 1/2/3 + Recommended Next 3 Actions |
 | `context` | `/audit context [all|--baseline]` | `KEEP` / `TRIM` / `DEMOTE` / `CUT` |
 | `skills` | `/audit skills [all|root|name]` | `CURRENT` / `STALE` / `BROKEN` / `DELETE` |
 | `drift` | `/audit drift` | per-class `OK` / aggregate `DRIFT:` |
@@ -98,6 +98,15 @@ never targets. Children inherit all roots and the ID, return structured observat
 suppress their own memory append. Native verdicts are preserved; the dispatcher does
 not normalize them.
 
-Default behavior is report-only except disclosed local state: remote-ref fetches, invocation-scoped temp/recovery files, and the single audit log.
-No route may ready or merge a PR. GitHub comments, labels, closes, and external issue
-writes require the target's explicit action, exact preview, confirmation, and support dry-run.
+Each route is report-only except disclosed local state: invocation-scoped temp/recovery files and the single audit log.
+No route may ready or merge a PR. No route fetches remote refs, or writes a GitHub comment,
+label, close, or issue. When a report leads to one of these writes, tell the operator the exact
+command to type, then stop:
+
+| Write | Command that the operator types |
+|---|---|
+| Proof comment on one PR | `/audit-apply pr <N> [--repo O/N] [--base B] --proof` |
+| Proof comments, labels, or closes in the queue | `/audit-apply prs [--repo O/N] [filters] --apply proof\|labels\|close [--close-stale-days N]` |
+| Issue for an external proposal | `/audit-apply harness --external <url\|path> --apply issue [--confirm]` |
+
+Add `--dry-run` to print the plan and write nothing. Without `--confirm`, the issue command stops after the preview.

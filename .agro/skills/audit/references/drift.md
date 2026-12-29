@@ -3,9 +3,11 @@
 Read-only harness drift detector. Reports two drift classes and prints a
 recommended remediation command for each finding — never executes any
 remediation. This skill never mutates local branches, the working tree,
-committed history, the remote, or host state. The sole permitted write is
-`git fetch` (updates only remote-tracking refs + `FETCH_HEAD`), which is
-non-destructive.
+committed history, remote-tracking refs, the remote, or host state. It never
+runs `git fetch`. It compares against the cached remote-tracking refs and
+reports the age of those refs, because an old cache can hide drift. For a
+current result, the operator runs the recommended fetch command. After the
+fetch, the operator asks for the audit again.
 
 ## Instructions
 
@@ -31,20 +33,32 @@ If this command exits non-zero, print:
 DRIFT-CHECK: upstream remote not configured — framework drift cannot be checked
 ```
 
-and skip the rest of Section (A). Do NOT run `git fetch upstream` if the
+and skip the rest of Section (A). Do not recommend `git fetch upstream` if the
 remote does not exist.
 
-**Step A-2 — timeout-wrapped fetch:**
+**Step A-2 — age of the cached refs:**
 
 ```bash
-timeout 15s git fetch upstream 2>&1
+for ref in origin/development upstream/development; do
+  git log -1 --format="$ref %h, commit date %ci (%cr)" "$ref" --
+done
+stat -c 'FETCH_HEAD written %y' "$(git rev-parse --git-path FETCH_HEAD)" 2>/dev/null \
+  || echo 'FETCH_HEAD not found in this checkout'
 ```
 
-If the fetch times out or exits non-zero (network unavailable, DNS failure,
-auth error), print:
+`FETCH_HEAD` belongs to one checkout, and its time covers the last fetch of any
+remote. Report the time as a hint, not as the fetch time of `upstream`. Print:
 
 ```
-DRIFT-CHECK: upstream fetch failed (offline/timeout) — framework drift unknown
+REF-AGE (A): upstream/development <hash>, commit date <date>; last fetch <time | unknown>
+  Recommended: git fetch upstream && git fetch origin
+```
+
+If `git log` fails for one of the two refs, print:
+
+```
+DRIFT-CHECK: <ref> is not in the local cache — framework drift unknown
+  Recommended: git fetch <remote>
 ```
 
 and skip the rest of Section (A).
@@ -120,17 +134,26 @@ if [ "$BRANCH" != "development" ]; then
 fi
 ```
 
-**Step B-3 — timeout-wrapped fetch (offline-safe):**
+**Step B-3 — age of the cached ref:**
 
 ```bash
-timeout 15s git fetch origin 2>&1
+git log -1 --format="origin/$BRANCH %h, commit date %ci (%cr)" "origin/$BRANCH" --
 ```
 
-If the fetch fails or times out, note it and continue with local tracking
-data only:
+Use the `FETCH_HEAD` time from Step A-2. If Section (A) stopped before Step A-2,
+run the `stat` command of that step now. Print:
 
 ```
-DRIFT-CHECK (B): origin fetch failed (offline/timeout) — using cached tracking refs
+REF-AGE (B): origin/<branch> <hash>, commit date <date>; last fetch <time | unknown>
+  Recommended: git fetch origin
+```
+
+If `git log` fails, the cache has no `origin/<branch>`. Print the next lines,
+skip Step B-4, and continue with Step B-5:
+
+```
+DRIFT-CHECK (B): origin/<branch> is not in the local cache — behind/ahead unknown
+  Recommended: git fetch origin
 ```
 
 **Step B-4 — behind/ahead count:**
@@ -175,7 +198,8 @@ When behind count > 0, print:
 
 ## Output Contract
 
-- Each class prints exactly one summary line when clean: `(A) Framework drift: OK`, `(B) Branch-behind drift: OK`.
+- Each class that has its refs in the cache prints one `REF-AGE (<letter>): ...` line with the recommended fetch command. This line is not a finding.
+- After that line, each class prints exactly one summary line when clean: `(A) Framework drift: OK`, `(B) Branch-behind drift: OK`.
 - When a class has findings, it prints one or more `DRIFT-CHECK (<letter>): ...` detail lines followed by a `Recommended:` block.
 - When at least one class is non-clean, print a final aggregate line:
 
@@ -186,11 +210,15 @@ DRIFT: <comma-separated summary of non-clean classes>
 Example (all clean):
 
 ```
+REF-AGE (A): upstream/development 1a2b3c4, commit date 2026-12-27 18:02:11 +0000; last fetch 2026-12-28 09:15
+  Recommended: git fetch upstream && git fetch origin
 (A) Framework drift: OK
+REF-AGE (B): origin/development 5d6e7f8, commit date 2026-12-28 08:40:00 +0000; last fetch 2026-12-28 09:15
+  Recommended: git fetch origin
 (B) Branch-behind drift: OK
 ```
 
-Example (A non-clean):
+Example (A non-clean, `REF-AGE` lines omitted):
 
 ```
 DRIFT-CHECK (A): origin/development is 3 behind upstream/development (0 ahead)

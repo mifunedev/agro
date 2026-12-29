@@ -13,9 +13,9 @@ usage() {
 | Target | Invocation | Native result |
 |---|---|---|
 | implementation | `/audit implementation <slug> [--pr N --repo O/N] [--base B] [--branch B]` | `AUDIT-PASS` / `AUDIT-FAIL` / `AUDIT-TOOLING-BLOCKED` |
-| pr | `/audit pr <N> [--repo O/N] [--base B] [--deep] [--proof] [--dry-run]` | `PR-AUDIT-PROMOTABLE` / `PR-AUDIT-BLOCKED` / `PR-AUDIT-UNKNOWN` / `PR-AUDIT-TOOLING-BLOCKED` |
-| prs | `/audit prs [--repo O/N] [filters/actions]` | buckets + `PRS-AUDIT-COMPLETE` / `PRS-AUDIT-PARTIAL` |
-| harness | `/audit harness [--focus area] [--external URL|path] [actions]` | Tier 1/2/3 + Recommended Next 3 Actions |
+| pr | `/audit pr <N> [--repo O/N] [--base B] [--deep]` | `PR-AUDIT-PROMOTABLE` / `PR-AUDIT-BLOCKED` / `PR-AUDIT-UNKNOWN` / `PR-AUDIT-TOOLING-BLOCKED` |
+| prs | `/audit prs [--repo O/N] [filters]` | buckets + `PRS-AUDIT-COMPLETE` / `PRS-AUDIT-PARTIAL` |
+| harness | `/audit harness [--focus area] [--external URL|path] [--dry-run]` | Tier 1/2/3 + Recommended Next 3 Actions |
 | context | `/audit context [all|--baseline]` | `KEEP` / `TRIM` / `DEMOTE` / `CUT` |
 | skills | `/audit skills [all|root|name]` | `CURRENT` / `STALE` / `BROKEN` / `DELETE` |
 | drift | `/audit drift` | per-class `OK` / aggregate `DRIFT:` |
@@ -55,42 +55,37 @@ case $target in
       case ${args[$i]} in
         --repo) value "$i" "$((i+1))" && [[ ${args[$((i+1))]} =~ $repo_re ]] || usage; ((i+=2));;
         --base) value "$i" "$((i+1))" || usage; ((i+=2));;
-        --deep|--proof|--dry-run) ((i+=1));;
+        --deep) ((i+=1));;
         *) usage;;
       esac
     done
     ;;
   prs)
-    have_author=false; mine=false; close=false; close_days=false; i=0
+    have_author=false; mine=false; i=0
     while ((i < ${#args[@]})); do
       case ${args[$i]} in
         --repo) value "$i" "$((i+1))" && [[ ${args[$((i+1))]} =~ $repo_re ]] || usage; ((i+=2));;
         --label|--base) value "$i" "$((i+1))" || usage; ((i+=2));;
         --author) value "$i" "$((i+1))" || usage; have_author=true; ((i+=2));;
         --mine) mine=true; ((i+=1));;
-        --stale-days|--close-stale-days) value "$i" "$((i+1))" && [[ ${args[$((i+1))]} =~ $uint_re ]] || usage; [[ ${args[$i]} == --close-stale-days ]] && close_days=true; ((i+=2));;
-        --apply) value "$i" "$((i+1))" || usage; [[ ${args[$((i+1))]} =~ ^(proof|labels|close)$ ]] || usage; [[ ${args[$((i+1))]} == close ]] && close=true; ((i+=2));;
-        --deep|--dry-run) ((i+=1));;
+        --stale-days) value "$i" "$((i+1))" && [[ ${args[$((i+1))]} =~ $uint_re ]] || usage; ((i+=2));;
+        --deep) ((i+=1));;
         *) usage;;
       esac
     done
-    [[ ! ($have_author == true && $mine == true) && $close == "$close_days" ]] || usage
+    [[ ! ($have_author == true && $mine == true) ]] || usage
     ;;
   harness)
-    external=false; focus=false; apply=false; confirm=false; i=0
+    external=false; focus=false; i=0
     while ((i < ${#args[@]})); do
       case ${args[$i]} in
         --focus) value "$i" "$((i+1))" || usage; focus=true; ((i+=2));;
         --external) value "$i" "$((i+1))" || usage; external=true; ((i+=2));;
-        --apply) value "$i" "$((i+1))" && [[ ${args[$((i+1))]} == issue ]] || usage; apply=true; ((i+=2));;
-        --confirm) confirm=true; ((i+=1));;
         --dry-run) ((i+=1));;
         *) usage;;
       esac
     done
     [[ ! ($external == true && $focus == true) ]] || usage
-    if [[ $apply == true || $confirm == true ]]; then [[ $external == true ]] || usage; fi
-    [[ $confirm == false || $apply == true ]] || usage
     ;;
   context)
     case ${#args[@]}:${args[0]:-} in 0:|1:all|1:--baseline) :;; *) usage;; esac
