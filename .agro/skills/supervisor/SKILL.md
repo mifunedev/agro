@@ -110,8 +110,8 @@ compares exact paths. See
 [the node user](../../../docs/lifecycle-commands.md#the-node-user-mifune-and-sandbox).
 The `harnessRoot` value in `~/.agro/config.json` does not change this rule.
 
-**Isolation check.** Never supervise on a personal laptop host. Run this block
-on the current node before each launch:
+**Isolation check.** Never supervise on a personal laptop host. Run the `isolated_node`
+block on the current node before each launch:
 
 ```bash
 isolated_node() {
