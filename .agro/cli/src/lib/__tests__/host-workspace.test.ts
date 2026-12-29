@@ -221,4 +221,18 @@ describe("the home of a docker node", () => {
     expect(runner.calls).toEqual([]);
     expect([existsSync(marker), existsSync(stale)]).toEqual([true, true]);
   });
+
+  it.each(["alpha", "alpha/sub"])("keeps the marker next to a dangling link after a create at %s", (path) => {
+    const workspaces = makeTemp();
+    symlinkSync(join(workspaces, "unmounted"), join(workspaces, "alpha"));
+    const marker = join(workspaces, "alpha.node-home");
+    writeFileSync(marker, "");
+
+    try {
+      ensureHostWorkspace(join(workspaces, path), fakeRunner(128).run);
+    } catch (error) {
+      expect(error).toBeInstanceOf(Error);
+    }
+    expect(existsSync(marker)).toBe(true);
+  });
 });

@@ -3,6 +3,7 @@ import {
   accessSync,
   constants,
   existsSync,
+  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -132,7 +133,7 @@ export function isNodeHome(path: string): boolean {
 
 export function removeStaleNodeHomeMarkers(path: string): void {
   for (const folder of withAncestors(resolve(path))) {
-    if (!existsSync(folder)) rmSync(nodeHomeMarker(folder), { force: true });
+    if (lstatSync(folder, { throwIfNoEntry: false }) === undefined) rmSync(nodeHomeMarker(folder), { force: true });
   }
 }
 
