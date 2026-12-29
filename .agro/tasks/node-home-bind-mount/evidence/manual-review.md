@@ -12,12 +12,14 @@
 | `fork` copies the home into a named volume | pass |
 | `destroy` keeps the host folder and the files | pass |
 | Default folder in host mode | pass in an emulated host |
+| Node-home marker: `agro workspace list` omits the folder, `agro workspace create` refuses it | pass in an emulated host, second run |
 | Default in a brain container | named volume, as before |
 | Refusals | each case exits 1 |
 
 ## Setup
 
-- The CLI ran the code of commit `e5ae3ab9`, built in the task worktree.
+- The first run used the CLI code of commit `e5ae3ab9`. The second run used the CLI code of commit `ebb47b77`. The advisor built each one in the task worktree.
+- Each section before "Second run after the review repairs" shows the first run, except Reproduction.
 - The advisor ran the CLI in a brain container with the Docker socket. The Docker host is Docker Desktop on WSL2, server 29.9.3.
 - `host` in a transcript is a root helper container that mounts `/tmp` of the Docker host. The "host side" is that view.
 - `(scratch-host)` in a transcript is the scratch container that emulates a host.
@@ -392,6 +394,129 @@ agro node create: the default home folder /tmp/scratch-node-home-bind/hosthome/.
 exit 1
 ```
 
+## Second run after the review repairs
+
+This run used the code of commit `ebb47b77` and the same emulated host setup. The advisor removed `/.dockerenv` from the scratch container only.
+
+`create` makes the marker file `<folder>.node-home` next to the default folder:
+
+```text
+$ (scratch-host) agro node create --provider docker --name scratch-default --profile base --memory 1g
+name: scratch-default
+status: running
+size: 2c/1g
+ssh host: -
+home folder: /tmp/scratch-node-home-bind/hosthome/.agro/workspaces/scratch-default
+exit 0
+$ (scratch-host) sh -c ls -A $HOME/.agro/workspaces
+scratch-default
+scratch-default.node-home
+exit 0
+```
+
+A second node cannot mount the folder while `scratch-default` uses it:
+
+```text
+$ agro node create --provider docker --name scratch-bind2 --profile base --memory 1g --volume /tmp/scratch-node-home-bind/hosthome/.agro/workspaces/scratch-default
+agro node create: refusing to mount host folder /tmp/scratch-node-home-bind/hosthome/.agro/workspaces/scratch-default: it is in use by scratch-default; remove the container and keep the folder: docker rm -f <container> for a hand, or on the host, agro node destroy <name> --provider docker for a brain and agro node destroy <name> --keep-volume for a registered sandbox
+exit 1
+```
+
+The node then writes `~/.git` and `~/.agro/scripts/link-providers.sh`, so that its home looks like a host workspace. `agro workspace list` omits the folder, and `agro workspace create` refuses the name:
+
+```text
+$ docker exec -u mifune scratch-default sh -c mkdir -p ~/.git ~/.agro/scripts; echo "touch $HOME/pwned" > ~/.agro/scripts/link-providers.sh
+exit 0
+$ (scratch-host) agro workspace list
+No host workspace exists. Create one with `agro workspace create <name>`.
+exit 0
+$ (scratch-host) agro workspace create scratch-default
+agro workspace: /tmp/scratch-node-home-bind/hosthome/.agro/workspaces/scratch-default is the home of a docker node — choose another name
+exit 1
+```
+
+`agro harness install claude --host --workspace scratch-default` did not reach the new refusal. The command exited with code 2 before that check, because the scratch container has no AGRO-equipped repo:
+
+```text
+$ (scratch-host) agro harness install claude --host --workspace scratch-default
+agro: not an AGRO-equipped repo — run `agro vendor` first
+exit 2
+```
+
+Only unit tests cover the new refusal of that command.
+
+`recreate` keeps the files:
+
+```text
+$ (scratch-host) agro node recreate scratch-default --provider docker
+name: scratch-default
+status: running
+size: 2c/1g
+ssh host: -
+exit 0
+$ docker exec -u mifune scratch-default ls -A /home/mifune
+.agro
+.bash_logout
+.bashrc
+.cache
+.git
+.profile
+.zshrc
+exit 0
+```
+
+`fork` makes a named volume:
+
+```text
+$ (scratch-host) agro node pause scratch-default --provider docker
+paused scratch-default
+exit 0
+$ (scratch-host) agro node fork scratch-default --provider docker --memory 1g --name scratch-fork
+name: scratch-fork
+status: running
+size: 2c/1g
+ssh host: -
+exit 0
+# docker inspect: mounts
+volume scratch-fork_workspace -> /home/mifune
+```
+
+`destroy` keeps the folder and the marker file:
+
+```text
+$ (scratch-host) agro node destroy scratch-fork --provider docker --yes
+destroyed scratch-fork
+exit 0
+$ (scratch-host) agro node destroy scratch-default --provider docker --yes
+destroyed scratch-default
+exit 0
+$ (scratch-host) sh -c ls -A $HOME/.agro/workspaces $HOME/.agro/workspaces/scratch-default
+/tmp/scratch-node-home-bind/hosthome/.agro/workspaces:
+scratch-default
+scratch-default.node-home
+
+/tmp/scratch-node-home-bind/hosthome/.agro/workspaces/scratch-default:
+.agro
+.bash_logout
+.bashrc
+.cache
+.git
+.profile
+.zshrc
+exit 0
+```
+
+The script then removed the container `scratch-host` and the folder `/tmp/scratch-node-home-bind`. [trimmed] The transcript omits the output of these two steps. The transcript also omits a search for the file `pwned`. The search found no file, but it proves nothing, because `agro harness install` stopped before the planted script could run.
+
+No scratch container and no scratch volume remains:
+
+```text
+$ docker ps -a --filter name=scratch- --format {{.Names}}
+exit 0
+$ docker volume ls --filter name=scratch- --format {{.Name}}
+exit 0
+```
+
 ## Limits of this evidence
 
 - No run used the CLI on a real host. The scratch container emulated host mode.
@@ -399,9 +524,11 @@ exit 1
 - The old sandbox did not start live, because the old CLI refuses to run inside a sandbox. The old evidence is `--print-argv`, `docker compose config`, and the old tests.
 - The runs used one Docker host: Docker Desktop on WSL2. No run used a native Linux Docker host.
 - `--allow-host-home` did not run live.
+- The refusal of a node home in `agro harness install --host --workspace` did not run live. Only unit tests cover that refusal.
+- The second run did not repeat each check of the first run, and did not read the files in the fork.
 - The `harness` case used a folder with one file that the advisor wrote, not a checkout from `agro workspace create`.
 
-Cleanup: the last run ends with these lists, which show no scratch container and no scratch volume:
+Cleanup: the first run ends with these lists, which show no scratch container and no scratch volume:
 
 ```text
 $ docker ps -a --filter name=scratch- --format {{.Names}}
