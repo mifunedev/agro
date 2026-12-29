@@ -371,9 +371,9 @@ end-to-end advisor workflow:
      table of `/state-machines` § 6b.
   3. Put each NO-VERDICT, each INTENT-UNCLEAR, and each necessary ruling in
      `## Open Questions`. Do not run `/escalate`.
-  4. Record this line in `## Summary`:
+  4. Add this criterion to `## Acceptance Criteria` of `prd.md`, with the values
+     of the run: The PR body `## Lessons` has the line
      `state-machines step: <promise>, <number of bugs or NO-VERDICT>, <minutes> minutes`.
-     At Close, copy the line to the PR body `## Lessons`.
 
   After five eligible tasks, compare the bugs with the time, and propose to the
   operator to keep or remove the step. Count the tasks with this command:

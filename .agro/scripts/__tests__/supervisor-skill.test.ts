@@ -147,7 +147,8 @@ describe("supervisor default advisor workflow", () => {
       "PLAUSIBLE-BUG",
       "NO-VERDICT",
       "§ 6b",
-      "At Close, copy the line to the PR body `## Lessons`",
+      "Add this criterion to `## Acceptance Criteria`",
+      "The PR body `## Lessons` has the line",
       "After five eligible tasks",
     ]) {
       expect(step).toContain(marker);
