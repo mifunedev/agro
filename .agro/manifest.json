@@ -27,6 +27,7 @@
     "skills/t3/**",
     "skills/health-check/**",
     "skills/audit/**",
+    "skills/explainer-video/**",
     "scripts/typesafe.mjs",
     "scripts/__tests__/behavioral-training-*.test.ts",
     "scripts/__tests__/fixtures/behavioral-training/**",

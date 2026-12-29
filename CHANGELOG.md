@@ -22,6 +22,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 - Remove the `command` and `rule` types from `/skill-builder`, which now takes `<name-or-request>` and makes only skills ([#1878](https://github.com/mifunedev/agro/pull/1878)).
 - **BREAKING:** Remove `/audit`; use `/code-review` for a code verdict, and the PR queue, harness, context, skill, and drift audits have no replacement ([#1889](https://github.com/mifunedev/agro/pull/1889)).
 - **BREAKING:** Remove `/behavioral-training`; the analysis of recorded Langfuse sessions has no replacement, and `agro config langfuse` tracing stays ([#1889](https://github.com/mifunedev/agro/pull/1889)).
+- **BREAKING:** Remove `/explainer-video`; the video render, voice, and thumbnail procedures have no replacement ([#1889](https://github.com/mifunedev/agro/pull/1889)).
 - **BREAKING:** Remove `/health-check`; the memory, disk, and Docker triage has no replacement ([#1889](https://github.com/mifunedev/agro/pull/1889)).
 - **BREAKING:** Remove the vendored `/langfuse` skill; `agro config langfuse` and `agro langfuse` tracing stay ([#1889](https://github.com/mifunedev/agro/pull/1889)).
 - **BREAKING:** Remove `/t3`; start and pair T3 Code with the tmux commands in `docs/harnesses/t3code.md` ([#1889](https://github.com/mifunedev/agro/pull/1889)).
@@ -31,7 +32,6 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ### Fixed
 
-- Use `Muh-foon` for `Mifune` in `/explainer-video`, and add a procedure to replace the voice of an approved video ([#1885](https://github.com/mifunedev/agro/pull/1885)).
 - Leave the worker view with `Down` and `Enter` in `/supervisor`, because `Left` can open a dialog that puts the session in the background ([#1885](https://github.com/mifunedev/agro/pull/1885)).
 - Stop the leaked log watcher processes of the Slack gateway, and restart the bridge on the first stale extension context error ([#1884](https://github.com/mifunedev/agro/pull/1884)).
 - State the retarget step for stacked PRs in `/git`, and point the `/delegate` worker brief to the guard rule in `AGENTS.md` ([#1880](https://github.com/mifunedev/agro/pull/1880)).
