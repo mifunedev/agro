@@ -78,6 +78,11 @@ export interface Hand {
   sshPort?: number;
   hostKeyAlias: string;
   remoteName: string | null;
+  hostFolder?: string;
+}
+
+export function isHostFolder(home: string): boolean {
+  return home.startsWith("/");
 }
 
 export function handName(hand: Hand): string {
@@ -108,6 +113,7 @@ export interface HandRequest {
   sshKeyIds?: string[];
   dockerSocket?: boolean;
   volume?: string;
+  allowHostHome?: boolean;
   harness?: string;
 }
 

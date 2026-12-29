@@ -1,12 +1,14 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   assertWorkspaceName,
   defaultHarnessRoot,
   hostConfigPath,
+  makeHostFolder,
   readHostConfig,
+  readHostPath,
   resolveHarnessRoot,
   validateHostConfig,
   workspaceRoot,
@@ -348,5 +350,22 @@ describe("resolveHarnessRoot", () => {
     expect(resolveHarnessRoot(undefined, {}, home)).toBe(
       join(home, ".agro", "workspaces", "harness"),
     );
+  });
+});
+
+describe("host folders", () => {
+  it("reads a missing path, a file, an empty folder, a folder with content, and a link", () => {
+    const root = realpathSync(makeTemp("host-folder-"));
+    const folder = join(root, "node", "home");
+    expect(readHostPath(folder)).toBeUndefined();
+    makeHostFolder(folder);
+    expect(readHostPath(folder)).toEqual({ folder: true, empty: true, realPath: folder });
+    const file = join(folder, ".keep");
+    writeFileSync(file, "");
+    expect(readHostPath(file)).toEqual({ folder: false, empty: false, realPath: file });
+    expect(readHostPath(join(file, "below"))).toBeUndefined();
+    const link = join(root, "link");
+    symlinkSync(folder, link);
+    expect(readHostPath(link)).toEqual({ folder: true, empty: false, realPath: folder });
   });
 });

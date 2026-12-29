@@ -29,7 +29,7 @@ import {
   type SandboxEntry,
 } from "../lib/registry.js";
 import type { execOnBase as ExecOnBase, HandSource, HandsDeps, ListedHand, stoppedBase as StoppedBase } from "./hands.js";
-import { handName } from "../lib/hands/provider.js";
+import { handName, isHostFolder } from "../lib/hands/provider.js";
 import { HAND_PROVIDER_IDS, isHandProviderId } from "../lib/host-config.js";
 import type { BrainNode, DockerHandProvider } from "../lib/hands/docker-provider.js";
 import * as prompt from "../lib/prompt.js";
@@ -412,7 +412,12 @@ export async function destroyBrain(
   brain: BrainNode,
 ): Promise<number> {
   const keep = confirmation.keepVolume;
+  const inHostFolder = isHostFolder(brain.volume);
   const confirmed = await confirmByName(confirmation, io, brain.name, "brain", () => {
+    if (inHostFolder) {
+      io.stdout(`\`docker rm -f\` removes the brain container ${brain.container}. The host folder of its home stays:\n\n  ${brain.volume}\n\n`);
+      return;
+    }
     io.stdout(
       keep
         ? `\`docker rm -f\` removes the brain container ${brain.container} and keeps its home volume:\n\n  ${brain.volume}\n\n`
@@ -429,7 +434,8 @@ export async function destroyBrain(
     return 1;
   }
   const volume = keep ? `kept the volume ${brain.volume}` : `the volume ${brain.volume}`;
-  io.stdout(`destroyed the brain ${brain.name}: removed the container ${brain.container} and ${volume}\n`);
+  const home = inHostFolder ? `kept the host folder ${brain.volume}` : volume;
+  io.stdout(`destroyed the brain ${brain.name}: removed the container ${brain.container} and ${home}\n`);
   return 0;
 }
 

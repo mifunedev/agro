@@ -1,5 +1,15 @@
 import { messageOf } from "./execution/runner.js";
-import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { HARNESS_ALIASES } from "./harnesses/catalog.js";
 import { resolveUserStateHome } from "./layout.js";
@@ -75,6 +85,31 @@ export function workspacesRoot(env: NodeJS.ProcessEnv, home: string): string {
 export function workspaceRoot(name: string, env: NodeJS.ProcessEnv, home: string): string {
   assertWorkspaceName(name);
   return join(workspacesRoot(env, home), name);
+}
+
+export interface HostPath {
+  folder: boolean;
+  empty: boolean;
+  realPath: string;
+}
+
+export function readHostPath(path: string): HostPath | undefined {
+  const found = statSync(path, { throwIfNoEntry: false });
+  if (found === undefined) return undefined;
+  const folder = found.isDirectory();
+  return { folder, empty: folder && isEmptyFolder(path), realPath: realpathSync(path) };
+}
+
+function isEmptyFolder(path: string): boolean {
+  try {
+    return readdirSync(path).length === 0;
+  } catch {
+    return false;
+  }
+}
+
+export function makeHostFolder(path: string): void {
+  mkdirSync(path, { recursive: true });
 }
 
 export function defaultHarnessRoot(env: NodeJS.ProcessEnv, home: string): string {

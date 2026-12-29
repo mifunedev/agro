@@ -1,7 +1,7 @@
 import agroZshrc from "agro-asset:.agro/install/.zshrc";
 import { messageOf, type LifecycleRunner, type RunResult } from "../execution/runner.js";
 import { mifunetuImageRef } from "../version.js";
-import { dirname, join } from "node:path";
+import { dirname, join, posix } from "node:path";
 import {
   BIN_LINK,
   BIN_TARGET,
@@ -20,6 +20,7 @@ import {
 } from "../install-set.js";
 import {
   DOCKER_PROFILES,
+  isHostFolder,
   shellQuote,
   type DockerProfile,
   type ForkOutcome,
@@ -28,6 +29,7 @@ import {
   type HandProvider,
   type HandRequest,
 } from "./provider.js";
+import { workspaceRoot, type HostPath } from "../host-config.js";
 import { nodeHome, nodeUserOf, NODE_USER_LABEL } from "../node-user.js";
 
 export const HAND_LABEL = "agro.hand=1";
@@ -48,6 +50,7 @@ export const PS_FORMAT = [
   '{{.Label "agro.hand.mode"}}',
   '{{.Label "agro.hand.profile"}}',
   `{{.Label "${NODE_USER_LABEL}"}}`,
+  `{{.Label "${VOLUME_LABEL}"}}`,
 ].join("\t");
 export const INSPECT_FORMAT = [
   "{{.Id}}",
@@ -122,6 +125,18 @@ const startScriptOf = (profile: DockerProfile, user: string) =>
   profile === "base" ? BASE_START_SCRIPT : profile === "brain" ? brainStartScript(user) : startScript(user);
 export const zshrcSeedScript = (user: string) =>
   `test -s ${nodeHome(user)}/.zshrc || printf "%s" "$AGRO_ZSHRC" > ${nodeHome(user)}/.zshrc`;
+
+const NOT_OWNER_STATUS = 3;
+export const prepareHomeScript = (user: string) =>
+  [
+    "set -e",
+    "entries=$(ls -A /to)",
+    `if [ -z "$entries" ]; then chown ${user}: /to; cp -a ${nodeHome(user)}/. /to/; fi`,
+    "status=0",
+    `gosu ${user} sh -c '{ test -O /to && test -w /to; } || exit ${NOT_OWNER_STATUS}' || status=$?`,
+    `if [ "$status" -eq ${NOT_OWNER_STATUS} ]; then echo "$(id -u ${user}):$(id -g ${user})"; fi`,
+    'exit "$status"',
+  ].join("\n");
 
 export type InstallStep = "install" | "verify" | "link" | "record";
 
@@ -202,6 +217,33 @@ const HANDS_NETWORK_LABEL = "agro.hand.network=1";
 const NETWORK_LABEL_FORMAT = '{{index .Labels "agro.hand.network"}}';
 const LIST_INSPECT_TIMEOUT_MS = 5_000;
 const VOLUME_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]+$/;
+const HOST_PATH = /^\/[A-Za-z0-9._/@+-]*$/;
+const HOST_PATH_CHARACTERS = "A-Z a-z 0-9 . _ / @ + -";
+const HOST_HOMES = /^\/(?:root|(?:home|Users)(?:\/[^/]+)?)$/;
+const HELPER_RUN = [
+  "run",
+  "--rm",
+  "--network",
+  "none",
+  "--label",
+  "agro.hand=",
+  "--label",
+  "agro.hand.name=",
+  "--label",
+  "agro.hand.spec=",
+  "--label",
+  "agro.hand.owner=",
+  "--user",
+  "root",
+  "--memory",
+  "1g",
+  "--memory-swap",
+  "1g",
+  "--cpus",
+  "1",
+  "--pids-limit",
+  "256",
+];
 const SHORT_ID = /^[0-9a-f]{12}$/;
 const STOPPED_STATES = ["exited", "created"];
 const LOCAL_ENDPOINT = /^(?:(?:unix|npipe):\/\/|tcp:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::[0-9]+)?\/?$)/;
@@ -293,6 +335,8 @@ export interface DockerDeps {
   removeTempDir: (path: string) => void;
   randomHex: () => string;
   home: () => string;
+  readHostPath: (path: string) => HostPath | undefined;
+  makeHostFolder: (path: string) => void;
 }
 
 type HandMode = "host" | "container";
@@ -309,6 +353,7 @@ interface HandContainer {
   socket: boolean;
   user: string;
   mountedVolume?: boolean;
+  hostFolder?: string;
 }
 
 interface NodeSize {
@@ -440,6 +485,10 @@ function fail(error: string): Failure {
   return { ok: false, error };
 }
 
+function hostFolderField(home: string): { hostFolder?: string } {
+  return isHostFolder(home) ? { hostFolder: home } : {};
+}
+
 function volumeRemoval(volume: string): string {
   return `docker volume rm ${volume}`;
 }
@@ -450,7 +499,7 @@ function volumeRemedy(volume: string, node: string, existing: NodeVolume[] = [])
 }
 
 function destroyCommand({ name, profile, volume }: StartPlan): string {
-  return `agro node destroy ${name} --provider docker${profile === "brain" && volume !== undefined ? " --keep-volume" : ""}`;
+  return `agro node destroy ${name} --provider docker${profile === "brain" && volume !== undefined && !isHostFolder(volume) ? " --keep-volume" : ""}`;
 }
 
 function voided<T>(outcome: HandOutcome<T>): HandOutcome<void> {
@@ -557,8 +606,8 @@ function profileOf(container: { profile: DockerProfile | null; socket: boolean }
 
 function parsePsLine(line: string): HandContainer | undefined {
   const fields = line.split("\t");
-  if (fields.length < 6 || fields.length > 8) return undefined;
-  const [id, name, state, handName, spec, mode, profile = "", user = ""] = fields.map((field) => field.trim());
+  if (fields.length < 6 || fields.length > 9) return undefined;
+  const [id, name, state, handName, spec, mode, profile = "", user = "", volume = ""] = fields.map((field) => field.trim());
   if (!CONTAINER_ID.test(id) || !namesNode(name, handName) || state === "") {
     return undefined;
   }
@@ -573,6 +622,7 @@ function parsePsLine(line: string): HandContainer | undefined {
     profile: profileLabelOf(profile),
     socket: false,
     user: nodeUserOf(user),
+    ...hostFolderField(volume),
   };
 }
 
@@ -595,8 +645,13 @@ function parseInspect(stdout: string | undefined): (HandContainer & { labeled: b
     socket: mountsSocket(mounts),
     user: nodeUserOf(user),
     mountedVolume: volume === MOUNTED_VOLUME,
+    ...hostFolderField(volume),
     labeled: label === "1",
   };
+}
+
+function withoutTrailingSlash(path: string): string {
+  return path.replace(/(?<=.)\/$/, "");
 }
 
 function within(path: string, root: string): boolean {
@@ -622,6 +677,9 @@ function containerChanges(diff: string, runWrites: string[]): HandOutcome<Contai
 }
 
 export function brainDestroyRefusal({ name, volume }: BrainNode): string {
+  if (isHostFolder(volume)) {
+    return `refusing to destroy ${name}: it mounts the Docker socket, so it is a brain, and its host folder ${volume} holds the operator history; run agro node destroy ${name} --provider docker on the host to remove the brain; the host folder stays`;
+  }
   return `refusing to destroy ${name}: it mounts the Docker socket, so it is a brain, and its home volume ${volume} holds the operator history; run agro node destroy ${name} --provider docker on the host to remove the brain and its volume`;
 }
 
@@ -837,6 +895,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       ...(port === undefined ? {} : { sshPort: port }),
       hostKeyAlias: container.id,
       remoteName: `hand-${container.handName}`,
+      ...(container.hostFolder === undefined ? {} : { hostFolder: container.hostFolder }),
     };
   }
 
@@ -911,7 +970,34 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     return { ok: true, value: existing };
   }
 
-  function requireHome({ handName, user }: HandContainer, { home }: NodeMounts): HandOutcome<string> {
+  function readHostFolder(path: string): HandOutcome<HostPath | undefined> {
+    try {
+      return { ok: true, value: deps.readHostPath(path) };
+    } catch (error) {
+      return fail(`could not read ${path}: ${messageOf(error)}`);
+    }
+  }
+
+  function hostFolderExists(path: string, image: string): HandOutcome<boolean> {
+    if (!deps.inContainer()) {
+      const found = readHostFolder(path);
+      return found.ok ? { ok: true, value: found.value?.folder === true } : found;
+    }
+    const pulled = ensureImage(image);
+    if (!pulled.ok) return pulled;
+    const hostRoot = ["--mount", "type=bind,source=/,target=/host,readonly"];
+    const probed = docker(run, [...HELPER_RUN, ...hostRoot, "--entrypoint", "sh", image, "-c", 'test -d "/host$1"', "sh", path]);
+    if (succeeded(probed)) return { ok: true, value: true };
+    return probed.status === 1 && probed.error === undefined ? { ok: true, value: false } : fail(failure("run", probed));
+  }
+
+  function requireHome({ handName, user, image, hostFolder }: HandContainer, { home }: NodeMounts): HandOutcome<string> {
+    if (hostFolder !== undefined) {
+      if (image === null) return fail(`the image of hand ${handName} is missing`);
+      const exists = hostFolderExists(hostFolder, image);
+      if (!exists.ok) return exists;
+      return exists.value ? { ok: true, value: hostFolder } : fail(`the home folder ${hostFolder} of hand ${handName} is missing on the host`);
+    }
     if (home === undefined) return fail(`hand ${handName} mounts no volume at ${nodeHome(user)}`);
     const exists = volumeExists(home);
     if (!exists.ok) return exists;
@@ -1171,7 +1257,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       "--label",
       `agro.hand.profile=${profile}`,
       "--label",
-      `${VOLUME_LABEL}=${mountedVolume ? MOUNTED_VOLUME : ""}`,
+      `${VOLUME_LABEL}=${isHostFolder(home) ? home : mountedVolume ? MOUNTED_VOLUME : ""}`,
       "--label",
       vscodeAttachLabel(user),
       "--label",
@@ -1217,7 +1303,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       return started.ok ? fail(`docker run returned no container id for ${name}`) : started;
     }
     created.containerId = id;
-    return { ok: true, value: { id, name, state: "running", image, handName: name, spec, mode, profile, socket, user } };
+    return { ok: true, value: { id, name, state: "running", image, handName: name, spec, mode, profile, socket, user, ...hostFolderField(home) } };
   }
 
   function installAgro(planned: StartPlan): HandOutcome<void> {
@@ -1276,9 +1362,86 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     );
   }
 
+  function freeHostFolder(path: string): HandOutcome<void> {
+    const labeled = call(["ps", "-a", "--filter", `label=${VOLUME_LABEL}=${path}`, "--format", "{{.Names}}"]);
+    if (!labeled.ok) return labeled;
+    const mounted = call(["ps", "-a", "--no-trunc", "--filter", `volume=${path}`, "--format", "{{.Names}}\t{{.Mounts}}"]);
+    if (!mounted.ok) return mounted;
+    const mounting = mounted.value
+      .split(/\r?\n/)
+      .map((line) => line.split("\t"))
+      .filter(([, sources = ""]) => sources.split(",").includes(path))
+      .map(([name]) => name);
+    const names = [...new Set([...labeled.value.split(/\s+/).filter((name) => name !== ""), ...mounting])];
+    if (names.length === 0) return OK;
+    return fail(
+      `refusing to mount host folder ${path}: it is in use by ${names.join(", ")}; remove the container and keep the folder: docker rm -f <container> for a hand, or on the host, agro node destroy <name> --provider docker for a brain and agro node destroy <name> --keep-volume for a registered sandbox`,
+    );
+  }
+
+  function requestedHome({ volume, allowHostHome }: HandRequest): HandOutcome<string | undefined> {
+    if (volume === undefined || VOLUME_NAME.test(volume)) return { ok: true, value: volume };
+    if (!isHostFolder(volume)) return fail(`--volume must be a Docker volume name or an absolute host path (got "${volume}")`);
+    if (!HOST_PATH.test(volume)) return fail(`a host path in --volume must have only the characters ${HOST_PATH_CHARACTERS} (got "${volume}")`);
+    const path = withoutTrailingSlash(posix.normalize(volume));
+    const found = deps.inContainer() ? { ok: true as const, value: undefined } : readHostFolder(path);
+    if (!found.ok) return found;
+    const targets = [path, found.value?.realPath ?? path];
+    if (targets.includes("/")) return fail("--volume cannot be /; give a folder for the home of the node");
+    if (allowHostHome !== true && targets.some(isWholeHostHome)) {
+      return fail(
+        `refusing to mount ${path}: it is a whole host home, and the node can change each file in it; give a folder inside the home, or add --allow-host-home`,
+      );
+    }
+    return { ok: true, value: path };
+  }
+
+  function isWholeHostHome(path: string): boolean {
+    return HOST_HOMES.test(path) || (!deps.inContainer() && within(deps.home(), path));
+  }
+
+  function defaultHomeFolder(name: string): HandOutcome<string> {
+    const path = workspaceRoot(name, deps.env, deps.home());
+    const refuse = (reason: string) => fail(`the default home folder ${path} ${reason} --volume <folder>`);
+    if (!HOST_PATH.test(path)) return refuse(`has a character outside ${HOST_PATH_CHARACTERS}; give another folder with`);
+    const found = readHostFolder(path);
+    if (!found.ok) return found;
+    if (found.value?.folder === false) return refuse("is not a folder; give another folder with");
+    if (found.value?.empty === false) return refuse(`has content; mount it with --volume ${path}, or give another folder with`);
+    return { ok: true, value: path };
+  }
+
+  function homeOfNewNode(name: string, requested: string | undefined, image: string): HandOutcome<string | undefined> {
+    if (requested === undefined) return deps.inContainer() ? { ok: true, value: undefined } : defaultHomeFolder(name);
+    if (!isHostFolder(requested)) return { ok: true, value: requested };
+    const exists = hostFolderExists(requested, image);
+    if (!exists.ok) return exists;
+    return exists.value ? { ok: true, value: requested } : fail(`no folder ${requested} on the host; make the folder first`);
+  }
+
+  function makeHomeFolder(path: string): HandOutcome<void> {
+    try {
+      deps.makeHostFolder(path);
+      return OK;
+    } catch (error) {
+      return fail(`could not make the home folder ${path}: ${messageOf(error)}`);
+    }
+  }
+
+  function prepareHomeFolder(path: string, image: string, user: string): HandOutcome<void> {
+    const mount = ["--mount", `type=bind,source=${path},target=/to`];
+    const prepared = docker(run, [...HELPER_RUN, ...mount, "--entrypoint", "sh", image, "-c", prepareHomeScript(user)]);
+    if (succeeded(prepared)) return OK;
+    if (prepared.status !== NOT_OWNER_STATUS) return fail(failure("run", prepared));
+    return fail(
+      `the node user ${user} does not own ${path} or cannot write to it; run sudo chown -R ${firstLine(prepared.stdout)} ${path}, or give an empty folder`,
+    );
+  }
+
   async function create(request: HandRequest): Promise<HandOutcome<Hand>> {
-    const { volume } = request;
-    if (volume !== undefined && !VOLUME_NAME.test(volume)) return fail(`--volume must be a Docker volume name (got "${volume}")`);
+    const requested = requestedHome(request);
+    if (!requested.ok) return requested;
+    const volume = requested.value;
     let image: string;
     try {
       image = mifunetuImageRef(deps.version);
@@ -1291,19 +1454,42 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       if (!socket.ok) return socket;
     }
     if (volume !== undefined) {
-      const free = freeVolume(volume);
+      const free = isHostFolder(volume) ? freeHostFolder(volume) : freeVolume(volume);
       if (!free.ok) return free;
     }
     const planned = plan("create", request, DEFAULT_SIZE, profile);
     if (!planned.ok) return planned;
+    const home = homeOfNewNode(planned.value.name, volume, image);
+    if (!home.ok) return home;
     const pulled = ensureImage(image);
     if (!pulled.ok) return pulled;
     const user = imageUser(image);
     if (!user.ok) return user;
-    const startPlan: Plan = { ...planned.value, user: user.value, ...(volume === undefined ? {} : { volume, mountedVolume: true }) };
-    const { name } = startPlan;
-    const created: Created = {};
+    const startPlan: Plan = {
+      ...planned.value,
+      user: user.value,
+      ...(home.value === undefined ? {} : { volume: home.value, mountedVolume: true }),
+    };
+    const install = volume === undefined ? installAgro : installMissingAgro;
+    if (home.value === undefined || !isHostFolder(home.value)) return startCreated(startPlan, image, request, install);
     if (volume === undefined) {
+      const made = makeHomeFolder(home.value);
+      if (!made.ok) return made;
+    }
+    const prepared = prepareHomeFolder(home.value, image, user.value);
+    const started = prepared.ok ? startCreated(startPlan, image, request, install) : prepared;
+    return started.ok ? started : fail(`${started.error}; the host folder ${home.value} stays; mount it with --volume ${home.value}`);
+  }
+
+  function startCreated(
+    startPlan: Plan,
+    image: string,
+    { harness }: HandRequest,
+    install: (planned: StartPlan) => HandOutcome<void>,
+  ): HandOutcome<Hand> {
+    const { profile } = startPlan;
+    const created: Created = {};
+    if (startPlan.volume === undefined) {
       const claimed = claimVolume(startPlan, created);
       if (!claimed.ok) return claimed;
     }
@@ -1311,10 +1497,10 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     if (!started.ok) return started;
     const size = sizeLabel(startPlan.spec, startPlan);
     if (profile === "base") return { ok: true, value: { ...describe(started.value), size } };
-    const installed = volume === undefined ? installAgro(startPlan) : installMissingAgro(startPlan);
+    const installed = install(startPlan);
     if (!installed.ok) return installed;
-    if (profile === "brain" && request.harness !== undefined) {
-      const setUp = setUpBrain(startPlan, request.harness);
+    if (profile === "brain" && harness !== undefined) {
+      const setUp = setUpBrain(startPlan, harness);
       if (!setUp.ok) return setUp;
     }
     return { ok: true, value: { ...describe(started.value), size } };
@@ -1344,28 +1530,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     const volume = claimVolume(forkPlan, created);
     if (!volume.ok) return abandon(forkPlan, created, volume.error);
     const copied = call([
-      "run",
-      "--rm",
-      "--network",
-      "none",
-      "--label",
-      "agro.hand=",
-      "--label",
-      "agro.hand.name=",
-      "--label",
-      "agro.hand.spec=",
-      "--label",
-      "agro.hand.owner=",
-      "--user",
-      "root",
-      "--memory",
-      "1g",
-      "--memory-swap",
-      "1g",
-      "--cpus",
-      "1",
-      "--pids-limit",
-      "256",
+      ...HELPER_RUN,
       "-v",
       `${sourceHome.value}:/from:ro`,
       "-v",
@@ -1577,7 +1742,8 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     if (!brain.ok) return brain;
     if (brain.value !== undefined) return fail(brainDestroyRefusal(brain.value));
     const { home } = mounted.value;
-    const homeVolume = home === undefined || hasMountedVolume(container, home) ? { ok: true as const, value: undefined } : readVolume(home, container.handName);
+    const keepsHome = container.hostFolder !== undefined || home === undefined || hasMountedVolume(container, home);
+    const homeVolume = keepsHome ? { ok: true as const, value: undefined } : readVolume(home, container.handName);
     if (!homeVolume.ok) return homeVolume;
     const removed = call(["rm", "-f", container.id]);
     if (!removed.ok) return removed;
@@ -1621,7 +1787,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
   function brainOf(container: HandContainer, mounted = mountsOf(container)): HandOutcome<BrainNode | undefined> {
     if (!mounted.ok) return mounted;
     if (!mounted.value.socket) return { ok: true, value: undefined };
-    const { home } = mounted.value;
+    const home = container.hostFolder ?? mounted.value.home;
     if (home === undefined) {
       return fail(
         `brain ${container.handName} mounts no volume at ${nodeHome(container.user)}; inspect it, then remove the container on the host with docker rm -f ${container.name}`,
@@ -1642,7 +1808,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
   async function destroyBrain(node: BrainNode, keepVolume = false): Promise<HandOutcome<void>> {
     const removed = call(["rm", "-f", node.id]);
     if (!removed.ok) return removed;
-    return keepVolume ? OK : removeVolume(node.volume);
+    return keepVolume || isHostFolder(node.volume) ? OK : removeVolume(node.volume);
   }
 
   function forkTags(name: string): HandOutcome<string[]> {
