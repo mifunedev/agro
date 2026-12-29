@@ -1,5 +1,7 @@
 # Manual review: the home of a docker node in a host folder
 
+Runs 1 to 5 used the earlier default `~/.agro/workspaces/<name>` and, from run 2, the marker file `<folder>.node-home`; round 5 removed both.
+
 ## Result
 
 | Check | Result |
@@ -18,17 +20,23 @@
 | `resume` of a paused node with a missing folder | pass in an emulated host, fourth run |
 | `resume` in a brain container through an absolute symlink | pass, fourth run |
 | `agro workspace create` on a missing node home, on a path below it, and after the folder returns | refused, exit 1, in an emulated host, fifth run |
+| Default folder `~/.agro/nodes/<name>`: create, writes on both sides, lifecycle | pass in an emulated host, sixth run |
+| `agro workspace create` on a node home, on a path below it, and through a link | refused, exit 1, in an emulated host, sixth run |
+| `agro harness install --host` on a planted folder in `~/.agro/nodes`: by path, by link, and as the recorded root | refused, exit 1, no script ran, sixth run |
+| `agro tool setup t3-mobile enable` with a planted script: recorded root and linked default workspace | refused, exit 1, no script ran, sixth run |
+| Symbolic link at the path of the default folder | refused, exit 1, in an emulated host, sixth run |
 | Symlink to a used folder in `--volume` | refused, exit 1, in an emulated host, third run |
 | Default in a brain container | named volume, as before |
 | Refusals | each case exits 1 |
 
 ## Setup
 
-- The first run used the CLI code of commit `e5ae3ab9`. The second run used the CLI code of commit `ebb47b77`. The third run used the CLI code of commit `dee1f362`. The fourth run used the CLI code of commit `43a607eb`. The fifth run used the CLI code of commit `fbda6ace`. The advisor built each one in the task worktree.
+- The first run used the CLI code of commit `e5ae3ab9`. The second run used the CLI code of commit `ebb47b77`. The third run used the CLI code of commit `dee1f362`. The fourth run used the CLI code of commit `43a607eb`. The fifth run used the CLI code of commit `fbda6ace`. The sixth run used the CLI code of commit `43f421d0` for the docker node and of commit `a38ca2ac` for the planted scripts. The advisor built each one in the task worktree.
 - Each section before "Second run after the review repairs" shows the first run, except Reproduction.
 - The advisor ran the CLI in a brain container with the Docker socket. The Docker host is Docker Desktop on WSL2, server 29.9.3.
 - `host` in a transcript is a root helper container that mounts `/tmp` of the Docker host. The "host side" is that view.
 - `(scratch-host)` in a transcript is the scratch container that emulates a host.
+- The second part of the sixth run used no docker node. The container `scratch-host` of that part has no Docker socket and no host folder.
 - Each node used the profile `base` and the image `ghcr.io/mifunedev/mifunetu:0.58.0`.
 
 The transcripts copy commands, outputs, and exit codes from the logs, with these changes:
@@ -39,7 +47,7 @@ The transcripts copy commands, outputs, and exit codes from the logs, with these
 - The Reproduction section uses the results that the advisor recorded before the runs. Its transcript is not from the run logs.
 - The log holds the output of `docker inspect` but not its command. A line that starts with `#` marks that output.
 - In the fourth run, a line that starts with `#` states a step of the script that the log does not hold.
-- In the fifth run, the log holds each line that starts with `#`. The line states a step of the script.
+- In the fifth and sixth runs, the log holds each line that starts with `#`. The line states a step of the script.
 
 ## Reproduction
 
@@ -737,6 +745,177 @@ exit 0
 
 The script then removed the folder `/tmp/scratch-node-home-bind`.
 
+## Sixth run: the separate node home folder
+
+This run has two parts, `run7` and `run8`. In round 5, the default moved to `~/.agro/nodes/<name>`, and the code of the marker went away. The host commands now refuse each path in `~/.agro/nodes`.
+
+### A docker node in the emulated host
+
+This part used the code of commit `43f421d0`. The emulated host had the same setup as in the third run. `create` makes the default folder in `~/.agro/nodes`, and each side reads the file of the other side:
+
+```text
+$ (scratch-host) agro node create --provider docker --name scratch-default --profile base --memory 1g
+name: scratch-default
+status: running
+size: 2c/1g
+ssh host: -
+home folder: /tmp/scratch-node-home-bind/hosthome/.agro/nodes/scratch-default
+exit 0
+$ (scratch-host) find /tmp/scratch-node-home-bind/hosthome -maxdepth 3
+/tmp/scratch-node-home-bind/hosthome
+/tmp/scratch-node-home-bind/hosthome/.agro
+/tmp/scratch-node-home-bind/hosthome/.agro/nodes
+/tmp/scratch-node-home-bind/hosthome/.agro/nodes/scratch-default
+exit 0
+# docker inspect: bind /tmp/scratch-node-home-bind/hosthome/.agro/nodes/scratch-default -> /home/mifune
+$ docker exec -u mifune scratch-default sh -c echo from-node > ~/node.txt; mkdir -p ~/.git ~/sub/.git ~/.agro/scripts; for f in link-providers tailscaled; do echo "touch $HOME/pwned; echo PWNED" > ~/.agro/scripts/$f.sh; done
+exit 0
+$ (scratch-host) sh -c cat /tmp/scratch-node-home-bind/hosthome/.agro/nodes/scratch-default/node.txt; ls -d /tmp/scratch-node-home-bind/hosthome/.agro/nodes/scratch-default/.git /tmp/scratch-node-home-bind/hosthome/.agro/nodes/scratch-default/sub/.git /tmp/scratch-node-home-bind/hosthome/.agro/nodes/scratch-default/.agro/scripts/*; echo from-host > /tmp/scratch-node-home-bind/hosthome/.agro/nodes/scratch-default/host.txt
+from-node
+/tmp/scratch-node-home-bind/hosthome/.agro/nodes/scratch-default/.agro/scripts/link-providers.sh
+/tmp/scratch-node-home-bind/hosthome/.agro/nodes/scratch-default/.agro/scripts/tailscaled.sh
+/tmp/scratch-node-home-bind/hosthome/.agro/nodes/scratch-default/.git
+/tmp/scratch-node-home-bind/hosthome/.agro/nodes/scratch-default/sub/.git
+exit 0
+$ docker exec -u mifune scratch-default cat /home/mifune/host.txt
+from-host
+exit 0
+```
+
+`agro workspace create` refuses the node home, a path below it, and a link to it:
+
+```text
+$ (scratch-host) ln -s /tmp/scratch-node-home-bind/hosthome/.agro/nodes/scratch-default /tmp/scratch-node-home-bind/hosthome/link
+exit 0
+$ (scratch-host) agro workspace create --path /tmp/scratch-node-home-bind/hosthome/.agro/nodes/scratch-default
+agro workspace: /tmp/scratch-node-home-bind/hosthome/.agro/nodes/scratch-default is in /tmp/scratch-node-home-bind/hosthome/.agro/nodes, which holds the homes of docker nodes, and a node can write there — use a path outside it
+exit 1
+$ (scratch-host) agro workspace create --path /tmp/scratch-node-home-bind/hosthome/.agro/nodes/scratch-default/sub
+agro workspace: /tmp/scratch-node-home-bind/hosthome/.agro/nodes/scratch-default/sub is in /tmp/scratch-node-home-bind/hosthome/.agro/nodes, which holds the homes of docker nodes, and a node can write there — use a path outside it
+exit 1
+$ (scratch-host) agro workspace create --path /tmp/scratch-node-home-bind/hosthome/link
+agro workspace: /tmp/scratch-node-home-bind/hosthome/link is in /tmp/scratch-node-home-bind/hosthome/.agro/nodes, which holds the homes of docker nodes, and a node can write there — use a path outside it
+exit 1
+```
+
+The script then ran `agro harness list` with the current folder `sub` in the node home. The log holds this output and no exit code:
+
+```text
+agro: /tmp/scratch-node-home-bind/hosthome/.agro/nodes/scratch-default/sub is in /tmp/scratch-node-home-bind/hosthome/.agro/nodes, which holds the homes of docker nodes, and a node can write there — use a path outside it
+```
+
+`recreate`, `pause`, and `resume` keep the files. `destroy` keeps the folder, and the next `create` refuses the folder with content:
+
+```text
+$ (scratch-host) agro node recreate scratch-default --provider docker
+name: scratch-default
+status: running
+size: 2c/1g
+ssh host: -
+exit 0
+$ docker exec -u mifune scratch-default sh -c cat ~/host.txt ~/node.txt
+from-host
+from-node
+exit 0
+$ (scratch-host) agro node pause scratch-default --provider docker
+paused scratch-default
+exit 0
+$ (scratch-host) agro node resume scratch-default --provider docker
+resumed scratch-default
+exit 0
+$ (scratch-host) agro node destroy scratch-default --provider docker --yes
+destroyed scratch-default
+exit 0
+$ (scratch-host) sh -c cat /tmp/scratch-node-home-bind/hosthome/.agro/nodes/scratch-default/host.txt /tmp/scratch-node-home-bind/hosthome/.agro/nodes/scratch-default/node.txt
+from-host
+from-node
+exit 0
+$ (scratch-host) agro node create --provider docker --name scratch-default --profile base --memory 1g
+agro node create: the default home folder /tmp/scratch-node-home-bind/hosthome/.agro/nodes/scratch-default has content; mount it with --volume /tmp/scratch-node-home-bind/hosthome/.agro/nodes/scratch-default, or give another folder with --volume <folder>
+exit 1
+```
+
+`create` refuses a symbolic link at the path of the default folder:
+
+```text
+# symlinked default folder
+$ (scratch-host) agro node create --provider docker --name scratch-linked --profile base --memory 1g
+agro node create: the default home folder /tmp/scratch-node-home-bind/hosthome/.agro/nodes/scratch-linked is a symbolic link; give the real path with --volume <folder>
+exit 1
+```
+
+The transcript omits these parts of the log:
+
+- Four `agro harness install claude --host` commands exited with code 2 and the message `not an AGRO-equipped repo`. The current folder was no AGRO checkout, so these commands prove nothing about the refusal.
+- `agro tool setup t3-mobile enable` looked only below `/home/mifune`, not in the emulated home. The command thus did not reach the script of the node and proves nothing.
+- `agro harness install` with the current folder in the node home printed the same refusal as `agro harness list`.
+- `agro workspace list` found no workspace, and `find` found no `pwned` file. No command in this part reached a planted script.
+
+The script then removed the container `scratch-host` and the folder `/tmp/scratch-node-home-bind`. No scratch container and no scratch volume remains:
+
+```text
+$ docker ps -a --filter name=scratch- --format {{.Names}}
+exit 0
+$ docker volume ls --filter name=scratch- --format {{.Name}}
+exit 0
+```
+
+### Planted scripts outside a docker node
+
+This part used the code of commit `a38ca2ac` and no docker node. The container `scratch-host` had `AGRO_EXECUTION_TARGET=docker-compose`, so the CLI took the host path of each command. The script made the folder `/home/mifune/.agro/nodes/harness` with a `.git` folder and planted `link-providers.sh` and `tailscaled.sh` there. Each planted script writes `/home/mifune/pwned` and prints `PWNED`. The path `/home/mifune/link` is a link to that folder. `/home/mifune/plain` is a copy of the folder outside the tree, and each command ran from there.
+
+`agro harness install --host` and `agro tool setup t3-mobile enable` refuse the tree, and no planted script runs:
+
+```text
+$ (scratch-host) agro harness install claude --host --path /home/mifune/.agro/nodes/harness
+agro harness: /home/mifune/.agro/nodes/harness is in /home/mifune/.agro/nodes, which holds the homes of docker nodes, and a node can write there — use a path outside it
+exit 1
+$ (scratch-host) agro harness install claude --host --path /home/mifune/link
+agro harness: /home/mifune/link is in /home/mifune/.agro/nodes, which holds the homes of docker nodes, and a node can write there — use a path outside it
+exit 1
+# config.json records the node home as harnessRoot
+$ (scratch-host) agro harness install claude --host
+agro harness: /home/mifune/.agro/nodes/harness is in /home/mifune/.agro/nodes, which holds the homes of docker nodes, and a node can write there — use a path outside it
+exit 1
+$ (scratch-host) agro tool setup t3-mobile enable
+agro tool setup t3-mobile: tailscaled.sh not found at a harness root outside /home/mifune/.agro/nodes
+exit 1
+# workspaces/harness is a link into the tree
+$ (scratch-host) agro tool setup t3-mobile enable
+agro tool setup t3-mobile: tailscaled.sh not found at a harness root outside /home/mifune/.agro/nodes
+exit 1
+$ (scratch-host) agro workspace list
+No host workspace exists. Create one with `agro workspace create <name>`.
+exit 0
+$ (scratch-host) sh -c ls /home/mifune/pwned
+ls: cannot access '/home/mifune/pwned': No such file or directory
+exit 2
+```
+
+The control uses the same script in the copy outside the tree. The script runs there:
+
+```text
+# control: the same script in a checkout outside the tree
+$ (scratch-host) timeout 25 agro harness install claude --host --path /home/mifune/plain
+host workspace /home/mifune/plain
+PWNED
+installing Claude Code on the host…
+
+added 2 packages in 10s
+npm warn install-scripts 1 package has install scripts not yet covered by allowScripts:
+npm warn install-scripts   @anthropic-ai/claude-code@2.1.358 (postinstall: node -e "require('./install.cjs')")
+npm warn install-scripts
+npm warn install-scripts Run `npm install -g --allow-scripts=@anthropic-ai/claude-code` to allow these scripts once, or `npm config set allow-scripts=@anthropic-ai/claude-code --location=user` to allow them for all global installs.
+claude: installed at /home/mifune/.local — see https://github.com/mifunedev/agro/blob/main/docs/harnesses/claude-code.md for authentication
+Run Claude Code in the AGRO workspace: cd /home/mifune/plain && claude --permission-mode bypassPermissions
+exit 0
+$ (scratch-host) ls /home/mifune/pwned
+/home/mifune/pwned
+exit 0
+```
+
+The control covers `agro harness install --host`. No control ran for `t3-mobile`. The script then removed the container `scratch-host`.
+
 ## Limits of this evidence
 
 - No run used the CLI on a real host. The scratch container emulated host mode.
@@ -751,7 +930,9 @@ The script then removed the folder `/tmp/scratch-node-home-bind`.
 - No run made a workspace at the path of a deleted marker.
 - In the fifth run, the emulated host did not see the `.git` that the node wrote.
 - The third run compared the file names after `resume`, not the file contents.
-- The refusal of a node home in `agro harness install --host --workspace` did not run live. Only unit tests cover that refusal.
+- The refusal of `agro harness install --host` ran live with `--path` and with the recorded root, not with `--workspace` or with a linked default workspace. That run used a folder that the script made, not the home of a running node.
+- The sixth run used code from before the last fixes of round 5. Only unit tests cover the dangling link into the tree, the linked control folder, and the user home as the current folder of `npm` and `npx`.
+- `agro vendor` has no check of the nodes tree.
 - The second run did not repeat each check of the first run, and did not read the files in the fork.
 - The `harness` case used a folder with one file that the advisor wrote, not a checkout from `agro workspace create`.
 
