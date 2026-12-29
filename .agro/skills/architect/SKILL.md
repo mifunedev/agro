@@ -108,7 +108,9 @@ Prefer deleting an abstraction to growing a second one next to it.
 
 Durable architecture decisions live as a GitHub issue titled `ADR: <title>`
 (or `RFC: <title>`), moving through `Draft` → `Accepted` → `Superseded` labels.
-Put the architect brief in the issue body or an issue comment.
+This skill writes no issue and no comment. Propose the record: name the title,
+and give the brief as the text for the issue body or an issue comment. The
+operator or the implementation owner creates or updates the issue.
 
 Do not invent an architecture database, service, document taxonomy, decision
 directory, or per-skill decision store. Do not require a record for every
@@ -170,7 +172,7 @@ NONE | UPDATE <issue/RFC/ADR> | PROPOSE ADR: <title>
 |---|---|
 | Naming the decision and the options | Writing the implementation |
 | Recommending one option with tradeoffs | Opening branches, worktrees, or PRs |
-| Pointing a durable decision at an RFC/ADR issue | Creating a new decision store |
+| Proposing an RFC/ADR issue for a durable decision | Creating or updating the issue, or creating a new decision store |
 | Handing the accepted direction to `/prd` | Owning the build |
 
 `/architect` decides architecture. `/prd` turns the accepted direction into a
