@@ -128,3 +128,6 @@ None
 - The flag stops the Skill tool only. A file link still lets an agent do the steps. Dropped: the PR records the limit, and no skill uses such a link for flagged steps.
 - `audit/SKILL.md` and `audit/references/full.md` describe a locked log append. `audit-run.sh` prints one line to stderr. This text is older than this change. Dropped: it does not change a verdict.
 - A split moves a step but can break the callers of the old sequence. `/code-review` found eight such gaps, for example a default workflow that made `/delegate` skip the task setup. The two-reviewer audit checked side effects only and did not find them. Fixed in this PR.
+- A repair can open a new gap, so a review that runs only before the repairs is not sufficient. The second `/code-review` found six issues, and two reviews of the repair commits found five and six more. Fixed in this PR.
+- `FETCH_HEAD` changes on each fetch of any remote and on a failed fetch. Its time is evidence for one ref only when the file holds the line of that ref. Fixed in this PR.
+- A guard that moves from a script to skill text is weaker. `/audit-apply` has its argument checks in a script again. Fixed in this PR.

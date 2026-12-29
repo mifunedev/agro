@@ -11,6 +11,9 @@ Records: `evidence/review-a1/`, `review-b1/`, `review-a2/`, `review-b2/`.
 After the `/simplify` and `/code-review` repairs, the same reviewers checked the changed text again
 at `aa667746`. No classification, mode, or verdict changed. They found small text gaps, and the next
 commit repairs them.
+The second `/code-review` led to three more repair commits, `acecc247`, `0c1a142b`, and `69344c90`.
+They change audit, audit-apply, recover-execute, and delegate. The advisor read each diff: no
+classification, mode, or verdict changes. The two reviewers did not run again for these commits.
 
 | Skill | Classification | Mode | Verdict |
 |---|---|---|---|
