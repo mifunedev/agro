@@ -5,8 +5,8 @@ import { join } from "node:path";
 import {
   assertWorkspaceName,
   defaultHarnessRoot,
+  findNodeHomeMarker,
   hostConfigPath,
-  isNodeHome,
   makeNodeHome,
   nodeHomeMarker,
   readHostConfig,
@@ -374,14 +374,16 @@ describe("host folders", () => {
   it.each([true, false])("marks a node home next to the folder (folder exists: %s)", (exists) => {
     const folder = join(makeTemp("node-home-"), "workspaces", "alpha");
     if (exists) mkdirSync(folder, { recursive: true });
-    expect(isNodeHome(folder)).toBe(false);
+    expect(findNodeHomeMarker(folder)).toBeUndefined();
     makeNodeHome(folder);
     expect(nodeHomeMarker(`${folder}/`)).toBe(`${folder}.node-home`);
     expect(readFileSync(`${folder}.node-home`, "utf8")).toBe("");
     expect(readHostPath(folder)).toMatchObject({ folder: true, empty: true });
-    expect(isNodeHome(folder)).toBe(true);
+    expect(findNodeHomeMarker(folder)).toBe(`${folder}.node-home`);
     rmSync(folder, { recursive: true });
-    expect(isNodeHome(folder)).toBe(false);
+    expect(findNodeHomeMarker(join(folder, "sub"))).toBe(`${folder}.node-home`);
+    makeNodeHome(folder);
+    expect(readHostPath(folder)).toMatchObject({ folder: true, empty: true });
   });
 
   it("makes no folder when it cannot write the marker", () => {

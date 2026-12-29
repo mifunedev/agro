@@ -1626,9 +1626,9 @@ selects the home:
 
 Before `create` makes or mounts the default folder, it writes the empty marker
 file `<folder>.node-home` next to the folder. The node cannot change the marker,
-because the marker is outside the mounted folder. While the folder and the marker
-exist, `agro workspace create` and `agro harness install --host` refuse the
-folder and each path below it, and `agro workspace list` omits it. This check
+because the marker is outside the mounted folder. While the marker exists,
+`agro workspace create` and `agro harness install --host` refuse the folder and
+each path below it, and `agro workspace list` omits it. This check
 stops `agro harness install` from running a script of the node on the host.
 `create` writes no marker for a folder in `--volume`.
 
@@ -1716,10 +1716,9 @@ The host folder has this lifecycle:
   because the default folder has content.
 - `--keep-volume` has no effect on the host folder of a brain. For a hand or a
   base, `--keep-volume` exits 1.
-- No verb deletes the marker when it destroys a node.
-- To delete the data, destroy the node, then remove the folder and its marker
-  `<folder>.node-home` on the host. The deletion is permanent. A marker without
-  a folder blocks no command.
+- No verb deletes the marker. The marker blocks the path until you delete the file.
+- To delete the data, first destroy the node. Then remove the folder on the host,
+  and last the marker `<folder>.node-home`. The deletion is permanent.
 
 ## Apps and domains: `agro app` and `agro domain`
 

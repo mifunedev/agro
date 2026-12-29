@@ -2273,7 +2273,7 @@ describe("agro node with the home in a host folder", () => {
     expect(h.stdout()).not.toContain("home volume:");
   });
 
-  it.each([true, false])("marks the default folder as a node home before a container mounts it, and destroy keeps both (folder exists: %s)", async (exists) => {
+  it.each(["folder", "marker", "nothing"])("marks the default folder as a node home before a container mounts it, and destroy keeps both (%s exists)", async (existing) => {
     const r = fakeDocker({ hands: [] });
     const markedAtRun: boolean[] = [];
     const run: LifecycleRunner = (cmd, args, opts) => {
@@ -2282,7 +2282,8 @@ describe("agro node with the home in a host folder", () => {
     };
     const h = harness(run);
     const folder = h.homeFolder("alpha");
-    if (exists) mkdirSync(folder);
+    if (existing === "folder") mkdirSync(folder);
+    if (existing === "marker") writeFileSync(`${folder}.node-home`, "");
     expect(await runHands(CREATE, h.io, h.deps)).toBe(0);
     expect(markedAtRun).toEqual([true, true]);
     const made = harness(fakeDocker({ hands: [{ ...ALPHA, hostFolder: folder }] }).run);

@@ -3,13 +3,11 @@ import {
   accessSync,
   constants,
   existsSync,
-  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
   realpathSync,
   renameSync,
-  rmSync,
   statSync,
   unlinkSync,
   writeFileSync,
@@ -125,16 +123,10 @@ export function nodeHomeMarker(path: string): string {
   return `${resolve(path)}.node-home`;
 }
 
-export function isNodeHome(path: string): boolean {
+export function findNodeHomeMarker(path: string): string | undefined {
   const folders = withAncestors(resolve(path));
   const nearest = folders.find((folder) => existsSync(folder)) ?? "/";
-  return [...folders, ...withAncestors(realpathSync(nearest))].some((folder) => existsSync(folder) && existsSync(nodeHomeMarker(folder)));
-}
-
-export function removeStaleNodeHomeMarkers(path: string): void {
-  for (const folder of withAncestors(resolve(path))) {
-    if (lstatSync(folder, { throwIfNoEntry: false }) === undefined) rmSync(nodeHomeMarker(folder), { force: true });
-  }
+  return [...folders, ...withAncestors(realpathSync(nearest))].map(nodeHomeMarker).find((marker) => existsSync(marker));
 }
 
 function withAncestors(path: string): string[] {

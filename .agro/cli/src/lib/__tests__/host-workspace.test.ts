@@ -146,7 +146,7 @@ describe("the home of a docker node", () => {
     const runner = fakeRunner();
 
     expect(() => ensureHostWorkspace(root, runner.run)).toThrow(
-      `${root} belongs to the home of a docker node — choose another name or path`,
+      `${root} belongs to the home of a docker node — choose another name or path; if that node and its folder no longer exist, delete ${marker}`,
     );
     expect(runner.calls).toEqual([]);
     expect(existsSync(marker)).toBe(true);
@@ -176,63 +176,55 @@ describe("the home of a docker node", () => {
   });
 
   it("is refused by resolveExistingWorkspace, also through a link", () => {
-    const { stateHome, root, env } = nodeHome("alpha");
+    const { stateHome, root, marker, env } = nodeHome("alpha");
     const link = join(stateHome, "link");
     symlinkSync(root, link);
 
     for (const path of [root, `${root}/`, link]) {
       const resolved = resolveExistingWorkspace("agro", path, env, stateHome);
       expect(!resolved.ok && resolved.refusal).toContain(
-        `agro harness: ${resolve(path)} belongs to the home of a docker node — choose another name or path\n`,
+        `agro harness: ${resolve(path)} belongs to the home of a docker node — choose another name or path; if that node and its folder no longer exist, delete ${marker}\n`,
       );
     }
   });
 
-  it("no longer blocks the name when the folder is gone", () => {
-    const { stateHome, root, marker, env } = nodeHome("alpha");
-    rmSync(root, { recursive: true });
-
-    const resolved = resolveExistingWorkspace("agro", root, env, stateHome);
-    expect(!resolved.ok && resolved.refusal).toContain(`no AGRO workspace at ${root}`);
-    expect(ensureHostWorkspace(root, fakeRunner().run)).toEqual({ root, action: "cloned" });
-    expect(existsSync(marker)).toBe(false);
-    expect(listHostWorkspaces(env, stateHome)).toEqual(["alpha"]);
-    expect(resolveExistingWorkspace("agro", root, env, stateHome)).toEqual({ ok: true, root });
-  });
-
-  it("no longer blocks a path below the folder when the folder is gone", () => {
-    const { stateHome, root: gone, marker, env } = nodeHome("foo");
-    rmSync(gone, { recursive: true });
-    const root = join(gone, "sub");
-
-    expect(ensureHostWorkspace(root, fakeRunner().run)).toEqual({ root, action: "cloned" });
-    expect(existsSync(marker)).toBe(false);
-    expect(ensureHostWorkspace(root, fakeRunner().run)).toEqual({ root, action: "reused" });
-    expect(resolveExistingWorkspace("agro", root, env, stateHome)).toEqual({ ok: true, root });
-  });
-
-  it("keeps the marker of an existing folder above a missing path with a stale marker", () => {
-    const { root, marker } = nodeHome("foo");
-    const stale = join(root, "gone.node-home");
-    writeFileSync(stale, "");
+  it.each(["alpha", "alpha/sub"])("stays refused at %s without its folder until the marker is deleted", (path) => {
+    const { stateHome, root: folder, marker, env } = nodeHome("alpha");
+    rmSync(folder, { recursive: true });
+    const root = join(stateHome, "workspaces", path);
     const runner = fakeRunner();
 
-    expect(() => ensureHostWorkspace(join(root, "gone", "sub"), runner.run)).toThrow("belongs to the home of a docker node");
+    expect(() => ensureHostWorkspace(root, runner.run)).toThrow(marker);
+    const resolved = resolveExistingWorkspace("agro", root, env, stateHome);
+    expect(!resolved.ok && resolved.refusal).toContain(marker);
     expect(runner.calls).toEqual([]);
-    expect([existsSync(marker), existsSync(stale)]).toEqual([true, true]);
+    expect([existsSync(folder), existsSync(marker)]).toEqual([false, true]);
+
+    rmSync(marker);
+    expect(ensureHostWorkspace(root, runner.run)).toEqual({ root, action: "cloned" });
+    expect(resolveExistingWorkspace("agro", root, env, stateHome)).toEqual({ ok: true, root });
   });
 
-  it.each(["alpha", "alpha/sub"])("keeps the marker next to a dangling link after a create at %s", (path) => {
-    const workspaces = makeTemp();
-    symlinkSync(join(workspaces, "unmounted"), join(workspaces, "alpha"));
-    const marker = join(workspaces, "alpha.node-home");
-    writeFileSync(marker, "");
+  it("stays refused when the folder returns after a refused create below it", () => {
+    const { stateHome, root, marker, env } = nodeHome("alpha");
+    rmSync(root, { recursive: true });
+    expect(() => ensureHostWorkspace(join(root, "sub"), fakeRunner().run)).toThrow(marker);
+    mkdirSync(join(root, "sub", ".git"), { recursive: true });
 
-    try {
-      ensureHostWorkspace(join(workspaces, path), fakeRunner(128).run);
-    } catch (error) {
-      expect(error).toBeInstanceOf(Error);
+    for (const path of [root, join(root, "sub")]) {
+      expect(() => ensureHostWorkspace(path, fakeRunner().run)).toThrow(marker);
+      expect(resolveExistingWorkspace("agro", path, env, stateHome).ok).toBe(false);
     }
+  });
+
+  it.each(["alpha", "alpha/sub"])("is refused behind a dangling link at %s", (path) => {
+    const { stateHome, root, marker } = nodeHome("alpha");
+    rmSync(root, { recursive: true });
+    symlinkSync(join(stateHome, "unmounted"), root);
+    const runner = fakeRunner();
+
+    expect(() => ensureHostWorkspace(join(stateHome, "workspaces", path), runner.run)).toThrow(marker);
+    expect(runner.calls).toEqual([]);
     expect(existsSync(marker)).toBe(true);
   });
 });
