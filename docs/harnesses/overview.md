@@ -72,7 +72,7 @@ agro harness uninstall opencode           # sandbox if running, else the host re
 agro harness uninstall opencode --force   # host removal with no record, from ~/.local
 ```
 
-Each catalog entry has a `kind`. `installable` harnesses install through the verb. `npx` fetches an `on-demand` harness (T3 Code) at each run; AGRO never installs it. An install persists because the home volume persists. `agro node destroy <name>` removes that volume, and the install with it.
+Each catalog entry has a `kind`. `installable` harnesses install through the verb. `npx` fetches an `on-demand` harness (T3 Code) at each run; AGRO never installs it. An install persists because the home persists. `agro node destroy <name>` removes a home volume, and the install with it. The command keeps [a home in a host folder](../lifecycle-commands.md#the-home-of-a-docker-node).
 
 ## Supported agents
 

@@ -8,8 +8,14 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+### Added
+
+- Accept an absolute host path in `agro node create --provider docker --volume` to use an existing host folder as the home of the node ([#1893](https://github.com/mifunedev/agro/pull/1893)).
+- Add `--allow-host-home` to `agro node create --provider docker` to permit a whole host home in `--volume` ([#1893](https://github.com/mifunedev/agro/pull/1893)).
+
 ### Changed
 
+- **BREAKING:** Put the home of a new docker node on the host in `~/.agro/workspaces/<name>`; `destroy` keeps the folder; existing nodes keep their volumes ([#1893](https://github.com/mifunedev/agro/pull/1893)).
 - **BREAKING:** Rename the `/builder` skill to `/skill-builder`; `agro update` removes the old `skills/builder/` folder ([#1878](https://github.com/mifunedev/agro/pull/1878)).
 - Add specification limits, a pinned validator, trigger tests, output tests, script rules, and instruction patterns to `/skill-builder` ([#1876](https://github.com/mifunedev/agro/pull/1876)).
 - **BREAKING:** Start `/release` and `/validate-agro` by hand; an agent cannot start these two skills ([#1887](https://github.com/mifunedev/agro/pull/1887)).

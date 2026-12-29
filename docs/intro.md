@@ -16,7 +16,7 @@ working after you disconnect.
 - **One CLI.** `agro` creates, starts, stops, and removes each sandbox.
 - **A clean host.** The host needs Docker, Git, and Node.js ≥ 22. Node runs the
   `agro` CLI only. See [Installation](installation.md#prerequisites).
-- **A persistent home.** Logins, tools, and the workspace live in one volume
+- **A persistent home.** Logins, tools, and the workspace live in one home
   that survives a restart.
 - **Shared procedures.** Skills and hooks in `.agro/` serve every harness.
 - **Opt-in access.** SSH, the host Docker socket, Cloudflared tunnels, and Slack
@@ -32,9 +32,10 @@ working after you disconnect.
 
 The agent in the first Herdr pane at `/home/mifune/harness` is the
 orchestrator. The orchestrator manages git, the sandbox lifecycle, and the
-shared agent setup. `agro node pause <name>` keeps the home volume. `agro node destroy <name>` deletes the
-home volume, and it asks before it runs. See
-[Lifecycle commands](lifecycle-commands.md).
+shared agent setup. `agro node pause <name>` keeps the home. `agro node destroy <name>` asks before
+it runs. It deletes a home volume and keeps a home in a host folder, the default
+for a new docker node on the host. See
+[The home of a docker node](lifecycle-commands.md#the-home-of-a-docker-node).
 
 For recurring work, use the native loop of your coding harness, for example
 Claude Code `/loop`.

@@ -117,6 +117,7 @@ Write a console node index without `#`; an unquoted `#7` starts a shell comment.
    `--spec` applies only to console nodes and docker nodes. The `exedev` provider refuses `--spec`.
    Installed help states the CPUs, the memory, and the default of each `--spec` value.
    The docker provider refuses a create or fork above 75% of the host memory.
+   For the home of a docker node, follow [Select the home of a docker node](#select-the-home-of-a-docker-node).
    If the console free tier does not offer the requested spec, the CLI creates `n4`.
    The CLI then prints `spec <spec> is not in the free tier; creating n4`.
    If `n4` is too small for the task, report the fallback to the operator.
@@ -150,6 +151,20 @@ Write a console node index without `#`; an unquoted `#7` starts a shell comment.
    ```bash
    agro node fetch <node> --project <owner>/<repo>
    ```
+
+### Select the home of a docker node
+
+[The home of a docker node](../../../../docs/lifecycle-commands.md#the-home-of-a-docker-node) owns the rules.
+
+- On the host, `agro node create --provider docker` without `--volume` uses the host folder `${AGRO_HOME:-~/.agro}/workspaces/<name>`.
+  The CLI makes a missing folder and refuses a folder with content.
+- In a brain container without `--volume`, and for each `fork`, the home is the named volume `<name>_workspace`.
+- `--volume <volume>` mounts an existing volume. `--volume <absolute path>` mounts an existing folder on the Docker host.
+- Add `--allow-host-home` only on an explicit operator request for that path. The node can then change each file in the host home.
+  If the CLI refuses a whole host home, stop and report the refusal to the operator.
+- If the CLI prints a `chown` command, report the command to the operator. Do not run the command.
+- No verb deletes a host folder. After a destroy, report the folder path to the operator. Do not delete the folder.
+  The next create with that name needs `--volume <folder>`.
 
 ### Put a project on an existing node
 
@@ -298,7 +313,7 @@ Account for each node created, forked, or enrolled for this task.
 
 ## Cleanup
 
-**Warning:** `--yes` skips the typed name of a brain. The destroy then deletes the brain home volume with the logins and the projects in it.
+**Warning:** `--yes` skips the typed name of a brain. The destroy then deletes the brain home volume with the logins and the projects in it. A home in a host folder stays.
 
 Run `agro node list` and read `PROFILE` before each destroy. On a docker node, use `--yes` only when `PROFILE` shows `base` or `hand`.
 
