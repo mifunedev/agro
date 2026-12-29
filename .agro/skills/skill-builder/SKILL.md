@@ -7,9 +7,8 @@ description: |
   SKILL.md, slash command, workflow, coding standard, or reusable procedure; or when
   the operator wants agents to stop repeating a mistake, follow a project convention
   without a reminder, or do a recurring job the same way each time, even if the
-  operator names no artifact. Do NOT trigger to audit existing skills for stale or
-  broken content (use /audit skills), to plan a feature (use /prd), or to score an
-  artifact against a rubric (use /grade).
+  operator names no artifact. Do NOT trigger to plan a feature (use /prd), or to score
+  an artifact against a rubric (use /grade).
 argument-hint: "<name-or-request>"
 allowed-tools: Read Write Edit Glob Grep Bash
 ---
@@ -65,28 +64,21 @@ Count the effects with these rules:
   skill, the effects of the other parts do not count.
 - Do not count a handoff. In a handoff, the skill ends its work or names another skill as
   the owner of the next step, and does not run the named skill.
-- An instruction to put text in an issue, a PR, or a comment is a step.
+- A step that creates, edits, or closes an issue, a PR, or a comment counts. A sentence
+  about where text belongs does not.
 - A request to a service that stores nothing is not a post to a service.
 
-**A skill with one side effect or more sets `disable-model-invocation: true`. A skill
-without a side effect does not set the field.** Only the exception and the rule for
-existing skills below change this result. A confirmation step, a narrow `allowed-tools`,
-or the value of automatic loading does not change it. Without the field, the model can load
-the skill and start the side effect with no operator request. If the guidance also needs
-automatic loading, report a split into two skills as an open decision.
+Set `disable-model-invocation: true` when a wrong start causes an external or irreversible
+effect, and nothing in the skill stops that effect first. A required argument, an explicit
+operator request, or a confirmation before the effect is such a stop. If another skill or
+an unattended session must start the skill, keep the skill automatic and gate the effect
+inside the skill. `escalate` is an example.
 
-The only exception is `escalate`. It stays automatic although it posts to a service,
-because an unattended session must reach the operator and no operator is present to type
-`/escalate`.
-
-For an existing skill, apply the rule when the edit adds a side effect or removes the last
-one. Otherwise keep the current mode, or set the mode that the operator requests. Before
-you change an existing skill to manual-only, search for each skill or workflow that starts
-it. The Skill tool refuses a manual-only skill for the main session, a caller skill, and a
-subagent. If another skill or an unattended workflow must start the skill, keep it
-automatic and report an open decision. Report each change of mode. If the final mode lets
-the model start a side effect, name the side effect as an open decision, not as a failed
-check.
+For an existing skill, apply the rule when the edit adds, removes, or gates a side effect.
+Otherwise keep the current mode, or set the mode that the operator requests. Before you
+change an existing skill to manual-only, search for each skill or workflow that starts it.
+The Skill tool refuses a manual-only skill for the main session, a caller skill, and a
+subagent. Report each change of mode.
 
 ## Protocol
 
@@ -124,7 +116,8 @@ Before editing, state internally:
 - the repository-specific behavior, and the inspected file that proves each part;
 - each side effect that the skill causes directly, through a script, or through a skill
   that it runs. Read the called part. Include a single step inside guidance.
-  § Side-effect rule defines what counts. If the list is not empty, read
+  § Side-effect rule defines what counts. For each side effect, name the stop before
+  the effect, or none. If the list is not empty, read
   `references/side-effects.md` now.
 
 Ask a question only when unresolved ambiguity would materially change the skill or

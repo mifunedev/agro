@@ -128,37 +128,14 @@ worktree, and `git checkout` of the branch fails in each other checkout. Search
 the worktrees before you decide that `prd.json` is missing and before you check
 out the branch:
 
-```bash
-slug='<slug>'
-plan=".agro/tasks/$slug/prd.json"
-known=$(jq -r '.branchName // empty' "$plan" 2>/dev/null)
-git worktree list --porcelain | while read -r key value; do
-  if [ "$key" = worktree ]; then dir=$value; fi
-  if [ "$key" != branch ]; then continue; fi
-  held=${value#refs/heads/}
-  planned=$( (cat "$dir/$plan" 2>/dev/null || git show "$held:$plan" 2>/dev/null) | jq -r '.branchName // empty' 2>/dev/null)
-  found=
-  if [ -n "$known" ]; then
-    if [ "$known" = "$held" ]; then found=task; fi
-  elif [ "$planned" = "$held" ]; then found=task
-  elif echo "$held" | grep -Eq "^[^/]+/[0-9]+-$slug\$"; then found=branch
-  fi
-  if [ -n "$found" ] && [ ! -d "$dir" ]; then found="$found missing-path"; fi
-  if [ -n "$found" ]; then echo "$found: $held $dir"; fi
-done
-```
-
-If `prd.json` in the current checkout names a branch, only a worktree that holds
-exactly that branch matches. Otherwise, a `task` line means that `prd.json` of
-the worktree names its branch, and a `branch` line matches only the slug.
-If a `task` line exists, ignore the `branch` lines. Then use the remaining lines:
-
-- One line: the path is the task checkout. Read `prd.json` there, and do all
-  steps for the task branch there without a checkout.
-- One line with `missing-path`: stop the setup. Tell the operator the path, and
-  ask the operator to repair or prune the worktree.
-- More than one line: ask the operator which branch holds the task.
-- No line: the current checkout is the task checkout.
+1. Run `git worktree list --porcelain`.
+2. Find the worktree that holds `branchName` of `prd.json`. If `prd.json` is
+   missing in the current checkout, find a branch that ends in `/<N>-<slug>`.
+3. If more than one worktree matches, or the path of the match is missing, ask
+   the operator and stop the setup.
+4. If one worktree matches, that worktree is the task checkout. Read `prd.json`
+   there, and do all steps for the task branch there without a checkout.
+5. If no worktree matches, the current checkout is the task checkout.
 
 ## Set up the task
 

@@ -14,7 +14,7 @@ A step in two classes gets both treatments.
 
 ## Frontmatter
 
-An example:
+An example of a skill that deploys with no stop before the effect:
 
 ```yaml
 ---

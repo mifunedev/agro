@@ -25,9 +25,6 @@ an unchanged version gives a clean, green no-op run.
 One release produces, from one build and one commit:
 
 - The canonical npm package `@mifune/agro` (the `agro` executable, from `.agro/cli`).
-  The `@mifune/agro` shim source remains at `.agro/cli/legacy/` and
-  already-published shim versions remain on the registry. The release path does
-  not publish, wait for, or deprecate the shim.
 - Two immutable GHCR tags: `ghcr.io/mifunedev/agro:<version>` and
   `ghcr.io/mifunedev/agro:sha-<sha>`, then `latest`
   (`.agro/scripts/promote-release-latest.sh`).
@@ -41,15 +38,15 @@ One release produces, from one build and one commit:
 
 ## Version sites
 
-A release cut bumps the canonical version in two places, and `version-parity.sh`
-fails the build when they drift:
+A release cut bumps the canonical version in two places:
 
 1. `package.json` (root).
 2. `.agro/cli/package.json` and `.agro/cli/package-lock.json`.
 
-The retained shim at `.agro/cli/legacy/package.json` keeps its own `version` and
-an exact `@mifune/agro` pin that equals that shim version. The shim version does
-not have to match a later canonical version.
+`.agro/scripts/__tests__/version-parity-contract.test.ts` fails CI when the two
+`package.json` versions differ or when `CHANGELOG.md` has no dated heading for the
+version. The test does not read `package-lock.json`. `release.yml` runs the same CI
+before it reserves the version.
 
 ## Operator prerequisites this repository cannot verify
 

@@ -97,7 +97,9 @@ tunnel.
 ## Stable hostname path
 
 For durable public URLs, do not invent a separate access layer. Use Cloudflare's
-named tunnel flow and store credentials in the existing `~/.cloudflared` volume:
+named tunnel flow and store credentials in `~/.cloudflared`. The home mount in
+`.devcontainer/docker-compose.yml` (the `workspace` volume by default) persists that
+directory:
 
 ```bash
 cloudflared tunnel login
