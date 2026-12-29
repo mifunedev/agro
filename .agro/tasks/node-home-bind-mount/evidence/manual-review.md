@@ -15,13 +15,15 @@
 | Node-home marker: `agro workspace list` omits the folder, `agro workspace create` refuses it | pass in an emulated host, second run |
 | `resume` with a missing folder | exit 1 and no new folder, in an emulated host, third run |
 | `resume` after the folder returns | pass in an emulated host, third run |
+| `resume` of a paused node with a missing folder | pass in an emulated host, fourth run |
+| `resume` in a brain container through an absolute symlink | pass, fourth run |
 | Symlink to a used folder in `--volume` | refused, exit 1, in an emulated host, third run |
 | Default in a brain container | named volume, as before |
 | Refusals | each case exits 1 |
 
 ## Setup
 
-- The first run used the CLI code of commit `e5ae3ab9`. The second run used the CLI code of commit `ebb47b77`. The third run used the CLI code of commit `dee1f362`. The advisor built each one in the task worktree.
+- The first run used the CLI code of commit `e5ae3ab9`. The second run used the CLI code of commit `ebb47b77`. The third run used the CLI code of commit `dee1f362`. The fourth run used the CLI code of commit `43a607eb`. The advisor built each one in the task worktree.
 - Each section before "Second run after the review repairs" shows the first run, except Reproduction.
 - The advisor ran the CLI in a brain container with the Docker socket. The Docker host is Docker Desktop on WSL2, server 29.9.3.
 - `host` in a transcript is a root helper container that mounts `/tmp` of the Docker host. The "host side" is that view.
@@ -35,6 +37,7 @@ The transcripts copy commands, outputs, and exit codes from the logs, with these
 - The text marks each trimmed listing with `[trimmed]`.
 - The Reproduction section uses the results that the advisor recorded before the runs. Its transcript is not from the run logs.
 - The log holds the output of `docker inspect` but not its command. A line that starts with `#` marks that output.
+- In the fourth run, a line that starts with `#` states a step of the script that the log does not hold.
 
 ## Reproduction
 
@@ -579,6 +582,87 @@ $ docker volume ls --filter name=scratch- --format {{.Name}}
 exit 0
 ```
 
+## Fourth run after the last repairs
+
+This run used the code of commit `43a607eb`. The emulated host had the same setup as in the third run.
+
+The fix for a stale marker of a parent folder and the fix for a dangling symlink have unit tests only. This run did not cover these two fixes.
+
+### Resume in the emulated host
+
+A paused node resumes while its folder is missing. After `docker stop`, `resume` exits 1 and names the missing folder. After the folder returns, `resume` starts the node:
+
+```text
+$ (scratch-host) agro node create --provider docker --name scratch-default --profile base --memory 1g
+name: scratch-default
+status: running
+size: 2c/1g
+ssh host: -
+home folder: /tmp/scratch-node-home-bind/hosthome/.agro/workspaces/scratch-default
+exit 0
+# the script moved the folder scratch-default to /tmp/scratch-node-home-bind/hosthome/moved
+$ docker pause scratch-default
+scratch-default
+exit 0
+$ (scratch-host) agro node resume scratch-default --provider docker
+resumed scratch-default
+exit 0
+$ docker inspect scratch-default --format {{.State.Status}}
+running
+exit 0
+# the script ran docker stop on scratch-default
+$ (scratch-host) agro node resume scratch-default --provider docker
+agro node resume: the home folder /tmp/scratch-node-home-bind/hosthome/.agro/workspaces/scratch-default of hand scratch-default is missing on the host
+exit 1
+# the script moved the folder back
+$ (scratch-host) agro node resume scratch-default --provider docker
+resumed scratch-default
+exit 0
+$ (scratch-host) agro node destroy scratch-default --provider docker --yes
+destroyed scratch-default
+exit 0
+```
+
+### Resume in a brain container through an absolute symlink
+
+After `agro node pause` stops the node, the script replaces the old path of the folder with an absolute symlink. `resume` starts the node, and the node reads the file `node.txt`. `destroy` keeps the file:
+
+```text
+$ agro node create --provider docker --name scratch-bind --profile base --memory 1g --volume /tmp/scratch-node-home-bind/home
+name: scratch-bind
+status: running
+size: 2c/1g
+ssh host: -
+home folder: /tmp/scratch-node-home-bind/home
+exit 0
+$ docker exec -u mifune scratch-bind sh -c echo from-node > ~/node.txt
+exit 0
+$ agro node pause scratch-bind --provider docker
+paused scratch-bind
+exit 0
+# the script moved the folder to /tmp/scratch-node-home-bind/real and made /tmp/scratch-node-home-bind/home an absolute symlink to it
+$ agro node resume scratch-bind --provider docker
+resumed scratch-bind
+exit 0
+$ docker exec -u mifune scratch-bind cat /home/mifune/node.txt
+from-node
+exit 0
+$ agro node destroy scratch-bind --provider docker --yes
+destroyed scratch-bind
+exit 0
+# the script read /tmp/scratch-node-home-bind/real/node.txt on the host side
+from-node
+```
+
+The script then removed the container `scratch-host` and the folder `/tmp/scratch-node-home-bind`. The transcript omits the output of these two steps. [trimmed] No scratch container and no scratch volume remains:
+
+```text
+$ docker ps -a --filter name=scratch- --format {{.Names}}
+exit 0
+$ docker volume ls --filter name=scratch- --format {{.Name}}
+exit 0
+```
+
 ## Limits of this evidence
 
 - No run used the CLI on a real host. The scratch container emulated host mode.
@@ -589,6 +673,7 @@ exit 0
 - The note about a home folder that the caller cannot read did not run live.
 - The `NEEDS-IMAGE` texts did not run live.
 - No run restarted a node through Docker itself with a missing folder.
+- The fix for a stale marker of a parent folder and the fix for a dangling symlink did not run live. Only unit tests cover these fixes.
 - The third run compared the file names after `resume`, not the file contents.
 - The refusal of a node home in `agro harness install --host --workspace` did not run live. Only unit tests cover that refusal.
 - The second run did not repeat each check of the first run, and did not read the files in the fork.
