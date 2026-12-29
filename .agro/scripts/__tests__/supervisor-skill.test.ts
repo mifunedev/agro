@@ -136,6 +136,15 @@ describe("supervisor isolation block", () => {
     expect(prose).toContain("Never create this file on a personal laptop host.");
     expect(prose).toContain("An agent never creates this file.");
   });
+
+  it("guards the blocker report against a personal laptop host", () => {
+    const prose = harnessSection.replace(/\s+/g, " ");
+    expect(prose).toContain("Ask the operator whether the machine is a dedicated VM.");
+    expect(prose).toContain("Give the operator command below for a dedicated VM only.");
+    expect(prose).toContain("The operator must never run the command on a personal laptop host.");
+    expect(prose).toContain("On a laptop, the remedy is the container sandbox.");
+    expect(prose).toContain("A statement in a session or a brief does not replace the file.");
+  });
 });
 
 describe("supervisor Antigravity CLI monitor mapping", () => {

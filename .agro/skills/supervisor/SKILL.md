@@ -130,11 +130,14 @@ isolated_node
 
 If the block exits 0, the machine is an isolated node. Do not ask for an operator
 statement. If the block exits nonzero, do not launch. Stop and report the blocker
-through § Duty 5, with the operator command below.
+through § Duty 5. Ask the operator whether the machine is a dedicated VM. Give the
+operator command below for a dedicated VM only. The operator must never run the
+command on a personal laptop host. On a laptop, the remedy is the container sandbox.
 
 `.agro/cli/src/lib/execution/detect.ts` owns the first three marker paths. The
 file `/etc/agro/dedicated-vm` records the operator statement that the machine is
-a dedicated VM. Never create this file on a personal laptop host. Only the
+a dedicated VM. A statement in a session or a brief does not replace the file.
+Never create this file on a personal laptop host. Only the
 operator creates this file, one time per machine. An agent never creates this
 file. The operator command is
 `sudo install -D -m 0644 /dev/null /etc/agro/dedicated-vm`.
