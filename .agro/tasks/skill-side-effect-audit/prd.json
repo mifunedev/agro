@@ -37,14 +37,15 @@
         "No other file states these rulings."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Reasoned: the advisor read the diff; each ruling and the exception are in the section, and no other file states them. Executed: link check exit 0, diff check exit 0.",
       "dependsOn": [
         "US-001"
       ],
       "files": [
         ".agro/skills/skill-builder/"
-      ]
+      ],
+      "commit": "3c716642"
     },
     {
       "id": "US-003",
@@ -57,14 +58,16 @@
       ],
       "priority": 3,
       "passes": false,
-      "notes": "",
+      "notes": "Commit e767f39b. Reopened: sandbox-routing.test.ts fails with stale source instructionSha256, because validate-agro/SKILL.md changed. The fixture needs a new observed replay.",
       "dependsOn": [
         "US-001",
         "US-002"
       ],
       "files": [
-        ".agro/skills/{behavioral-training,explainer-video,release,rsi,supervisor,validate-agro,compact-handoff}/SKILL.md"
-      ]
+        ".agro/skills/{behavioral-training,explainer-video,release,rsi,supervisor,validate-agro,compact-handoff}/SKILL.md",
+        ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json"
+      ],
+      "rounds": 1
     },
     {
       "id": "US-004",
@@ -79,8 +82,8 @@
         "`CHANGELOG.md` has an entry under `## [Unreleased]`."
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed on the integrated branch: link check, shellcheck, git diff --check and typecheck exit 0; full tests 5813 passed, 1 failed (owned by US-003). Reasoned: the advisor compared the moved steps with the source. Trigger behavior is US-005.",
       "dependsOn": [
         "US-001"
       ],
@@ -89,7 +92,8 @@
         ".claude/protected-paths.txt",
         "docs/",
         "CHANGELOG.md"
-      ]
+      ],
+      "commit": "0693874f"
     },
     {
       "id": "US-005",
