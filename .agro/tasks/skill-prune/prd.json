@@ -43,7 +43,8 @@
       ],
       "files": [
         ".agro/tasks/skill-prune/"
-      ]
+      ],
+      "commit": "148430be"
     },
     {
       "id": "US-003",
