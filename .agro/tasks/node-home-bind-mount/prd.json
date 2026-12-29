@@ -89,6 +89,5 @@
         ".agro/tasks/node-home-bind-mount/evidence/manual-review.md"
       ]
     }
-  ],
-  "blocked": "Paused for compaction by supervisor direction. Confirm three limits of the default ~/.agro/workspaces/<name>: (1) a create inside a brain container keeps the named volume, (2) fork makes a named volume, (3) create refuses a default folder with content, so a node named harness conflicts with the agro workspace checkout. Clear this field to resume at US-002."
+  ]
 }
