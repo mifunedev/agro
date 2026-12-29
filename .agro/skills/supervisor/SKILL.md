@@ -26,7 +26,9 @@ accountable for every owned advisor reaching that Definition of Done.
 
 Read the role boundary before any procedure.
 
-- Start or launch an advisor only on an explicit operator request.
+- Launch an advisor for the first time only on an explicit operator request. A
+  restart of an owned advisor needs no new request and follows the restart rules
+  of § Duty 1 and § Duty 3.
 - The supervisor writes no application code.
 - The supervisor reviews no code.
 - The supervisor changes no file the advisor owns.

@@ -123,7 +123,7 @@ Require all of the following before a release push:
 - Root `package.json` names the version to publish, `.agro/cli/package.json`
   matches it (`pnpm exec vitest run .agro/scripts/__tests__/version-parity-contract.test.ts`), and
   no `v<version>` tag exists yet. An unbumped push is a green no-op that publishes
-  nothing. A newly published `@mifune/agro` version is not required.
+  nothing.
 - `CHANGELOG.md` has a `## [<version>]` section matching that version (the
   workflow falls back to `[Unreleased]` when the section is absent).
 - The remote release branch is an ancestor of the source commit, so promotion is
@@ -185,7 +185,7 @@ gh run watch <run-id> --repo "$REPO" --exit-status
 After success, fetch tags and identify the SemVer tag pointing to the exact SHA,
 then verify the two immutable image tags, the canonical npm package, the release
 assets, and the GitHub Release. The tag carries the `v` prefix; the image tags
-do not. A newly published `@mifune/agro` version is not a release gate.
+do not.
 
 ```bash
 git fetch "$REMOTE" --tags
