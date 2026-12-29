@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "task/1888-skill-prune",
+  "description": "Prune the legacy skills by graded workflow alignment, and review the #1887 changes against the vision",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Freeze the rubric and record the baseline",
+      "description": "As an operator, I want a frozen rubric for workflow alignment so that each skill gets the same measure.",
+      "acceptanceCriteria": [
+        "`rubric.md` has 6 to 15 criteria, and the weights sum to 1.00.",
+        "`rubric.md` states the cutoff, and its commit is older than each score.",
+        "`evidence/scope.md` records the search of `ryaneggz/pages`.",
+        "`evidence/usage.md` records the use of each skill in the session records.",
+        "`grades.md` records the baseline round before the candidate round."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/tasks/skill-prune/"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "Grade the candidates and the fold",
+      "description": "As an operator, I want a score and a verdict for each candidate so that I can decide each removal.",
+      "acceptanceCriteria": [
+        "Each candidate has a score from at most 3 graders in 1 batch, and a verdict: keep or remove.",
+        "Each skill that #1887 created or changed has a score.",
+        "`grades.md` records a verdict for the `validate-agro` fold.",
+        "`reports.mjs` accepts each report that enters a mean."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/tasks/skill-prune/"
+      ]
+    },
+    {
+      "id": "US-003",
+      "title": "Review the changes of #1887 against the vision",
+      "description": "As an operator, I want a verdict for each change of #1887 so that no change adds machinery for its own sake.",
+      "acceptanceCriteria": [
+        "`vision-review.md` gives each change a verdict: aligned, revise, or revert.",
+        "Each verdict has a reason and `file:line` evidence.",
+        "`prd.json` has a `blocked` reason, and the branch has no edit outside `.agro/tasks/skill-prune/`."
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        ".agro/tasks/skill-prune/"
+      ]
+    },
+    {
+      "id": "US-004",
+      "title": "Remove langfuse and the approved skills",
+      "description": "As an agent, I want only the skills that support the default workflows so that the skill list stays small.",
+      "acceptanceCriteria": [
+        "Each approved skill folder is absent, and `langfuse` is absent.",
+        "No caller, doc, script, test, or manifest entry names a removed skill.",
+        "`bash .agro/scripts/link-providers.sh --check` exits 0.",
+        "`CHANGELOG.md` has an entry under `## [Unreleased]`."
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-003"
+      ],
+      "files": [
+        ".agro/skills/",
+        ".agro/skills.lock",
+        ".agro/manifest.json",
+        ".agro/scripts/",
+        ".claude/protected-paths.txt",
+        ".github/workflows/",
+        "docs/",
+        "README.md",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "US-005",
+      "title": "Apply the approved revisions of #1887",
+      "description": "As an operator, I want each approved revise or revert so that the kept skills match the vision.",
+      "acceptanceCriteria": [
+        "Each approved revise or revert is in the diff.",
+        "The diff has no unapproved change."
+      ],
+      "priority": 5,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-004"
+      ],
+      "files": [
+        ".agro/skills/",
+        ".agro/scripts/__tests__/"
+      ]
+    },
+    {
+      "id": "US-006",
+      "title": "Verify the result",
+      "description": "As a reviewer, I want executed evidence so that I can accept the PR with little reading.",
+      "acceptanceCriteria": [
+        "`pnpm run typecheck`, `pnpm run build`, and `pnpm run test` exit 0.",
+        "`evidence/manual-review.md` holds the commands and their observed output."
+      ],
+      "priority": 6,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-005"
+      ],
+      "files": [
+        ".agro/tasks/skill-prune/evidence/"
+      ]
+    }
+  ]
+}
