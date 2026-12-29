@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "bug/1883-slack-watcher-leak",
+  "description": "Bound the stale-ctx watcher of the Slack bridge supervisor to the bridge process.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Bound the stale-ctx watcher to the bridge process",
+      "description": "As an operator, I want the stale-ctx watcher to end with its bridge process so that bridge restarts do not consume the PID limit.",
+      "acceptanceCriteria": [
+        "D1: a test drives three or more bridge restarts. The test asserts at most one watcher pipeline afterward and none after supervisor exit. The test fails on the `development` script and passes on the fixed script. `evidence/manual-review.md` records both runs.",
+        "D2: a test writes one `ctx is stale` line to the stderr of the stub `pi`, and asserts that the stale file exists, that the bridge process ends, and that the supervisor starts the bridge again.",
+        "No test signals a process that the test did not start.",
+        "`shellcheck -S warning .devcontainer/client-slack-supervise.sh` exits 0.",
+        "`CHANGELOG.md` has one new entry under `## [Unreleased]` § Fixed.",
+        "Typecheck passes."
+      ],
+      "priority": 1,
+      "passes": true,
+      "commit": "3bc52d1ec7c7a69766b9aeb30f5f7da602b19fab",
+      "notes": "D1 executed: the new test file exits 1 (3 failed) with the origin/development script and exits 0 (3 passed) with the fixed script. D2 executed against a stub that does not copy pi 1.11.0; US-002 owns the real behavior. Foreign processes: reasoned from the pkill stub and the per-test marker. shellcheck -S warning executed: exit 0. CHANGELOG executed: one entry in the diff. Typecheck executed: exit 0. Full suite executed: 5811 passed, 8 skipped.",
+      "dependsOn": [],
+      "files": [
+        ".devcontainer/client-slack-supervise.sh",
+        ".agro/scripts/__tests__/slack-supervise-watcher.test.ts",
+        ".agro/scripts/__tests__/entrypoint.test.ts",
+        "CHANGELOG.md",
+        ".agro/tasks/slack-watcher-leak/evidence/manual-review.md"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "Restart the bridge after a stale-ctx exit of pi 1.11.0",
+      "description": "As an operator, I want the supervisor to restart the real bridge after a stale-ctx line so that Slack stays online.",
+      "acceptanceCriteria": [
+        "The D2 stub sets its process title to `pi` and exits 0 on SIGTERM. The D2 test fails on the script of commit 3bc52d1e and passes on the fixed script. `evidence/manual-review.md` records both runs.",
+        "The watcher reads a separate file that holds only the stderr of pi. The D2 test writes the stale-ctx error to that file through the stderr of the stub. The log still receives the stderr of pi.",
+        "A test writes chat text that quotes the full stale-ctx error to the log, and asserts that the bridge does not restart. The test fails on the script of commit 250ddfc6 and passes on the fixed script.",
+        "The signal test in slack-lock.test.ts waits for the removal of msg-bridge.lock before its assertions and its signal.",
+        "The watcher signals the bridge by its own PID. The script contains no `pkill -f`.",
+        "A stale-triggered exit with status 0 restarts the bridge. A clean exit with status 0 and no stale-ctx line stops the supervisor.",
+        "`shellcheck -S warning .devcontainer/client-slack-supervise.sh` exits 0.",
+        "Typecheck passes."
+      ],
+      "priority": 2,
+      "passes": true,
+      "commit": "2fdd95b4be816dc6dc87b1f0fb4792845226f3d8",
+      "notes": "D2 executed: the test exits 1 with the script of 3bc52d1e and exits 0 with the fixed script, against a stub with the title and SIGTERM behavior of pi 1.11.0. Stderr file executed: D2 sends the error through the stub stderr and finds it in the log. Quoted chat text executed: the test fails with the script of 250ddfc6 and passes with the fixed script. slack-lock wait executed: slack-lock.test.ts passes in the full suite. Own PID and no pkill -f executed: diff and entrypoint.test.ts assertion. Stale exit restarts and clean exit stops executed: same test file. shellcheck -S warning executed: exit 0. Typecheck executed: exit 0. Full suite executed: 5814 passed, 8 skipped. A real pi and the live gateway were not run.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".devcontainer/client-slack-supervise.sh",
+        ".agro/scripts/__tests__/slack-supervise-watcher.test.ts",
+        ".agro/scripts/__tests__/entrypoint.test.ts",
+        "CHANGELOG.md",
+        ".agro/tasks/slack-watcher-leak/evidence/manual-review.md",
+        ".agro/scripts/__tests__/slack-lock.test.ts"
+      ],
+      "rounds": 2
+    }
+  ],
+  "pr": 1884,
+  "reviewed": "2fdd95b4be816dc6dc87b1f0fb4792845226f3d8"
+}

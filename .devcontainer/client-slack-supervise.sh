@@ -9,6 +9,7 @@ BRIDGE_ENTRY="${BRIDGE_ENTRY:-$HARNESS/.pi/bridge/node_modules/pi-messenger-brid
 RECOVERY_ENTRY="${RECOVERY_ENTRY:-$HARNESS/.pi/bridge-recovery/index.ts}"
 SLACK_PROMPT_FILE="${SLACK_PROMPT_FILE:-$HARNESS/.pi/slack-prompt.md}"
 LOG="${LOG:-/tmp/client-slack-$BACKEND.log}"
+STDERR_LOG="$LOG.stderr"
 LOCK="$HOME/.pi/msg-bridge.lock"
 
 STATE_DIR="${GATEWAY_STATE_DIR:-$HOME/.pi/gateway}"
@@ -36,7 +37,7 @@ if [ "$BACKEND" = pi ]; then
   cleanup_supervisor() {
     if [ -n "${PI_PID:-}" ]; then kill "$PI_PID" 2>/dev/null || true; fi
     if [ -n "${HB:-}" ]; then kill "$HB" 2>/dev/null || true; pkill -P "$HB" 2>/dev/null || true; fi
-    if [ -n "${WD:-}" ]; then kill "$WD" 2>/dev/null || true; pkill -P "$WD" 2>/dev/null || true; fi
+    if [ -n "${WD:-}" ]; then kill "$WD" 2>/dev/null || true; fi
     slack_lock_release "$$"
   }
 
@@ -87,25 +88,21 @@ cap_log() {
   rm -f "$tmp" 2>/dev/null || true
 }
 
+cap_stderr_log() {
+  [ "$(stat -c %s "$STDERR_LOG" 2>/dev/null || echo 0)" -le "$LOG_MAX_BYTES" ] || : >"$STDERR_LOG"
+}
+
 while true; do
   LAUNCHES=$((LAUNCHES + 1))
   [ "$BACKEND" = pi ] && { rm -f "$LOCK" 2>/dev/null || true; }
   echo "[bridge-supervisor] launching $BACKEND bridge ($(date -u +%FT%TZ))" >>"$LOG"
   write_state
 
-  ( while true; do write_heartbeat; cap_log; sleep "$HEARTBEAT_INTERVAL"; done ) </dev/null >/dev/null 2>&1 &
+  ( while true; do write_heartbeat; cap_log; cap_stderr_log; sleep "$HEARTBEAT_INTERVAL"; done ) </dev/null >/dev/null 2>&1 &
   HB=$!
 
-  WD=""
+  stale_exit=0
   if [ "$BACKEND" = pi ]; then
-    ( tail -Fn0 "$LOG" 2>/dev/null \
-        | sed -u 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/\r//g' \
-        | grep -m1 'ctx is stale' >/dev/null 2>&1 \
-        && { echo "[bridge-supervisor] stale-ctx detected — restarting pi ($(date -u +%FT%TZ))" >>"$LOG"; \
-             date -u +%s >"$STALE_FILE" 2>/dev/null; \
-             pkill -f 'pi-messenger-bridge/dist/index.js'; } ) </dev/null >/dev/null 2>&1 &
-    WD=$!
-
     pi_args=(--extension "$BRIDGE_ENTRY" --extension "$RECOVERY_ENTRY" --append-system-prompt "$SLACK_PROMPT_FILE" --approve)
     if [ -n "${PI_SESSION:-}" ]; then
       pi_args+=(--session "$PI_SESSION")
@@ -113,11 +110,22 @@ while true; do
       pi_args+=(--continue)
     fi
 
-    pi "${pi_args[@]}" 2>>"$LOG" <&0 &
+    : >"$STDERR_LOG"
+    pi "${pi_args[@]}" 2>>"$STDERR_LOG" <&0 &
     PI_PID=$!
+
+    ( grep -m1 'This extension ctx is stale after session' < <(tail --pid="$PI_PID" -n +1 -F "$STDERR_LOG" 2>/dev/null \
+        | tee -a "$LOG") >/dev/null 2>&1 \
+        && { echo "[bridge-supervisor] stale-ctx detected — restarting pi ($(date -u +%FT%TZ))" >>"$LOG"; \
+             date -u +%s >"$STALE_FILE" 2>/dev/null; \
+             kill "$PI_PID"; exit 0; } ) </dev/null >/dev/null 2>&1 &
+    WD=$!
+
     wait "$PI_PID"
     rc=$?
     PI_PID=""
+    wait "$WD" && stale_exit=1
+    WD=""
   else
     if [ -z "$SUPERVISE_CMD" ]; then
       echo "[bridge-supervisor] no SUPERVISE_CMD for backend '$BACKEND' — exiting" >>"$LOG"
@@ -129,9 +137,8 @@ while true; do
 
   kill "$HB" 2>/dev/null || true
   pkill -P "$HB" 2>/dev/null || true
-  if [ -n "$WD" ]; then kill "$WD" 2>/dev/null || true; pkill -P "$WD" 2>/dev/null || true; fi
 
-  if [ "$rc" -eq 0 ]; then
+  if [ "$rc" -eq 0 ] && [ "$stale_exit" -eq 0 ]; then
     echo "[bridge-supervisor] $BACKEND exited cleanly (rc=0) — stopping ($(date -u +%FT%TZ))" >>"$LOG"
     rm -f "$HEARTBEAT_FILE" 2>/dev/null || true
     break

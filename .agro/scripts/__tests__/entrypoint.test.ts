@@ -344,8 +344,10 @@ describe("client-slack bridge supervisor", () => {
 
   it("restarts pi on stale-ctx and crash, clears the lock, stops on a clean exit", () => {
     const text = readFileSync(SUPERVISOR, "utf8");
-    expect(text).toContain("ctx is stale");
-    expect(text).toContain("pkill -f 'pi-messenger-bridge/dist/index.js'");
+    expect(text).toContain("This extension ctx is stale after session");
+    expect(text).toContain('kill "$PI_PID"; exit 0; } )');
+    expect(text).toContain('wait "$WD"');
+    expect(text).not.toContain("pkill -f");
     expect(text).toContain('SLACK_PROMPT_FILE="${SLACK_PROMPT_FILE:-$HARNESS/.pi/slack-prompt.md}"');
     expect(text).toContain(
       'pi_args=(--extension "$BRIDGE_ENTRY" --extension "$RECOVERY_ENTRY" --append-system-prompt "$SLACK_PROMPT_FILE" --approve)',
@@ -358,7 +360,7 @@ describe("client-slack bridge supervisor", () => {
     expect(piLine).not.toBe("");
     expect(piLine).not.toContain("--mode rpc");
     expect(piLine).not.toContain("tee");
-    expect(piLine).toContain('2>>"$LOG"');
+    expect(piLine).toContain('2>>"$STDERR_LOG"');
     expect(piLine).toContain("<&0 &");
     expect(text).toContain("bridge-recovery");
     expect(text).toContain("rc=$?");
