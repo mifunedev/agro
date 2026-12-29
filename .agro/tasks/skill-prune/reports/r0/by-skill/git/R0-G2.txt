@@ -1,0 +1,16 @@
+grader: R0-G2
+score: 0.925
+C1: 1.000 — /delegate runs its Draft PR and Ready for review sections for each standard task.
+C2: 1.000 — delegate, prd tracker.md:14, spec:114, the PR template and docs/contributing.md:10 rely on its procedure or files.
+C3: 1.000 — 2 Skill tool uses plus 31 script runs.
+C4: 1.000 — No replacement covers the AGRO branch, PR, changelog, readiness and cleanup rules.
+C5: 1.000 — It is a task procedure for most tasks and owns the PR readiness gates.
+C6: 1.000 — 694 folder lines with 33 uses.
+C7: 0.000 — Of 3 sampled claims, 2 are stale: the shim source at .agro/cli/legacy/ and version-parity.sh do not exist; the git-maintenance.sh subcommands are correct.
+C8: 0.500 — It creates issues, branches, pushes and PRs while automatic; gate.md records the deferral with a reason.
+top_gaps:
+1. C7 — § Releases describes a retired legacy shim and a missing version-parity.sh.
+2. C8 — Automatic mode breaks the side-effect rule under a recorded deferral.
+3. none — No other criterion is below 1.
+citation_errors: .agro/skills/git/SKILL.md:233 (version-parity.sh does not exist; only version-parity-contract.test.ts exists); .agro/skills/git/SKILL.md:234 and :252 (.agro/cli/legacy/ does not exist, and version-parity-contract.test.ts:50 rejects its return)
+

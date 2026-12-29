@@ -1,0 +1,16 @@
+grader: R0-G3
+score: 0.725
+C1: 0.000 — No default workflow source and no AGENTS.md rule sends an agent to the skill.
+C2: 1.000 — The keep-list skill recover-execute requires steps 1 through 5 of /recover first (:21-25) and fails without it.
+C3: 0.500 — No use and no reads, but the first commit is 2026-12-26, so it starts at 0.5.
+C4: 1.000 — No replacement covers cross-harness session search with a live Herdr check and a grounded prompt.
+C5: 1.000 — It operates on agent sessions of the node across installed harnesses and Herdr, which matches the durable-session purpose.
+C6: 1.000 — 207 lines, no dedicated tests.
+C7: 1.000 — The agy binary is in the harness catalog, the supervisor section "Reconcile handles and resume" exists, and /recover-execute exists.
+C8: 1.000 — Read-only and automatic; audit.md final result says it conforms after the split.
+top_gaps:
+1. C1 — No default-workflow step or AGENTS.md rule routes a dropped session to the skill.
+2. C3 — No recorded use yet.
+3. none
+citation_errors: none
+

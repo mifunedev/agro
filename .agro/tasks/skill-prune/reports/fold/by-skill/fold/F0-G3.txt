@@ -1,0 +1,14 @@
+grader: F0-G3
+score: 0.270
+C1: 0.000 — The option deletes the flagged skill and puts the steps in the automatic `/agro` skill; one line of text is the only guard, as the option itself states.
+C2: 0.400 — One skill fewer results and the cross-skill pointers go, but the files move rather than decrease (SKILL.md becomes validation-index.md), and `/agro` gets a second, manual-only meaning.
+C3: 0.400 — The billable guard stays in `/agro` § Shared safety and in the moved references, and the option plans to update the callers; but its list misses remote-sandbox-suite.test.ts:8, and it does not mention the relative links and hardcoded paths inside the moved files (exedev.md:8, validation.md:39 and :72).
+C4: 0.450 — `/agro` changes and one paid 17-case replay proves the routing again; the added line leaves at most 140 of 140 lines, and the option does not state the necessary description edit at agro/SKILL.md:14-15.
+C5: 0.000 — The option moves or deletes 16 files, edits the callers, the tests, and the manifest, and needs one paid replay.
+C6: 0.600 — One typed command, `/agro validate`, starts validation, and the caller update includes docs/lifecycle-commands.md:29; but the skill list loses the entry, and the option does not state that the docs will name the new command.
+C7: 0.500 — The option names the change from a tool refusal to one line of text, but does not present acceptance of that weaker guard as an operator decision.
+top_gaps:
+1. C1 — No mechanism refuses an automatic start; only one line of text in an automatic skill protects steps that create billable VMs.
+2. C2 — The file count does not decrease, and `/agro` gets a second meaning with a different start rule.
+3. C5 — The change affects more than 10 files and needs one paid replay.
+citation_errors: § Facts says 7 test files or helpers name the folder; 8 do. `.agro/scripts/__tests__/remote-sandbox-suite.test.ts:8` is missing from fold-options.md and evidence/callers.md, and the fold would break it. The 13.11 USD replay cost was not verified.

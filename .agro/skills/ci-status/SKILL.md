@@ -108,10 +108,7 @@ gh api "repos/$REPO/actions/jobs/$JOB_ID/logs" 2>&1 \
 - **PASS**: Report "CI green" with the run URL.
 - **FAIL**: Report the failing step and the error message.
 - **TIMEOUT**: The wait reached 900 seconds with a check still pending. Report the pending checks.
-- **NO-RUN**: No workflow's `on:` filter matched the push, or `PR_NUMBER` was set but `gh pr checks` returned no rows (the PR exists but no workflows were triggered yet). When `mergeable` is `CONFLICTING`, the cause is a merge conflict with the base branch. *(Note: the workflow names below reflect this harness's layout and may differ in other checkouts.)*
-  - `ci-harness.yml` — `.agro/**`, `docs/**`, `.devcontainer/**`, `package.json`, `pnpm-lock.yaml`, itself
-  - `sandbox-boot-guard.yml` — `.devcontainer/**`, `.agro/cli/**` except `__tests__/**` and `*.md`, the boot-path scripts `docker-compose.sh`, `check-host-port.sh`, `paths.sh`, `provision-python.sh`, `sandbox-healthcheck.sh`, `sandbox-boot-smoke.sh`, `sandbox-upgrade-smoke.sh`, `cli-first-install-smoke.sh`, `verify-sandbox-image.sh`, `install.sh`, and `link-providers.sh` in `.agro/scripts/`, `.agro/install/**`, `agro.json`, `.example.env`, `.dockerignore`, itself
-  - `release.yml` — every push to `main` or `master`; validation precedes automatic release publication
+- **NO-RUN**: No workflow's `on:` filter matched the push, or `PR_NUMBER` has a value but `gh pr checks` returned no rows (the PR exists but GitHub triggered no workflow yet). When `mergeable` is `CONFLICTING`, the cause is a merge conflict with the base branch.
 
   Diagnose with: `git diff --name-only HEAD~1 HEAD` and compare against each workflow's `on:` block.
 

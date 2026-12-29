@@ -1,0 +1,16 @@
+grader: R1-G3
+score: 0.325
+C1: 0.000 — No default-workflow source names it.
+C2: 0.100 — No kept surface tells a reader to use it; only the shellcheck glob at `.github/workflows/ci-harness.yml:128` names its folder.
+C3: 0.000 — No use and no read; the first commit is 2026-11-29.
+C4: 0.950 — No kept skill covers TLA+ modeling and model checking; the method itself is a vendored upstream copy.
+C5: 0.450 — General engineering method for some tasks, centered on a third-party checker.
+C6: 0.000 — 2049 lines with no use.
+C7: 1.000 — Sampled claims match: `check.sh`, `cex-to-trace.sh` and `eval.sh` exist, the example and eval assets exist, and the `/audit` implementation target exists.
+C8: 1.000 — Automatic and without a counted side effect under ruling 1; the audit records it as conforming.
+top_gaps:
+1. C1 — No role in the default workflow.
+2. C3 — No use and no read.
+3. C2 — No kept surface sends a reader to it.
+citation_errors: none
+

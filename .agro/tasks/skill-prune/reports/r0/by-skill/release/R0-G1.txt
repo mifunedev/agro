@@ -1,0 +1,15 @@
+grader: R0-G1
+score: 0.655
+C1: 0.500 — Only the conditional § Releases of `/git` (SKILL.md:280) sends the reader to `/release`; no standard task step does.
+C2: 0.750 — `docs/contributing.md`:107-108 names it as the owner of the release procedure and `/git` points to it, but no script, hook, or CI job runs it.
+C3: 0.500 — 2 Skill tool uses and 24 reads.
+C4: 0.800 — `/git` § Releases and `release.yml` cover the rules and the artifact sequence, but not the pre-flight, promotion, and verification commands.
+C5: 0.650 — It is an AGRO-specific procedure for shipping this repository, not a procedure for most tasks or for node operation.
+C6: 1.000 — 212 lines and no dedicated test.
+C7: 0.000 — Two claims are stale: `.agro/cli/legacy/` does not exist (SKILL.md:28, :50), and `version-parity.sh` does not exist (SKILL.md:44).
+C8: 1.000 — It pushes to the release branch and is manual-only; `audit.md` records "conforms".
+top_gaps:
+1. C1 — Only a conditional pointer in `/git` leads to the skill.
+2. C3 — 2 uses in the first table.
+3. C5 — It serves the release of this repository, not general node or task work.
+citation_errors: `.agro/skills/release/SKILL.md`:28 and :50 (`.agro/cli/legacy/` absent, and the contract test rejects its return); `.agro/skills/release/SKILL.md`:44 (`version-parity.sh` absent; only `version-parity-contract.test.ts` exists)

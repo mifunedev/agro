@@ -11,11 +11,10 @@ description: |
   measured loops against a metric command, for example a lint count, a
   failing-test count, a benchmark time, or a pass rate.
   Do NOT trigger for fixed stories with binary checks (use /delegate), for
-  Langfuse replay comparisons (use /behavioral-training), for a Claude-powered
-  app with an eval set (use /claude-api hillclimb), for a scope without an
-  external metric command, or for improvement of the /rsi procedure itself.
+  a Claude-powered app with an eval set (use /claude-api hillclimb), for a
+  scope without an external metric command, or for improvement of the /rsi
+  procedure itself.
 argument-hint: "<scope-paths> --loops <N> --metric \"<cmd>\" --holdout \"<cmd>\" --direction <min|max> [--slug <run-slug>]"
-disable-model-invocation: true
 ---
 
 # RSI
@@ -47,7 +46,11 @@ Read these values from `$ARGUMENTS`:
 | `--direction <min\|max>` | `min` when a lower metric is better. `max` when a higher metric is better. The holdout uses the same direction. |
 | `--slug <run-slug>` | Optional. The name of the run. The run slug names the ledger, the worker branches, and the commit messages. |
 
-If an input is missing, print the usage line from `argument-hint` and stop.
+Start a run only on an explicit operator request. On the PR path, the approval of
+the plan is that request.
+
+If a required input is missing, print the usage line from
+`argument-hint` and stop. Never invent an input.
 
 Resolve these values before preflight:
 
@@ -331,15 +334,15 @@ run branch is the only trusted state. Read nothing else.
    has `<N>` loop rows. The evaluator diff exits 0. The metric and the holdout
    rerun on the task branch and match the current best. Write in
    `## Out of Scope` of the plan: "`/delegate` does not run `US-001`. The
-   operator types `/rsi`."
-2. The operator approves `prd.md` for `/rsi`, and asks only for
-   [`/git` § Draft PR for a task](../git/SKILL.md#draft-pr-for-a-task).
-3. The agent does the steps of that section. The steps open the issue, create
-   `task/<N>-<branch-slug>`, and open the draft PR. The plan commit is the first
-   commit. The agent does not run `/delegate`, because no worker can start
-   `/rsi`. Then the agent stops until the operator types `/rsi`.
-4. The operator runs `/rsi` on `task/<N>-<branch-slug>`. The loop commits land after
-   the plan commit.
+   advisor runs `/rsi` after the draft PR steps."
+2. The operator approves `prd.md` for `/rsi`. The approval covers the draft PR steps
+   and the run.
+3. The advisor does the steps of
+   [`/git` § Draft PR for a task](../git/SKILL.md#draft-pr-for-a-task). The steps
+   open the issue, create `task/<N>-<branch-slug>`, and open the draft PR. The plan
+   commit is the first commit. The advisor does not run `/delegate`.
+4. The advisor then runs `/rsi` on `task/<N>-<branch-slug>`, with no second stop and
+   no typed command. The loop commits land after the plan commit.
 5. After loop `<N>`, rerun the metric and the holdout on the task branch.
 6. Write `passes`, `commit`, and `notes` for `US-001` in `prd.json`.
 7. Put the loop table from the ledger in the PR `Verification` section. Include

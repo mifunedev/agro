@@ -1,0 +1,16 @@
+grader: R1-G3
+score: 0.410
+C1: 0.000 — No default-workflow source names it.
+C2: 0.500 — `docs/configuration.md:221-222` only points to it, and `behavioral-training/SKILL.md:143` calls it optional.
+C3: 0.500 — 1 script run and 1 read, last on 2026-10-07.
+C4: 0.300 — The skill names the live TypeSafe docs as the source of truth, and `.agro/scripts/typesafe.mjs` does the key check; the design guidance is a summary.
+C5: 0.100 — Documents a third-party product; the only AGRO-specific parts are the preflight and the adapter rule.
+C6: 1.000 — 240 lines; the adapter test covers `.agro/scripts/typesafe.mjs`, not only the skill.
+C7: 1.000 — Sampled claims match: the preflight exits 0 when the key is absent, the adapter exists, and `.agro/cli/package.json` has no `dependencies` field.
+C8: 1.000 — Automatic and without a counted side effect under ruling 3; the audit records it as conforming.
+top_gaps:
+1. C1 — No role in the default workflow.
+2. C5 — Third-party product guidance.
+3. C4 — Public docs and an existing script cover most of it.
+citation_errors: none
+

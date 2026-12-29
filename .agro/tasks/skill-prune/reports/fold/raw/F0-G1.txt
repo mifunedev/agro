@@ -1,0 +1,31 @@
+=== separate
+grader: F0-G1
+score: 0.750
+C1: 0.500 — `disable-model-invocation: true` (`validate-agro/SKILL.md:15`) makes the Skill tool refuse each automatic start, but the file link at `agro/SKILL.md:137` stays, and `gate.md:24` shows that an agent follows such a link and does the steps.
+C2: 0.500 — The number of skills and files stays (16 files in `validate-agro`), and a pointer to `/agro` § Shared safety (`validate-agro/SKILL.md:25`) replaces a copy.
+C3: 1.000 — No path changes, so each caller, doc, CI path, and test continues to resolve, and the billable guard applies through `agro/SKILL.md:31-33`, `providers.md:7`, and `validation.md:26`.
+C4: 1.000 — The description, the 139 lines (limit 140), and the routing of `/agro` do not change.
+C5: 1.000 — No edit and no paid replay.
+C6: 1.000 — The operator types `/validate-agro`, and `docs/lifecycle-commands.md:28-29` names the skill.
+C7: 1.000 — The option is a complete no-edit state and leaves no open decision.
+top_gaps:
+1. C1 — The link at `agro/SKILL.md:137` lets an agent reach the steps without the Skill tool (weighted loss 0.150).
+2. C2 — The option removes no skill and no file, and `/agro` and `/validate-agro` keep pointers to each other (weighted loss 0.100).
+3. none — C3 to C7 have no missing score.
+citation_errors: `fold-options.md` § Facts claims 7 test files or helpers as callers; there are 8, because `.agro/scripts/__tests__/remote-sandbox-suite.test.ts:8` also names the folder and `callers.md` omits it. The other line citations that were checked are correct.
+
+=== fold
+grader: F0-G1
+score: 0.285
+C1: 0.000 — The flag goes away with the folder, and only one line of text in the automatic skill `/agro` keeps an agent from `references/validation-index.md`; the option states this change itself.
+C2: 0.500 — One skill fewer results, but the file count stays at 22 because `validation-index.md` replaces `SKILL.md`, and the name `/agro` gets a second, operator-only meaning.
+C3: 0.400 — The option lists the callers and keeps the billable guard text, but it misses `remote-sandbox-suite.test.ts:8` and does not name the hard-coded paths at `validation.md:39` and `:72` or the exact reference list at `agro-skill.test.ts:63`.
+C4: 0.500 — The `/agro` description must drop `/validate-agro` (line 15, asserted at `agro-skill.test.ts:31-32`) and the body gets one line (139 of 140 used), and one paid replay of 17 cases proves the routing again.
+C5: 0.000 — The option moves or edits more than 10 files (16 skill files plus docs, CI, manifest, and tests) and needs one paid replay (last cost 13.11 USD).
+C6: 0.600 — One typed command, `/agro validate`, starts validation, but the skill list loses its entry and the option names the command only in the text of `/agro`; it updates the docs caller without a statement of the new text.
+C7: 0.300 — The option discloses that the guard becomes one line of text, but it does not name as an open decision whether the operator accepts the loss of the manual-only flag from #1887.
+top_gaps:
+1. C1 — No mechanism refuses an automatic start of steps that create billable VMs (weighted loss 0.300).
+2. C2 — The file count does not decrease, and one skill name holds an automatic and an operator-only meaning (weighted loss 0.100).
+3. C5 — More than 10 files change and one paid replay is necessary (weighted loss 0.100).
+citation_errors: `fold-options.md` § Facts claims 7 test files or helpers as callers; there are 8, because `.agro/scripts/__tests__/remote-sandbox-suite.test.ts:8` also names the folder and `callers.md` omits it. The other line citations that were checked are correct.

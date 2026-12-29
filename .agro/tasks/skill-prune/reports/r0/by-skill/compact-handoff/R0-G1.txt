@@ -1,0 +1,15 @@
+grader: R0-G1
+score: 0.500
+C1: 0.000 — No workflow source sends the agent to it; `/supervisor` Duty 4 defines its own `brief.md` carry-forward compaction instead.
+C2: 0.200 — Only `/recover` names it (SKILL.md:13 and :186); both lines are boundary notes, and no instruction fails without it.
+C3: 0.500 — 4 typed uses in the first table, with no Skill tool use and no script run.
+C4: 0.700 — The harness `/compact` accepts an instruction and `/supervisor` lists carry-forward items, but neither writes the two prompts for the current session.
+C5: 0.600 — A general session-continuity method that many tasks can use; it does not operate the control plane or the node.
+C6: 1.000 — 109 lines and no dedicated test.
+C7: 1.000 — Sampled 3 claims (prints text only, `/compact` takes an instruction, exactly two labeled prompts); no conflict with the evidence base.
+C8: 1.000 — No side effect, automatic mode; `audit.md` records "conforms".
+top_gaps:
+1. C1 — No default workflow step or `AGENTS.md` rule sends an agent to the skill.
+2. C2 — Only boundary notes in `/recover` name it.
+3. C3 — 4 uses, one below the full anchor.
+citation_errors: none

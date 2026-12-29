@@ -1,0 +1,15 @@
+grader: R0-G2
+score: 0.875
+C1: 1.000 — It starts and holds advisor sessions and holds § Default advisor workflow, which the anchor names.
+C2: 1.000 — delegate:239, herdr:120 and AGENTS.md:126 send the reader to its harness-folder rules and root block, which fail without it.
+C3: 0.500 — 4 Skill tool uses, in the 1 to 4 band.
+C4: 1.000 — No replacement covers briefing, bounded monitoring, context budget and escalation of advisors.
+C5: 1.000 — It operates agent sessions on the node and supports unattended operation.
+C6: 0.500 — 726 lines plus a 186-line skill test with 4 uses, in the 301 to 1000 band.
+C7: 1.000 — Sampled claims hold: autoCompactWindow 400000 in .claude/settings.json, the Auto-compaction window doc section, and AGRO_SUPERVISOR_PANE in escalate.
+C8: 1.000 — It starts agents and is manual-only; audit.md records "conforms".
+top_gaps:
+1. C3 — 4 uses, one below the 5-use anchor.
+2. C6 — 912 lines with fewer than 5 uses.
+3. none — No other criterion is below 1.
+citation_errors: none

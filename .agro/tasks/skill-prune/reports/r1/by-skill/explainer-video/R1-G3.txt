@@ -1,0 +1,16 @@
+grader: R1-G3
+score: 0.322
+C1: 0.000 — No default-workflow source names it.
+C2: 0.000 — No surface outside its folder names it, apart from the registry list.
+C3: 0.500 — No use, but the first commit is 2026-12-27, so the new-skill floor applies.
+C4: 0.950 — No kept skill covers narrated canvas video; `/agent-browser` only records browser sessions.
+C5: 0.000 — Serves one content domain with no AGRO-specific step.
+C6: 0.290 — 1422 lines with no use, interpolated between the 1000-line and 2000-line anchors.
+C7: 0.500 — The bundled scripts and the 50-frame batch claim match, but `website/public/brand/agents/` does not exist in the repository.
+C8: 1.000 — Classified as a side-effect skill and is manual-only, so it conforms.
+top_gaps:
+1. C1 — No role in the default workflow.
+2. C2 — No caller.
+3. C5 — Content production, not the control plane or node work.
+citation_errors: .agro/skills/explainer-video/SKILL.md:107 cites `website/public/brand/agents/`, which is absent from the evidence base
+

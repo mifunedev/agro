@@ -1,0 +1,16 @@
+grader: R1-G3
+score: 0.610
+C1: 0.500 — Only the optional share path of `/spec` runs it: `spec/references/serve.md:120-123`.
+C2: 1.000 — `serve.md:123` runs `cloudflared/scripts/run.sh` by path, and `agent-browser/references/dashboard.md:56`, `docs/connecting.md:306` and `docs/harnesses/openclaw.md:126` tell the reader to use the skill.
+C3: 0.500 — 3 uses: 1 Skill tool and 2 script runs.
+C4: 0.500 — `cloudflared` help covers the tunnel commands; the tmux wrapper, exposure check and host-header diagnosis are extra.
+C5: 0.400 — Mostly documents a third-party product, with an AGRO tmux convention and default preview-sharing role.
+C6: 1.000 — 268 lines; the 212-line test file that names it is a shared link test.
+C7: 0.500 — The script behavior and tmux claims match, but no `~/.cloudflared` volume exists in the Compose file.
+C8: 0.500 — Opens a public tunnel in automatic mode; `gate.md` defers it because agent-browser and t3 name it.
+top_gaps:
+1. C1 — Only a conditional share step reaches it.
+2. C5 — Largely third-party product guidance.
+3. C3 — 3 uses only (ties with C4 at 0.075).
+citation_errors: .agro/skills/cloudflared/SKILL.md:100 names an "existing `~/.cloudflared` volume"; `.devcontainer/docker-compose.yml` defines only the `workspace` home volume
+

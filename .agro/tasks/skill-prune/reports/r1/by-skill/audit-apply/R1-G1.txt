@@ -1,0 +1,16 @@
+grader: R1-G1
+score: 0.500
+C1: 0.000 — No default-workflow source names the skill.
+C2: 0.500 — Only audit/SKILL.md:108-110 tells the operator to type it; that caller is a candidate and counts half.
+C3: 0.500 — No use, but the first commit is 2026-12-29, so the new-skill start applies.
+C4: 0.400 — `gh pr comment`, `gh pr edit`, `gh pr close`, and `gh issue create` cover the writes; the preview, reacquire, and marker rules are unique.
+C5: 0.600 — A GitHub write procedure for audit results; useful for some tasks, not node operation.
+C6: 1.000 — 186 lines; the 299-line test is shared with audit.
+C7: 1.000 — validate-args.sh, pr-acquire.sh, and pr-classify.sh exist at the cited paths.
+C8: 1.000 — It has side effects and sets disable-model-invocation; audit.md records "conforms".
+top_gaps:
+1. C1 — No role in the default workflow.
+2. C4 — The gh CLI covers the write operations.
+3. C2 — Its only caller is a candidate skill.
+citation_errors: none
+

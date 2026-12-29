@@ -1,0 +1,16 @@
+grader: R1-G2
+score: 0.473
+C1: 0 — No default workflow source names it; supervisor/SKILL.md:661 uses `free -h` and `df -h /` directly.
+C2: 0.3 — The only callers are candidates: audit/references/full.md:17 (optional flag) and health-check-reclaim/SKILL.md:15-30, which depends on it. No public doc names it.
+C3: 0.5 — 1 script run and 9 reads.
+C4: 0.55 — `free`, `df`, `docker system df` and the supervisor telemetry cover about half; the scope classification, withholding rule and candidate ranking are unique.
+C5: 0.9 — Diagnoses the node and its Docker host.
+C6: 0.6 — 352 lines with 1 use, just above the 300-line anchor.
+C7: 0.5 — One stale claim: SKILL.md:21 says the sandbox has had no host Docker socket since #756, but AGENTS.md and docs/lifecycle-commands.md:69 give a brain that socket. The preflight script and the AGENTS.md section match.
+C8: 1 — Read-only and automatic; the audit records it as conforming after the split.
+top_gaps:
+1. C1 — No role in the default workflow.
+2. C2 — Only candidate skills call it.
+3. C3 — One recorded use.
+citation_errors: .agro/skills/health-check/SKILL.md:21 (no host Docker socket in the sandbox) conflicts with docs/lifecycle-commands.md:69
+

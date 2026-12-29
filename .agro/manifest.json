@@ -20,6 +20,19 @@
     "skills/sandbox/**",
     "skills/remote-sandbox/**",
     "skills/hands/**",
-    "skills/builder/**"
+    "skills/builder/**",
+    "skills/langfuse/**",
+    "skills/behavioral-training/**",
+    "skills/typesafe-ai/**",
+    "skills/t3/**",
+    "skills/health-check/**",
+    "skills/audit/**",
+    "skills/explainer-video/**",
+    "scripts/typesafe.mjs",
+    "scripts/__tests__/behavioral-training-*.test.ts",
+    "scripts/__tests__/fixtures/behavioral-training/**",
+    "scripts/__tests__/t3-code.test.ts",
+    "scripts/__tests__/typesafe.test.mjs",
+    "scripts/__tests__/unrequested-action-replay.test.ts"
   ]
 }

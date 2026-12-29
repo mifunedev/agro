@@ -17,7 +17,6 @@ export const SECRET_KEYS = [
   "AGRO_ESCALATE_TEAMS_WEBHOOK_URL",
   "LANGFUSE_PUBLIC_KEY",
   "LANGFUSE_SECRET_KEY",
-  "TYPESAFE_API_KEY",
 ] as const;
 
 export type SecretKey = (typeof SECRET_KEYS)[number];
@@ -25,7 +24,6 @@ export type SecretKey = (typeof SECRET_KEYS)[number];
 export const COMPOSE_SECRET_KEYS = [
   "GH_TOKEN",
   "SANDBOX_PASSWORD",
-  "TYPESAFE_API_KEY",
   "XAI_API_KEY",
 ] as const satisfies readonly SecretKey[];
 

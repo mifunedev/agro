@@ -162,7 +162,7 @@ Cleanup: `git worktree remove "$WORKTREES_ROOT/<branch>"`.
 
 ### Stale worktree policy
 
-You may remove a worktree with `git worktree remove` when the worktree is older than 30 days and has no corresponding open PR. You may remove a corrupted worktree directory with `rm -rf` after you confirm that the directory is not a valid `git worktree list` entry. The `/audit harness` skill flags stale-worktree candidates for review before cleanup.
+You may remove a worktree with `git worktree remove` when the worktree is older than 30 days and has no corresponding open PR. You may remove a corrupted worktree directory with `rm -rf` after you confirm that the directory is not a valid `git worktree list` entry.
 
 ### Isolating in-flight work
 
@@ -194,7 +194,7 @@ git merge origin/development               # resolve conflicts on the feature br
 git push origin <feature-branch>           # normal push; no --force-with-lease
 ```
 
-After the merge, rerun the targeted checks and `/ci-status`/`/audit pr` before marking the PR ready or merging it.
+After the merge, rerun the targeted checks and `/ci-status` before you mark the PR ready or merge it. When the task requires a review, follow [`/delegate` § Review](../delegate/SKILL.md#review).
 
 Use rebase/force-push only for deliberate history surgery. Examples: before you share a branch, or when you explicitly manage a stacked PR by the procedure in § Stacked PRs.
 
@@ -229,11 +229,8 @@ After a release merges into `development`, merge `development` into each open ta
 Versioning is SemVer: `MAJOR.MINOR.PATCH`, tagged `vMAJOR.MINOR.PATCH`. Root
 `package.json` holds the release version. The workflow reads that file and never
 derives a version from the clock, so cutting a release is a deliberate bump, not
-a side effect of pushing. A cut bumps root `package.json` and `.agro/cli/package.json`
-(with its `package-lock.json`) to the same value. `version-parity.sh` fails the
-build on that canonical drift. The retained shim at `.agro/cli/legacy/` keeps its
-own version and an exact `@mifune/agro` pin that equals that shim version. The
-shim version does not have to match a later canonical version.
+a side effect of pushing. [`/release` § Version sites](../release/SKILL.md#version-sites)
+owns the files that a cut bumps and the version parity check.
 
 Creating `refs/tags/v<version>` is the atomic reservation. A retry reads the same
 version from the same commit, so it reuses a same-SHA draft, and a retry of an
@@ -248,10 +245,8 @@ The `v` prefix appears only in the git tag and the GitHub Release name. The step
 output, the GHCR image tags, and the concurrency group all stay bare
 (`ghcr.io/mifunedev/agro:0.1.0`, `ghcr.io/mifunedev/agro:0.1.0`).
 
-One release publishes the canonical npm package `@mifune/agro` (`agro`). The
-`@mifune/agro` shim source remains at `.agro/cli/legacy/` and already-published
-shim versions remain on the registry. The release path does not publish, wait for,
-or deprecate the shim. The same build still publishes two immutable GHCR tags,
+One release publishes the canonical npm package `@mifune/agro` (`agro`).
+The same build publishes two immutable GHCR tags,
 `ghcr.io/mifunedev/agro:<version>` and `ghcr.io/mifunedev/agro:sha-<sha>`,
 plus `latest`; and the release assets `agro.js`, `install.sh`,
 and a copy of `install.sh` under the earlier installer name. Publishing `@mifune/agro` needs npm rights for that

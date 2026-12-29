@@ -4,7 +4,7 @@
 
 Use `agro harness` to install, inspect, or remove an agent CLI, for example `claude`, `codex`, `pi`, or `t3code`.
 For another tool, use [tool](tool.md).
-For the usage of a harness after the install, use the skill or the docs page that owns it, for example `/t3`.
+For the usage of a harness after the install, use the skill or the docs page that owns it, for example [T3 Code](../../../../docs/harnesses/t3code.md).
 
 ## Where it runs
 

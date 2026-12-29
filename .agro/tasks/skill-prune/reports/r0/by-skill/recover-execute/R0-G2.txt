@@ -1,0 +1,16 @@
+grader: R0-G2
+score: 0.650
+C1: 0.000 — No default workflow source or AGENTS.md rule sends an agent to the skill.
+C2: 1.000 — recover/SKILL.md:177 tells the operator to type /recover-execute, and that instruction fails without the skill.
+C3: 0.500 — No use, but the first commit is 2026-12-29, so it starts at 0.5.
+C4: 0.600 — The herdr skill covers the single tab, pane and agent commands; the guarded replacement sequence and failure rules are unique.
+C5: 0.900 — It operates agent sessions and Herdr tabs on the node, but only after a drop.
+C6: 1.000 — 74 lines, no test files.
+C7: 1.000 — Sampled claims hold: the recover § Procedure and § Rules links, and the herdr send, send-keys and wait forms match the herdr skill.
+C8: 1.000 — It has side effects and is manual-only; audit.md records "conforms".
+top_gaps:
+1. C1 — No default workflow step or AGENTS.md rule names the skill.
+2. C3 — No recorded use yet; the score rests on the new-skill allowance.
+3. C4 — The herdr skill already documents most of the single commands.
+citation_errors: none
+

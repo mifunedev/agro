@@ -1,0 +1,16 @@
+grader: R1-G3
+score: 0.488
+C1: 0.000 — No default-workflow source names it.
+C2: 0.900 — `docs/connecting.md:202`, `docs/harnesses/overview.md:160-161` and `docs/harnesses/t3code.md:28` tell the reader to run `/t3`; the docs also give a short manual tmux fallback for the start step.
+C3: 0.500 — 1 script run and 4 reads.
+C4: 0.350 — `docs/harnesses/t3code.md`, `t3 pair` and `agro tool setup t3-mobile` cover most of the procedure; the doctor and the session wrapper are extra.
+C5: 0.500 — Operates a third-party harness, but with AGRO-specific tmux, `HERDR_*` and loopback handling on the node.
+C6: 0.500 — 718 lines plus a 135-line dedicated test with 1 use.
+C7: 1.000 — Sampled claims match: the Node range, the launch commands and the `HERDR_*` removal are in `t3-code.sh:32-35` and `:270`.
+C8: 1.000 — Has side effects and is manual-only, so it conforms.
+top_gaps:
+1. C1 — No role in the default workflow.
+2. C4 — A public doc and CLI verbs cover most of the procedure.
+3. C3 — Only 1 use (ties with C5 at 0.075).
+citation_errors: none
+

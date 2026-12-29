@@ -1,0 +1,16 @@
+grader: R1-G2
+score: 0.568
+C1: 0 — `git grep` finds no mention of the skill in supervisor, AGENTS.md, delegate, git, prd or spec; git/SKILL.md:124 names only the ADR issue format.
+C2: 0.35 — council/SKILL.md:142 and council/references/scenarios.md:75 only point to it as a boundary; the one handoff is state-machines/SKILL.md:261, a candidate that counts half.
+C3: 1 — 6 Skill tool uses.
+C4: 0.6 — `/council` compares options and prd/SKILL.md:148 has an Architectural Decisions section; the classification gate and the Architecture Brief have no replacement.
+C5: 0.5 — General engineering method for structural changes only.
+C6: 1 — 181 lines and 6 uses.
+C7: 1 — The /prd and /delegate handoffs and the ADR issue convention (git/SKILL.md:124) match.
+C8: 1 — No side effect, automatic mode; the audit records it as conforming.
+top_gaps:
+1. C1 — No default workflow source sends an agent to the skill.
+2. C2 — No kept surface has an instruction that fails without it.
+3. C5 — General method, not a control-plane operation or a procedure for most tasks.
+citation_errors: none
+

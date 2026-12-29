@@ -1,0 +1,16 @@
+grader: R1-G3
+score: 0.605
+C1: 0.000 — Neither § Default advisor workflow, `AGENTS.md`, `/delegate`, `/git`, `/prd` nor `/spec` names or starts the skill.
+C2: 0.500 — `council/SKILL.md:142` only points to it in an owner table; `state-machines/SKILL.md:261` hands off to it, but that caller is a candidate and counts half.
+C3: 1.000 — 6 Skill tool uses in the first usage table.
+C4: 0.600 — `/prd` plans and `/council` compares options, but neither covers the significance classification, invariants, retirement analysis and ADR proposal.
+C5: 0.600 — General engineering method for some tasks, with some control-plane, isolation and provider-portability criteria.
+C6: 1.000 — 181 lines and no test file that names it.
+C7: 1.000 — Sampled claims match: inline route to `/prd`, `/delegate` executes the plan, and the skill writes no issue.
+C8: 1.000 — No side effect, automatic mode; the side-effect audit records it as conforming.
+top_gaps:
+1. C1 — No default-workflow source sends an agent to the skill, although it claims a place before `/prd`.
+2. C2 — Kept surfaces only point to it; no kept instruction runs it.
+3. C4 — `/prd` and `/council` cover part of the decision procedure.
+citation_errors: none
+

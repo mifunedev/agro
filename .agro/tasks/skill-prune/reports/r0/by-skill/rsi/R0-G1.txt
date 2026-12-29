@@ -1,0 +1,15 @@
+grader: R0-G1
+score: 0.405
+C1: 0.000 — No default workflow source sends the agent to it.
+C2: 0.200 — `/grade`:14 and :445 and `/improve`:11 are boundary notes; `/state-machines`:316 describes a future gate only.
+C3: 0.000 — No use and 0 reads; the first commit is 2026-10-18.
+C4: 0.900 — No kept skill or built-in in the evidence covers the metric, holdout, and ledger loop; its description sends app eval sets to `/claude-api hillclimb`.
+C5: 0.600 — A general improvement method for some tasks, with AGRO task folders, worktrees, and the maintenance shim.
+C6: 0.500 — 369 lines with no use falls in the 301 to 1000 band.
+C7: 1.000 — Sampled 3 claims (`.gitignore` ignores the ledger, `/delegate` says "There is no separate ledger", `branch-delete` in `git-maintenance.sh`); all match.
+C8: 1.000 — It creates and deletes branches and discards changes, and is manual-only; `audit.md` records "conforms".
+top_gaps:
+1. C1 — No default workflow step or `AGENTS.md` rule names the skill.
+2. C3 — No recorded use since 2026-10-18.
+3. C2 — No kept surface runs it; the mentions are boundary notes.
+citation_errors: none

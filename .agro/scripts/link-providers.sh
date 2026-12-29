@@ -8,7 +8,6 @@ CC_SAFETY_NET_PIN="2.6.8"
 required_files=(
   ".agro/hooks/agy-hooks.json"
   ".agro/skills/git/SKILL.md"
-  ".agro/skills/t3/references/sandbox-processes.md"
 )
 
 required_execs=(
@@ -18,8 +17,6 @@ required_execs=(
   ".agro/hooks/warn-devtcp.sh"
   ".agro/hooks/task-next-stop.sh"
   ".agro/skills/cloudflared/scripts/run.sh"
-  ".agro/skills/health-check/scripts/scope-preflight.sh"
-  ".agro/skills/t3/scripts/t3-code.sh"
 )
 
 provider_links=(

@@ -196,14 +196,9 @@ node user. The container is the tailnet node:
 
 ### Steps
 
-1. Start T3 Code in the sandbox:
-
-   ```text
-   /t3 start
-   ```
-
-   The skill runs `npx --yes t3@latest serve` in the `agent-t3code` tmux session.
-   T3 Code listens on `127.0.0.1:3773`.
+1. Start T3 Code in the sandbox with the start command in
+   [T3 Code § Run in tmux](harnesses/t3code.md#run-in-tmux). T3 Code listens on
+   `127.0.0.1:3773`.
 
 2. Enable phone access:
 
@@ -253,10 +248,10 @@ To show the tailnet state and the Serve mapping, run
 |---------|---------|-------|
 | systemd unit `agro-tailscaled.service` | the Tailscale daemon, on systemd with passwordless `sudo` | `systemctl status agro-tailscaled.service`; `journalctl -u agro-tailscaled.service` |
 | tmux session `agent-tailscaled` | the Tailscale daemon, otherwise | `tmux capture-pane -pt agent-tailscaled` |
-| tmux session `agent-t3code` | `npx --yes t3@latest serve` | `/t3 status`; `/t3 logs` |
+| tmux session `agent-t3code` | `npx --yes t3@latest serve` | [T3 Code § Run in tmux](harnesses/t3code.md#run-in-tmux) |
 
-Each runtime survives a disconnect. `/t3 status` and `/t3 logs` read the T3
-session without an attach. The container entrypoint runs
+Each runtime survives a disconnect. When `tailscaled` exits in the tmux session,
+the session starts `tailscaled` again. The container entrypoint runs
 `.agro/scripts/tailscaled.sh` at each boot. When `tailscaled` does not answer,
 the script starts `tailscaled` again. After a container recreate, repeat step 1.
 `tailscale up` asks for a login again only after a logout.
@@ -266,7 +261,10 @@ the script starts `tailscaled` again. After a container recreate, repeat step 1.
 T3 pairing and tailnet access are separate. Revoke both:
 
 ```bash
-t3 auth                            # inspect and revoke T3 sessions and pairing credentials
+t3 auth pairing list               # list the T3 pairing tokens
+t3 auth pairing revoke <id>        # revoke one T3 pairing token
+t3 auth session list               # list the T3 sessions
+t3 auth session revoke <id>        # revoke one T3 session
 agro tool setup t3-mobile disable  # remove the Serve mapping; it persists until you do
 tailscale logout                   # sign the sandbox node out of the tailnet
 ```
@@ -286,7 +284,6 @@ agro tool setup t3-mobile enable
 
 ### Troubleshooting
 
-`/t3 doctor` runs the Node and tooling checks and prints one line per failure.
 `agro tool setup t3-mobile status` prints the tailnet state and the Serve
 mapping.
 
@@ -299,7 +296,8 @@ mapping.
 | Serve answers after T3 Code stops | the Serve mapping persists | `agro tool setup t3-mobile disable` |
 | T3 Code fails with an engine error | Node outside `^22.16 \|\| ^23.11 \|\| >=24.10` | check `node -v`; rebuild the sandbox on Node 24.10 or later |
 | Phone cannot reach the URL | phone not on the tailnet | sign the phone in to the same tailnet; confirm it in `tailscale status` |
-| Phone on the tailnet, URL times out | Serve on another port, or server stopped | `agro tool setup t3-mobile status`; `/t3 status` |
+| Phone on the tailnet, URL times out | Serve on another port, or server stopped | `agro tool setup t3-mobile status`; read the output as in [T3 Code § Run in tmux](harnesses/t3code.md#run-in-tmux) |
+| Port 3773 does not answer while the session runs | the provider backend can fail to start | read the output as in [T3 Code § Run in tmux](harnesses/t3code.md#run-in-tmux) |
 | `https://app.t3.codes` cannot connect | mixed content: an HTTPS page blocks a plain-HTTP endpoint | use the `ts.net` HTTPS URL or the native app |
 
 AGRO never enables Tailscale Funnel and ships no Funnel command. For a public
@@ -314,17 +312,35 @@ the pattern `<category>-<identifier>`:
 |----------|----------|---------|
 | `client-` | `client-slack-pi` (`--headless` opt-in), `client-slack-hermes` | Headless messaging gateways ([Slack](integrations/slack.md)) |
 | `agent-` | `agent-t3code`, `agent-tailscaled` | Headless agent services and daemons |
+| `cloudflared-` | `cloudflared-3000` | Cloudflare tunnels |
 | `app-` | `app-hermes-dashboard` | Headless application servers |
 
-Full convention:
-[`.agro/skills/t3/references/sandbox-processes.md`](../.agro/skills/t3/references/sandbox-processes.md).
+Rules:
+
+- Use kebab-case in each segment. Do not use the reserved prefix `system-`.
+- Put the processes of one project in one session as stacked panes. Use
+  separate sessions for unrelated processes.
+- Start each session with a name and one log file:
+  `tmux new-session -d -s app-web '<command> 2>&1 | tee /tmp/app-web.log'`.
+  Write no log file when the output holds a token.
+- Stop a session with `tmux kill-session -t <name>`. To restart the process,
+  stop the session and run the start command again.
+- If the process of a session opens terminals, for example T3 Code, remove every
+  `HERDR_*` variable inside the session command. The tmux server can hold these
+  variables, and `herdr` refuses to start in a terminal with
+  `HERDR_*` variables. Pass one quoted string, so that zsh starts first and
+  `~/.zshenv` loads the Langfuse variables:
+  `tmux new-session -d -s <name> 'bash -c "unset \${!HERDR_@}; exec <command>"'`.
+- Do not use `nohup <command> &`. `tmux ls` does not show that process.
+
+A headless gateway runs in tmux because Pi needs an interactive terminal.
 
 ## Reach T3 Code
 
 T3 Code listens on container port 3773. With VS Code attached, open
 `http://localhost:3773`. Over Tailscale Serve, open
-`https://<machine>.<tailnet>.ts.net/`. Start T3 Code with `/t3 start`. Next,
-open the pairing URL from `/t3 url`. More: [T3 Code](harnesses/t3code.md).
+`https://<machine>.<tailnet>.ts.net/`. To start T3 Code and find the pairing
+URL, see [T3 Code § Run in tmux](harnesses/t3code.md#run-in-tmux).
 
 ## Reach Pi Roam
 

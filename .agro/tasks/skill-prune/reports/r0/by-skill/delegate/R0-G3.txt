@@ -1,0 +1,16 @@
+grader: R0-G3
+score: 0.975
+C1: 1.000 — Step 3 of the default advisor workflow (supervisor/SKILL.md:334), and AGENTS.md:69 names it the canonical delegation procedure.
+C2: 1.000 — The supervisor brief, the prd handoff (:236-238), git (:337, :344), and task-next-stop.sh depend on the skill or its next.sh.
+C3: 1.000 — 7 Skill tool uses plus 38 script runs.
+C4: 1.000 — No replacement covers the wave, acceptance, repair, and state-script procedure.
+C5: 1.000 — It is the control-plane task procedure for story execution.
+C6: 1.000 — 1664 lines with more than 5 uses, below the 3000-line limit; the other test files that name it are shared.
+C7: 1.000 — The state order matches next.sh, CLAUDE_CODE_SUBAGENT_MODEL is in .claude/settings.json:4, and the linked git section exists.
+C8: 0.500 — It pushes and runs gh pr ready but stays automatic; audit.md and gate.md defer it with a reason.
+top_gaps:
+1. C8 — Side effects with automatic mode, recorded as deferred.
+2. none
+3. none
+citation_errors: none
+

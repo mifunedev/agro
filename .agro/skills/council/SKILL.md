@@ -140,7 +140,7 @@ Existing skills keep their contracts; this skill does not migrate their workflow
 | `/council` | Bounded deliberation and the Council Brief. |
 | [`/delegate`](../delegate/SKILL.md) | Worker execution mechanics and acceptance records. |
 | [`/architect`](../architect/SKILL.md) | Architecture decisions and the Architecture Brief. |
-| [`/audit`](../audit/SKILL.md) | Audit verdicts. |
+| `/code-review` | Code verdicts. |
 | [`/prd`](../prd/SKILL.md) | Plans. |
 | [`/supervisor`](../supervisor/SKILL.md) | External session supervision. |
 | [`/skill-builder`](../skill-builder/SKILL.md) | Skill authoring. |

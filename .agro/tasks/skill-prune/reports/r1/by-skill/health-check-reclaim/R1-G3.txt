@@ -1,0 +1,16 @@
+grader: R1-G3
+score: 0.515
+C1: 0.000 — No default-workflow source names it.
+C2: 0.500 — Only `health-check/SKILL.md:19`, `:209` and `:240` tell the operator to type it; that caller is a candidate and counts half.
+C3: 0.500 — No use, but the first commit is 2026-12-29, so the new-skill floor applies.
+C4: 0.300 — Docker help covers each prune and remove command; the tier order and confirmation gates are extra.
+C5: 0.800 — Maintains the storage of the Docker host that runs the nodes.
+C6: 1.000 — 71 lines and no test file.
+C7: 1.000 — Sampled claims match: `scope-preflight.sh` exists, and steps 1, 2 and 4 and the host-side section exist in `/health-check`.
+C8: 1.000 — Has side effects and is manual-only, so it conforms.
+top_gaps:
+1. C1 — No role in the default workflow.
+2. C4 — Docker CLI commands cover most of the procedure.
+3. C2 — The only caller is its candidate source half (ties with C3 at 0.075).
+citation_errors: none
+

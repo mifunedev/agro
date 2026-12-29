@@ -1,0 +1,16 @@
+grader: R1-G2
+score: 0.403
+C1: 0 — No default workflow source names it.
+C2: 0.45 — docs/configuration.md:221-222 and docs/integrations/langfuse.md:481 only point to it as optional; behavioral-training/SKILL.md:143 is an optional candidate caller.
+C3: 0.5 — 1 script run and 1 read, last on 2026-10-07.
+C4: 0.25 — The live TypeSafe docs, which the skill calls the source of truth, and .agro/scripts/typesafe.mjs cover most of it; the design guidance is a digest.
+C5: 0.15 — Documents a third-party product; only the preflight and the control-plane adapter note are AGRO-specific.
+C6: 1 — 240 lines; the typesafe test covers the separate adapter script.
+C7: 1 — The preflight script, the adapter path and the `.env` key precedence match.
+C8: 1 — Automatic with no side effect under ruling 3; the audit records it as conforming.
+top_gaps:
+1. C1 — No role in the default workflow.
+2. C5 — Third-party product guidance.
+3. C4 — The live docs and the adapter script replace most of it.
+citation_errors: none
+

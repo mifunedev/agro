@@ -1,0 +1,31 @@
+=== separate
+grader: F0-G2
+score: 0.750
+C1: 0.500 — `disable-model-invocation: true` (`validate-agro/SKILL.md:15`) makes the Skill tool refuse each automatic start, but the file link at `agro/SKILL.md:137` still reaches the steps; `gate.md:24` shows an agent doing the steps through such a link in 3 of 3 runs.
+C2: 0.500 — The skill count and the 16 files stay; `validate-agro/SKILL.md:25` points to `/agro` § Shared safety instead of copying it, and `validate-agro-skill.test.ts:40-50` enforces that.
+C3: 1.000 — No path moves, so each caller, doc, CI path, and test resolves as before; the billable guard applies through `agro/SKILL.md:31-33` and `validation.md:26`.
+C4: 1.000 — The `/agro` description, its 139 lines, and its routing do not change.
+C5: 1.000 — No edit and no paid replay.
+C6: 1.000 — The operator types `/validate-agro`, and `docs/lifecycle-commands.md:28-29` names the skill.
+C7: 1.000 — The option makes no change and leaves no open decision.
+top_gaps:
+1. C1 — The link at `agro/SKILL.md:137` lets an agent read and do the steps although the Skill tool refuses the skill; the option does not remove the link.
+2. C2 — Two skills and 16 validation files remain, with cross-pointers between `/agro` and `/validate-agro`.
+3. none — No other criterion has a missing score.
+citation_errors: `fold-options.md` § Facts claims 7 test files or helpers; 8 exist at 5d1a8977, because `.agro/scripts/__tests__/remote-sandbox-suite.test.ts:8` also names the folder and `evidence/callers.md` omits it. This error does not affect this option.
+
+=== fold
+grader: F0-G2
+score: 0.295
+C1: 0.000 — The flag applies to a whole skill and `/agro` must stay automatic, so only one line of text in an automatic skill keeps an agent from the steps; the option states this loss itself.
+C2: 0.450 — One skill fewer results, but the file count stays at 16 (`validation-index.md` replaces `SKILL.md`), and `/agro` gets a second meaning: node work and validation of AGRO.
+C3: 0.400 — The billable guard stays in `/agro` § Shared safety and in `validation.md:26`, but the caller list omits `remote-sandbox-suite.test.ts:8`, which breaks when the folder is deleted.
+C4: 0.450 — The paid replay of 17 cases proves the routing again, but the added line puts `SKILL.md` at the 140-line limit, and the option does not state the necessary change to the description (`agro/SKILL.md:14-15`) that `agro-skill.test.ts:31-32` pins.
+C5: 0.000 — The option moves or edits more than 10 files (15 moved files, the index, `/agro`, the manifest, docs, CI, and tests) and needs one paid replay; the last one cost 13.11 USD.
+C6: 0.750 — One typed command, `/agro validate`, starts validation, and the update of the callers includes the docs link; but the skill list loses its validation entry, and the option does not state that the docs will name the new command.
+C7: 0.500 — The option names the weaker guard and the paid replay, but does not present either one as a decision for the operator, and it does not mention the description change.
+top_gaps:
+1. C1 — A line of text replaces the refusal by the Skill tool, so no mechanism stops an automatic start of a driver that creates billable VMs.
+2. C2 — No file is saved, and one skill name gets two meanings.
+3. C5 — More than 10 files change, and one paid replay of 17 cases is necessary.
+citation_errors: `fold-options.md` § Facts claims 7 test files or helpers; 8 exist at 5d1a8977, because `.agro/scripts/__tests__/remote-sandbox-suite.test.ts:8` also names the folder and `evidence/callers.md` omits it.

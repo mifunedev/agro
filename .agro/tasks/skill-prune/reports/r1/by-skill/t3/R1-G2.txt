@@ -1,0 +1,16 @@
+grader: R1-G2
+score: 0.473
+C1: 0 — No default workflow source names it.
+C2: 0.85 — docs/connecting.md:202 and docs/harnesses/t3code.md:28 tell the reader to run `/t3`, and docs/connecting.md:320 links its tmux reference; `npx --yes t3@latest serve` is a one-line substitute for the start only.
+C3: 0.5 — 1 script run and 4 reads.
+C4: 0.4 — `npx t3 serve`, `t3 pair`, `agro tool setup t3-mobile` and docs/harnesses/t3code.md cover most; the preflight and tmux wrapper are extra.
+C5: 0.4 — Documents a third-party harness UI, with AGRO-specific tmux, Herdr environment and tailnet steps.
+C6: 0.5 — 718 lines plus a 135-line test file, with 1 use.
+C7: 1 — The Node range, HERDR variable removal, tmux launch and t3-mobile actions match the script and CLI.
+C8: 1 — Has side effects and is manual-only; the audit records it as conforming.
+top_gaps:
+1. C1 — No role in the default workflow.
+2. C4 — The CLI verb, npx commands and public doc cover most of the procedure.
+3. C5 — Mostly third-party product operation.
+citation_errors: none
+

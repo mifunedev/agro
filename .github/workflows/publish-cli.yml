@@ -1,12 +1,8 @@
 name: Publish CLI to npm
 
 # Publishes the standalone CLI (`.agro/cli`) to npm as @mifune/agro.
-# The @mifune/agro shim source remains at `.agro/cli/legacy/` and
-# already-published shim versions remain on the registry. This workflow does
-# not publish, wait for, or deprecate the shim.
 #
-# The CLI's version is independent of a newly published shim version. This
-# reusable workflow is called by release.yml after image publication, and can
+# This reusable workflow is called by release.yml after image publication, and can
 # also be dispatched for a CLI-only change. Both callers must identify the exact
 # commit to publish; the version guard makes an existing version a successful
 # no-op.

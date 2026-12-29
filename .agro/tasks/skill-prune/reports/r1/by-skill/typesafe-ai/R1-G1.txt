@@ -1,0 +1,16 @@
+grader: R1-G1
+score: 0.425
+C1: 0.000 — No default-workflow source names the skill.
+C2: 0.500 — docs/configuration.md:221-222 only points to it, behavioral-training/SKILL.md:143 names it as optional, and ci-harness.yml:128 lints its script.
+C3: 0.500 — 1 script run and 1 read, last on 2026-10-07.
+C4: 0.300 — The live TypeSafe docs that the skill names as the source of truth cover the main procedure; the preflight and the adapter rule are the added part.
+C5: 0.200 — It documents a third-party product for application code; only the preflight and the adapter rule are specific to AGRO.
+C6: 1.000 — 240 lines; typesafe.test.mjs tests the adapter, not the skill.
+C7: 1.000 — preflight.sh with `--live`, the adapter path, and the zero runtime dependencies of .agro/cli match the base.
+C8: 1.000 — Automatic with no side effect by ruling 3; audit.md records "conforms".
+top_gaps:
+1. C1 — No role in the default workflow.
+2. C5 — It documents a third-party product for application work.
+3. C4 — The vendor docs cover the main procedure.
+citation_errors: none in the sampled claims; BLOCKED: the secret-exposure guard denied one combined grep, so the key-lookup claims (SKILL.md:35-40) are not checked and not scored
+

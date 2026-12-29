@@ -1,0 +1,15 @@
+grader: R1-G3
+score: 0.740
+C1: 0.000 — No default-workflow source names it.
+C2: 0.700 — `agro/SKILL.md:137` and `docs/lifecycle-commands.md:28-29` send the reader to it for provider-VM validation with no replacement, but both are routing lines, not steps of a procedure.
+C3: 1.000 — 8 script runs and 53 reads; the script-run count can include tests.
+C4: 0.900 — No replacement covers the provider-VM hosting matrix, cgroup probe and restart test; the CI boot and first-install smoke scripts overlap a small part.
+C5: 1.000 — Validates the AGRO control plane and node on real hosts.
+C6: 1.000 — 1197 lines plus about 870 lines of dedicated tests, below 3000 lines with 8 uses.
+C7: 1.000 — Sampled claims match: the driver, adapter and check files exist, the adapter IDs match, and `/agro` § Boundaries routes validation here.
+C8: 1.000 — Has side effects and is manual-only, so it conforms.
+top_gaps:
+1. C1 — No default-workflow source sends an agent to it.
+2. C2 — Kept surfaces route to it but no kept procedure runs it.
+3. C4 — CI smoke scripts overlap a small part of the install check.
+citation_errors: none

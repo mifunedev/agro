@@ -1,0 +1,16 @@
+grader: R1-G2
+score: 0.905
+C1: 1 — git/SKILL.md:397 invokes it after every push, git/SKILL.md:346 runs it before ready, and delegate/SKILL.md:70 uses it in the `ci` state.
+C2: 1 — delegate/scripts/next.sh:31 prints "Run /ci-status and wait for the result."; delegate and git also run it.
+C3: 1 — 16 Skill tool uses.
+C4: 0.5 — `gh pr checks --watch` and `gh run watch` cover about half; the four-result contract, the conflict diagnosis and the no-PR fallback are extra.
+C5: 1 — A check procedure for each standard task that pushes.
+C6: 1 — 130 lines and 16 uses.
+C7: 0.6 — The CI step order and the package scripts match; the ci-harness.yml path list at SKILL.md:112 is incomplete (it omits `AGENTS.md`, `agro.json`, `.pi/**`, `.claude/hooks/**` and others).
+C8: 1 — Read-only and automatic; the audit records it as conforming.
+top_gaps:
+1. C4 — The gh CLI covers about half of the procedure.
+2. C7 — The workflow path filter list is incomplete.
+3. none — No other criterion has a gap.
+citation_errors: .agro/skills/ci-status/SKILL.md:112 (incomplete against .github/workflows/ci-harness.yml `on:` paths)
+

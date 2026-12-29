@@ -31,10 +31,10 @@ Both. On the host, `install` and `uninstall` act on the running sandbox. When no
 - A large download asks first. Pass `--yes` only when the operator accepts the download.
 - On the host, `uninstall` removes only what `install` recorded. Do not pass `--force` without operator authority.
 - `uninstall` refuses a root-level tool. Report the manual removal steps that the refusal links.
-- For `setup t3-mobile`, use `/t3`. `setup t3-mobile enable` joins the tailnet and publishes T3 Code.
+- `setup t3-mobile enable` joins the tailnet and publishes T3 Code.
 
 ## Owner
 
 Installed help remains the authority. Run `agro tool --help` before you use a flag.
 [Installation § Tools](../../../../docs/installation.md#tools) and [Installation § Host tools](../../../../docs/installation.md#host-tools) own the flags and the list of tools.
-[T3 Code § Mobile access over Tailscale](../../../../docs/harnesses/t3code.md#mobile-access-over-tailscale) owns `setup t3-mobile`.
+[Connecting § Mobile access over Tailscale](../../../../docs/connecting.md#mobile-access-over-tailscale) owns `setup t3-mobile`.

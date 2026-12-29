@@ -1,0 +1,16 @@
+grader: R1-G2
+score: 0.445
+C1: 0 — No default workflow source names it.
+C2: 0.9 — The public doc docs/integrations/langfuse.md:337-385 tells the reader to run its scripts, and those commands fail without the skill; rsi/SKILL.md:14 is only a boundary note.
+C3: 0 — No use and no read; first commit 2026-10-11.
+C4: 0.9 — No replacement covers the inventory-to-compare pipeline; `/rsi` overlaps only with the measured comparison.
+C5: 0.5 — Analyzes coding-agent sessions to improve the harness, but depends on Langfuse and serves few tasks.
+C6: 0 — 7195 lines plus 5723 test lines, with no use.
+C7: 1 — The script stages, the typesafe-ai link and the Langfuse doc match.
+C8: 1 — Has side effects and is manual-only; the audit records it as conforming.
+top_gaps:
+1. C1 — No role in the default workflow.
+2. C3 — No recorded use.
+3. C6 — The largest folder of the set, with no use.
+citation_errors: none
+

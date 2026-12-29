@@ -1,0 +1,15 @@
+grader: R0-G1
+score: 0.680
+C1: 0.000 — No default workflow source, including `AGENTS.md`, sends the agent to it.
+C2: 1.000 — The keep-list skill `/recover-execute` requires steps 1 through 5 of its procedure and its rules (SKILL.md:21-25), and fails without them.
+C3: 0.500 — No use and 0 reads, but the first commit is 2026-12-26, so the new-skill start applies.
+C4: 0.800 — The resume function of each harness covers part of the lookup; nothing else searches all stores and grounds the prompt in live Herdr and Git state.
+C5: 0.900 — It recovers agent sessions on the node across harnesses and Herdr, but only after a dropped session.
+C6: 1.000 — 207 lines and no dedicated test.
+C7: 1.000 — Sampled 3 claims (`/recover-execute` is manual-only, `/supervisor` owns Reconcile handles and resume, `/compact-handoff` makes the two prompts); all match.
+C8: 1.000 — Read-only and automatic; `audit.md` records "conforms" after the split.
+top_gaps:
+1. C1 — No default workflow step or `AGENTS.md` rule names the skill.
+2. C3 — No recorded use; only the new-skill rule gives credit.
+3. C4 — Harness resume functions cover part of the session lookup.
+citation_errors: none

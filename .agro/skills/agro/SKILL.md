@@ -11,7 +11,7 @@ description: |
   or create a host workspace. Do NOT trigger on the word AGRO alone, for
   example an edit to this repository. Do NOT trigger for agro auth or agro
   config: use installed help. For the usage of an installed tool, use its
-  skill, for example /t3 or /agent-browser. For AGRO validation, use
+  skill, for example /agent-browser. For AGRO validation, use
   /validate-agro. For interactive processes, use /herdr. For checkout
   isolation, use /worktrees. For the lifecycle of a persistent Docker
   workspace, use the lifecycle docs.

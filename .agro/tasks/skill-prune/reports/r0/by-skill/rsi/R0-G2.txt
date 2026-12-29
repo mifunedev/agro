@@ -1,0 +1,16 @@
+grader: R0-G2
+score: 0.375
+C1: 0.000 — No default workflow source or AGENTS.md rule sends an agent to the skill.
+C2: 0.100 — grade:14, grade:445 and improve:11 are boundary notes, and state-machines:316 names only a possible future gate.
+C3: 0.000 — No use and no read, and the first commit is 2026-10-18.
+C4: 0.900 — No replacement covers the metric, holdout and ledger loop; grade covers only rubric-scored rounds.
+C5: 0.500 — A general measured-improvement method that some tasks can use, with AGRO delivery steps.
+C6: 0.500 — 369 lines with 0 uses, in the 301 to 1000 band.
+C7: 1.000 — Sampled claims hold: the .gitignore task rule, the worktrees CREATE and REMOVE sections, and the "not complete" rule of tasks/AGENTS.md.
+C8: 1.000 — It creates branches and discards changes and is manual-only; audit.md records "conforms".
+top_gaps:
+1. C1 — No step of the default workflow or AGENTS.md leads to it.
+2. C3 — No recorded use or read in more than two months.
+3. C2 — No kept surface calls it; the mentions are boundary notes.
+citation_errors: none
+

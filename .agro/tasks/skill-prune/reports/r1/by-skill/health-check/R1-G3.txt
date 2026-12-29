@@ -1,0 +1,16 @@
+grader: R1-G3
+score: 0.470
+C1: 0.000 — No default-workflow source names it.
+C2: 0.500 — `audit/references/full.md:17` runs it only with an optional flag, and `/health-check-reclaim` runs its steps; both callers are candidates and count half.
+C3: 0.500 — 1 script run and 9 reads.
+C4: 0.500 — `free`, `df` and `docker system df` cover the measurements; scope classification, the verdict refusal and the ranking are unique.
+C5: 0.800 — Checks the node and the Docker host, which is close to node operation.
+C6: 0.500 — 352 lines with 1 use.
+C7: 0.500 — The preflight script and the root `AGENTS.md` Docker role match, but the claim that the sandbox has no host Docker socket is stale for a brain node.
+C8: 1.000 — Read-only and automatic after the split; the side-effect audit records it as conforming.
+top_gaps:
+1. C1 — No role in the default workflow.
+2. C2 — Only candidate skills call it (ties with C3 and C4 at 0.075).
+3. C3 — Only 1 use.
+citation_errors: .agro/skills/health-check/SKILL.md:21 says the sandbox has had no host Docker socket since #756; `docs/lifecycle-commands.md:37-41` and `:1314` give a brain container that socket
+

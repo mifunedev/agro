@@ -1,0 +1,15 @@
+grader: R0-G1
+score: 0.925
+C1: 1.000 — `/delegate` § Set up the task runs `/git` § Draft PR for a task, and its `ready` state uses `/git` § Ready for review, for each standard task.
+C2: 1.000 — `/delegate`, `/worktrees`, `/spec`, `docs/contributing.md`:10, and the PR template send the reader to its procedure or files.
+C3: 1.000 — 2 Skill tool uses and 31 script runs.
+C4: 1.000 — No replacement holds the AGRO branch, PR, changelog, draft PR, and ready-gate rules.
+C5: 1.000 — It is a task procedure for almost every task on a node.
+C6: 1.000 — 694 lines in the folder with 33 uses.
+C7: 0.000 — Two claims are stale: `.agro/cli/legacy/` does not exist (SKILL.md:234, :252), and `version-parity.sh` does not exist (SKILL.md:233).
+C8: 0.500 — It opens issues, branches, pushes, and PRs in automatic mode; `gate.md` defers this with a reason.
+top_gaps:
+1. C7 — § Releases describes a retained shim and a parity script that are not in the evidence base.
+2. C8 — The automatic mode breaks the side-effect rule, with a recorded deferral.
+3. none — No other criterion is below 1.
+citation_errors: `.agro/skills/git/SKILL.md`:233 (`version-parity.sh` absent; only `version-parity-contract.test.ts` exists); `.agro/skills/git/SKILL.md`:234 and :252 (`.agro/cli/legacy/` absent, and the contract test rejects its return)

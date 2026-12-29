@@ -1,0 +1,169 @@
+=== V1 · aligned · confidence medium ===
+Reason: The four rulings make one text decide edge cases that the base rule left open. They remove false positives: `council`, `improve`, `state-machines`, `typesafe-ai`, and `/prd` stay automatic without a new skill. The cost is 8 lines in the file that owns the rule. The "text in a PR is a step" ruling is broad, and it causes the poor result in V8.
+Evidence:
+- `.agro/skills/skill-builder/SKILL.md:62-69`: the four rulings.
+- `.agro/tasks/skill-side-effect-audit/audit.md:29`: rulings 1 and 3 decide four skills.
+- `.agro/skills/prd/SKILL.md:232-238`: the handoff that ruling 1 permits.
+Edit: none.
+
+=== V2 · revise · confidence high ===
+Reason: Keeping `escalate` automatic protects unattended operation. But "the only exception" is not true, because ten more skills with side effects stay automatic. The reason for `escalate` is one case of the general caller rule in V3, so the text holds two rules for one policy. A new skill that an unattended workflow must start gets no exception.
+Evidence:
+- `.agro/skills/skill-builder/SKILL.md:78-80`: "The only exception is `escalate`".
+- `.agro/skills/skill-builder/SKILL.md:86-87`: the general caller rule, for existing skills only.
+- `.agro/tasks/skill-side-effect-audit/audit.md:33-34`: 1 exception, and 10 skills that "still break the rule".
+Edit: Replace lines 78-80 with: "Exception: if another skill or an unattended workflow must start the skill, do not set the field. Name the caller and the side effect in the report. `escalate` is an example: an unattended session must reach the operator, and no operator is present to type `/escalate`." In lines 72-73, change "Only the exception and the rule for existing skills below change this result" to "Only the exception below changes this result".
+
+=== V3 · revise · confidence high ===
+Reason: The caller test is correct, because a flag stops a caller skill and a subagent in the measured runs. The form is wrong: it calls a settled and necessary mode an "open decision", so each later edit reports it again. That is a permanent backlog and not a decision.
+Evidence:
+- `.agro/skills/skill-builder/SKILL.md:84-89`: keep the skill automatic, and "report an open decision".
+- `.agro/tasks/skill-side-effect-audit/gate.md:5-7`: the Skill tool refuses the main session, a caller skill, and a subagent.
+- `AGENTS.md`, § Ways to hurt yourself: "Do not turn findings into backlog".
+Edit: With the V2 edit in place, delete the sentence "If another skill or an unattended workflow must start the skill, keep it automatic and report an open decision." (lines 86-87). In lines 87-89, change "name the side effect as an open decision, not as a failed check" to "name the side effect and its caller".
+
+=== V4 · aligned · confidence high ===
+Reason: The skill pushes to the public release branch, and that push starts the npm, GHCR, and GitHub publication. Its description triggers on "ship" and "version", which are common words in ordinary work. One frontmatter line gives a real guard, and no skill runs `/release`.
+Evidence:
+- `.agro/skills/release/SKILL.md:8`: the flag.
+- `.agro/skills/release/SKILL.md:6`: the broad triggers.
+- `.agro/skills/release/SKILL.md:163-167`: the push is the release trigger.
+- `.agro/skills/git/SKILL.md:280-281`: names `/release` for information only.
+Edit: none.
+
+=== V5 · aligned · confidence medium ===
+Reason:
+- **Flag: aligned.** A run dispatches `<N>` workers and creates and deletes branches, so an operator start is proportionate. The loops continue without an operator after that one start.
+- **PR path text: aligned.** An approved plan normally goes to `/delegate`, which cannot start `/rsi`. The text closes that hole at the cost of one more typed command.
+- **Benefit: small.** The required metric and holdout arguments already make an accidental start unlikely.
+Evidence:
+- `.agro/skills/rsi/SKILL.md:18`: the flag.
+- `.agro/skills/rsi/SKILL.md:50`: stops when an input is missing.
+- `.agro/skills/rsi/SKILL.md:332-341`: the changed PR path.
+- `.agro/skills/prd/SKILL.md:236`: the normal owner after approval is `/delegate`.
+Edit: none.
+
+=== V6 · aligned · confidence medium ===
+Reason:
+- **Flag: aligned.** The skill starts agents with permission prompts off, so an operator start fits human judgment. No skill runs it, and links to its rule section still work.
+- **`prd.json` text: aligned.** It names `/delegate` as the one creator of the file.
+- **Cost.** A plain request such as "babysit this advisor" no longer loads the skill. A restarted supervisor needs a typed `/supervisor`. The gate shows that a typed command works as a `claude -p` prompt, so a scripted restart appears possible.
+Evidence:
+- `.agro/skills/supervisor/SKILL.md:17`: the flag.
+- `.agro/skills/supervisor/SKILL.md:241-245`: the bypass launch.
+- `.agro/skills/supervisor/SKILL.md:357-361` and `:677-682`: the new `prd.json` text.
+- `.agro/skills/delegate/SKILL.md:239-242`: a caller by link only.
+- `.agro/skills/supervisor/SKILL.md:668-671`: the supervisor is "cheap to restart".
+Edit: none.
+
+=== V7 · aligned · confidence high ===
+Reason: The skill runs validation on provider VMs, and the base audit records that its scripts create and remove VMs. `/agro` only routes to it. One line protects spend and external resources and stops no recorded unattended workflow.
+Evidence:
+- `.agro/skills/validate-agro/SKILL.md:15`: the flag.
+- `.agro/skills/validate-agro/SKILL.md:4-7`: provider VMs and the exe.dev API.
+- `.agro/skills/agro/SKILL.md:137`: a route, not a run.
+Edit: none.
+
+=== V8 · revert · confidence medium ===
+Reason: The skill writes local video files. The recorded ground for the flag is one line that puts review notes in the PR body, plus an optional benchmark step. The flag stops an advisor or a worker from making a requested video, and it prevents no recorded failure. The revert restores automatic loading. The returned risk is an unrequested PR-body note, and the edit removes that risk. Moot if removed.
+Evidence:
+- `.agro/skills/explainer-video/SKILL.md:13`: the flag.
+- `.agro/skills/explainer-video/SKILL.md:187-188`: the PR-body line.
+- `.agro/skills/explainer-video/SKILL.md:235-238`: the optional `/agent-browser` and `/grade` step.
+- `.agro/tasks/skill-side-effect-audit/gate.md:49`: the only reason given is "No caller".
+Edit: Delete line 13. In lines 187-188, change "Put review notes, check results, and disclosures in the PR body." to "Give review notes, check results, and disclosures in the final report."
+
+=== V9 · aligned · confidence medium ===
+Reason: The workflow can write to and retract from Langfuse, and it needs the operator at each review gate. A typed start therefore adds almost no cost and blocks no unattended run. The guard is partly redundant, because `publish` is a dry run without `--apply`. Moot if removed.
+Evidence:
+- `.agro/skills/behavioral-training/SKILL.md:15`: the flag.
+- `.agro/skills/behavioral-training/SKILL.md:40-44`: the write rule and the review gates.
+- `.agro/skills/behavioral-training/SKILL.md:109-115`: dry run, `--apply`, and `--retract`.
+Edit: none.
+
+=== V10 · aligned · confidence high ===
+Reason: The skill only prints two prompts, so the flag protected nothing. The change deletes one line, and the skill then loaded on both relevant requests in all runs. The cost is one more description in the context.
+Evidence:
+- `.agro/skills/compact-handoff/SKILL.md:11-12`: the field is absent.
+- `.agro/skills/compact-handoff/SKILL.md:18-19`: "Execute neither. Change no files".
+- `.agro/tasks/skill-side-effect-audit/triggers.md`: rows compact-1 to compact-3, 3/3, 3/3, and 0/3.
+Edit: none.
+
+=== V11 · aligned · confidence high ===
+Reason: This is the smallest form of a split: no new skill, no script, and one changed step. The skill decides, and the operator or the implementation owner records, so ownership is clearer. An unattended implementation owner can still create the issue.
+Evidence:
+- `.agro/skills/architect/SKILL.md:111-113`: proposes the record and writes no issue.
+- `.agro/skills/architect/SKILL.md:175`: the matching boundary row.
+- `207934a3:.agro/skills/architect/SKILL.md:111`: the old instruction to write the issue.
+Edit: none.
+
+=== V12 · revise · confidence high ===
+Reason:
+- **Split into `audit` and `audit-apply`: aligned, medium confidence.** It puts PR closes and issue writes behind a typed command and makes `/audit` report-only. The old text already required a preview and a confirmation, so the gain is moderate for a 121-line skill.
+- **`validate-args.sh`: aligned.** It mostly moves checks out of `audit-run.sh`, and a script is a stronger guard than text.
+- **`/audit drift` without a fetch: revert.** A fetch changes only remote-tracking refs, which is close to the "local cache" that the rule already exempts. The change adds `FETCH_HEAD` parsing, `unknown` states, and a 24-hour rule. An unattended drift check now depends on a fetch that the operator runs. The revert restores a current result in one run, and the returned risk is a harmless ref update.
+Evidence:
+- `.agro/skills/audit-apply/SKILL.md:43-47`: the write rules.
+- `.agro/skills/audit/references/drift.md:6-10`: no fetch, and the operator must fetch and ask again.
+- `.agro/skills/audit/references/drift.md:25-57`: the `FETCH_HEAD` machinery.
+- `.agro/skills/audit/references/full.md:15`: an old or unknown fetch makes the slice `partial`.
+- `207934a3:.agro/skills/audit/references/drift.md:40` and `:126`: the bounded 15-second fetches.
+- `.agro/skills/skill-builder/SKILL.md:57-58`: a local cache that the run writes is not a side effect.
+- `.agro/scripts/__tests__/audit-skill-scripts.test.ts:99-225`: 127 lines of tests for the replacement.
+Edit:
+1. Restore `drift.md` from 207934a3, but keep the corrected command at line 245, `git pull --ff-only origin <branch>`.
+2. Delete `full.md:15` and the test block at lines 99-225.
+3. In `audit/SKILL.md:101-102`, add "remote-ref fetches" to the disclosed local state, and delete "fetches remote refs, or".
+4. Restore the `drift` result row in `audit/SKILL.md:35` and in the usage text of `audit-run.sh`.
+5. In `skill-builder/SKILL.md:57`, add "a `git fetch` that updates only remote-tracking refs" to the list of non-side-effects.
+
+=== V13 · revise · confidence medium ===
+Reason:
+- **Read-only `/health-check`: aligned.** The old skill ran `docker builder prune -f` without a question, also when the operator asked only for a diagnosis. The change stops that real side effect.
+- **New skill `health-check-reclaim`: revise.** Tiers 2 to 4 already needed a confirmation, so the 71-line file mostly moves text. In the health-3 check, no answer named the new command, and each answer gave raw prune commands. `/health-check` already gives the operator an exact `kill` command, and the same pattern works for reclaim.
+- **Supervisor § Resource guard: aligned.** It removes a dependency on a tier name.
+Moot if removed, for the two skills.
+Evidence:
+- `207934a3:.agro/skills/health-check/SKILL.md:135-144`: "Run tier 1 freely".
+- `.agro/skills/health-check/SKILL.md:143`: no prune and no removal.
+- `.agro/skills/health-check/SKILL.md:175`: the exact `kill` command for the operator.
+- `.agro/skills/health-check-reclaim/SKILL.md:32-41`: the moved ladder.
+- `.agro/tasks/skill-side-effect-audit/triggers.md:17` and `:49-50`: the health-3 result.
+- `.agro/skills/supervisor/SKILL.md:664-667`: the new guard text.
+Edit: Delete `health-check-reclaim/` and its line in `.claude/protected-paths.txt:26`. In `health-check/SKILL.md:138-141`, add the exact command to each tier: `docker builder prune -f`, `docker rm <id>`, `docker image prune -f`, and `docker volume rm <name>`. Change line 209 to "To reclaim, run the command of the tier." Change the other references to `/health-check-reclaim` (lines 5, 19, 218, and 240) in the same way.
+
+=== V14 · aligned · confidence medium ===
+Reason: The action half starts an agent, sends a prompt, and closes a tab, so a wrong start can duplicate or lose a session. The split removes the carve-out from the read-only rules of `/recover`. It also adds real guards: a stop when the old session still runs, a bounded wait, and no close after a failed step. The cost is one 74-line file and one typed command, and the old text already required an explicit operator request.
+Evidence:
+- `207934a3:.agro/skills/recover/SKILL.md:29-31`: the old carve-out.
+- `.agro/skills/recover/SKILL.md:176-178`: the handoff to the typed command.
+- `.agro/skills/recover-execute/SKILL.md:33-34`: the duplicate-session stop.
+- `.agro/skills/recover-execute/SKILL.md:47-55`: the bounded wait.
+- `.agro/skills/recover-execute/SKILL.md:67-69`: the old tab stays open after a failure.
+Edit: none.
+
+=== V15 · revise · confidence medium ===
+Reason:
+- **Move of the setup to `/delegate`: aligned.** `/prd` now ends at the plan, and one skill owns all work after approval. Delegation stays automatic, so an approved plan still runs without a typed command.
+- **§ Set up the task: aligned.** It resumes at the first missing step and prevents a second issue or PR.
+- **`/git` § Draft PR: aligned.** It records `pr`, which `next.sh` needs.
+- **§ Find the task checkout: revise.** The failure is real, because a branch in a worktree cannot be checked out again. But a 17-line inline parser with four result classes is more than the problem needs.
+Evidence:
+- `.agro/skills/prd/SKILL.md:232-238`: the handoff.
+- `.agro/skills/delegate/SKILL.md:163-183`: the resumable setup.
+- `.agro/skills/git/SKILL.md:332-333`: writes `pr`.
+- `.agro/skills/delegate/SKILL.md:124-161`: the lookup script and its result rules.
+- `.agro/scripts/__tests__/audit-skill-scripts.test.ts:227-228`: a test that extracts the script from the Markdown text.
+Edit: Replace `delegate/SKILL.md:131-161` with: "Run `git worktree list --porcelain`. Find the worktree that holds `branchName` of `prd.json`, or a branch that ends in `/<N>-<slug>` when `prd.json` is missing. If one matches, do all steps for the task branch there without a checkout. If its directory is missing, or if more than one matches, ask the operator. If none matches, use the current checkout." Change the colon at the end of line 129 to a period. Delete the `delegate task checkout lookup` test block, which starts at line 227.
+
+=== V16 · revise · confidence high ===
+Reason: The decision to keep the ten skills automatic is correct. A flag would stop `/delegate`, `/git`, `/worktrees`, and evidence capture in unattended runs. The label is wrong: "deferred" and "still break the rule" describe a permanent and justified state as unfinished work. A rule that 10 of 34 skills break is not a truthful model. The `langfuse` part is moot if removed.
+Evidence:
+- `.agro/tasks/skill-side-effect-audit/audit.md:31` and `:33-34`: the deferred list and "still break the rule".
+- `.agro/tasks/skill-side-effect-audit/gate.md:54-57`: the caller reasons for delegate, grade, spec, and cloudflared.
+- `.agro/tasks/skill-side-effect-audit/gate.md:70-75`: the reasons for the other six.
+Edit: Make the V2 and V3 edits, which make nine of the ten conform. In `audit.md:33-34`, replace "10 are deferred. The 10 deferred skills still break the rule." with "9 stay automatic because a caller or an unattended workflow must start them. `langfuse` stays automatic because it is vendored unchanged." Keep the reasons in `gate.md`.
+
+=== OVERALL ===
+#1887 mostly serves the vision: it puts the public release, VM creation, and agent launches behind an operator start, and it measured the flag before it used it. It also kept the unattended workflows alive, which is the most important non-negotiable at risk. The weak part is form: the rule claims one exception while ten skills break it, and some machinery costs more than the harm that it prevents. The change that matters most to fix is the rule itself (V2 and V3, which also settle V16), because each later skill edit reads it. The clearest excess is `/audit drift` without a fetch in V12, and I recommend a revert of that part.
+Not verified: I ran no test, script, or session. I did not open the provider scripts of `validate-agro`, the scripts of `behavioral-training`, or the raw run records, and I relied on `gate.md`, `audit.md`, and `triggers.md` for those facts. I did not check how a harness other than Claude Code treats the flag, or whether a compacted supervisor session keeps its skill text.

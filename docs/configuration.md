@@ -40,7 +40,7 @@ credential with the input hidden and writes it to `.env`, and `agro secret list`
 shows which keys hold a value with the values redacted. Both accept
 `--sandbox <name>` to act on a registry entry instead of the project.
 `agro secret set --sandbox` accepts only `GH_TOKEN`, `SANDBOX_PASSWORD`,
-`TYPESAFE_API_KEY`, and `XAI_API_KEY`, because Compose passes only these keys to
+and `XAI_API_KEY`, because Compose passes only these keys to
 the container. For
 any other key, the command exits with status 1. Container processes read
 `PI_SLACK_APP_TOKEN`, `PI_SLACK_BOT_TOKEN`,
@@ -211,15 +211,12 @@ out:
 `GH_TOKEN`, `SANDBOX_PASSWORD`, `XAI_API_KEY`, `META_API_KEY`, `PI_SLACK_APP_TOKEN`,
 `PI_SLACK_BOT_TOKEN`, `AGRO_ESCALATE_SLACK_WEBHOOK_URL`,
 `AGRO_ESCALATE_TEAMS_WEBHOOK_URL`, `LANGFUSE_PUBLIC_KEY`,
-`LANGFUSE_SECRET_KEY`, `TYPESAFE_API_KEY`.
+`LANGFUSE_SECRET_KEY`.
 
 `agro secret set` rejects any other key.
 
 For Muse Code, `agro secret set META_API_KEY` stores the key but does not export it into a running shell.
 See [Muse authentication](harnesses/muse-code.md#authentication) for process injection and credential precedence.
-
-`TYPESAFE_API_KEY` serves the optional `typesafe-ai` skill.
-See `.agro/skills/typesafe-ai/SKILL.md`.
 
 ## Retired keys
 

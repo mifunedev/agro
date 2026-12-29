@@ -1,0 +1,16 @@
+grader: R1-G2
+score: 0.329
+C1: 0 — No default workflow source names it.
+C2: 0 — `git grep` finds no mention outside the skill folder, tasks and changelog.
+C3: 0.5 — No use; first commit 2026-12-27, so it starts at 0.5.
+C4: 1 — No kept skill, CLI or doc covers the video pipeline; its description separates it from agent-browser recording.
+C5: 0 — Serves one content domain with no AGRO-specific step.
+C6: 0.29 — 1422 lines with no use, between the 1000-line and 2000-line anchors.
+C7: 0.5 — The bundled scripts match, but the example icon path `website/public/brand/agents/` at SKILL.md:107 does not exist in this repository.
+C8: 1 — Manual-only; the audit records it as conforming.
+top_gaps:
+1. C1 — No role in the default workflow.
+2. C2 — No kept surface names the skill.
+3. C5 — Content production, not agent-home operation.
+citation_errors: .agro/skills/explainer-video/SKILL.md:107 (`website/public/brand/agents/` is absent from the evidence base)
+

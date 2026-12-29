@@ -1,0 +1,15 @@
+grader: R0-G3
+score: 0.875
+C1: 1.000 — It holds § Default advisor workflow, and the anchor names it as a skill that starts and holds an advisor session.
+C2: 1.000 — delegate :239-240, herdr :120-121, and AGENTS.md:125-126 send the reader to its harness folder rules, and the herdr step needs its root block.
+C3: 0.500 — 4 Skill tool uses and 51 reads, inside the 1 to 4 band.
+C4: 1.000 — No replacement covers advisor launch, briefing, bounded monitoring, context budget, and escalation; /herdr covers only pane commands.
+C5: 1.000 — It operates unattended agent sessions on an isolated node.
+C6: 0.500 — 726 lines plus 186 dedicated test lines with 4 uses.
+C7: 1.000 — autoCompactWindow is 400000 in .claude/settings.json:163, docs/harnesses/claude-code.md:68 has the cited section, and the escalate script exists.
+C8: 1.000 — It starts agents and is manual-only; audit.md final result says it conforms.
+top_gaps:
+1. C3 — 4 uses, one below the full anchor.
+2. C6 — 912 lines with fewer than 5 uses.
+3. none
+citation_errors: none

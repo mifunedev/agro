@@ -1,0 +1,16 @@
+grader: R1-G3
+score: 0.900
+C1: 1.000 — Each standard task runs it: `delegate/SKILL.md:70` (`ci` state) and `git/SKILL.md:346`, `:397`, `:414`.
+C2: 1.000 — `delegate/scripts/next.sh:31` prints "Run /ci-status and wait for the result", and `/git` requires it before `gh pr ready`.
+C3: 1.000 — 16 Skill tool uses.
+C4: 0.500 — `gh pr checks --watch` and `gh run watch` cover about half; the four-state result, conflict diagnosis and log extraction are extra.
+C5: 1.000 — Check procedure for most tasks.
+C6: 1.000 — 130 lines with 16 uses.
+C7: 0.500 — The CI step list and the boot-guard filter match, but the `ci-harness.yml` path list at line 112 is stale.
+C8: 1.000 — Read-only and automatic; the side-effect audit records it as conforming.
+top_gaps:
+1. C4 — The `gh` CLI covers about half of the procedure.
+2. C7 — The `ci-harness.yml` filter list omits `.pi/**`, `agro.json`, `.example.env`, `AGENTS.md`, `.claude/hooks/**` and other paths, so a NO-RUN diagnosis can be wrong.
+3. none — No other criterion has a gap.
+citation_errors: .agro/skills/ci-status/SKILL.md:112 gives an incomplete path filter for `ci-harness.yml`
+

@@ -1,0 +1,16 @@
+grader: R1-G3
+score: 0.453
+C1: 0.000 — No default-workflow source names it.
+C2: 1.000 — `docs/integrations/langfuse.md:337-385` tells the reader to run its scripts, and those commands fail without the skill.
+C3: 0.000 — No use and no read; the first commit is 2026-10-11.
+C4: 0.850 — No kept skill covers session sampling, taxonomy, calibration and dataset curation; `/rsi` covers part of the baseline-against-candidate comparison.
+C5: 0.500 — Analyzes coding-agent sessions to improve instructions, but it is an optional method built on Langfuse.
+C6: 0.000 — 7195 lines plus more than 5000 lines of dedicated tests with no use.
+C7: 1.000 — Sampled claims match: the CLI pin 1.2.4 is in `langfuse.mjs:5`, `AGRO_PROJECT_ROOT` is read at `langfuse.mjs:111`, and the `agro secret set` and `agro config set` verbs exist.
+C8: 1.000 — Has side effects and is manual-only, so it conforms.
+top_gaps:
+1. C1 — No role in the default workflow.
+2. C3 — No use and no read since October.
+3. C6 — The largest folder of the set, with no use.
+citation_errors: none
+

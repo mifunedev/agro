@@ -1,0 +1,16 @@
+grader: R1-G3
+score: 0.545
+C1: 0.500 — Only a conditional step sends the agent here: `git/SKILL.md:197`, after a base-branch catch-up merge; the default workflow uses `/code-review` instead.
+C2: 0.800 — `git/SKILL.md:197` tells the reader to run `/audit pr`, but `/ci-status` in the same line covers part of it; council, grade and skill-builder lines are boundary pointers.
+C3: 0.000 — No use, 3 reads, last read 2026-11-12, first commit 2026-09-07.
+C4: 0.600 — `/code-review`, `delegate/scripts/next.sh` and the `/git` ready conditions cover much of the implementation and PR targets; queue, harness, context, skills and drift targets have no replacement.
+C5: 0.900 — Checks the control plane, skills, context budget and drift of the harness; the PR targets are more general.
+C6: 0.000 — 2539 lines plus a 299-line test file with no use.
+C7: 1.000 — Sampled claims match: eight reference routes exist, `route-driver.sh:194` exits 64 for report-only targets, and the drift route runs no fetch.
+C8: 1.000 — Report-only and automatic after the split; the side-effect audit records it as conforming.
+top_gaps:
+1. C3 — No recorded use and only 3 reads.
+2. C1 — Only one conditional catch-up step in `/git` names it.
+3. C6 — More than 2500 lines with no use.
+citation_errors: none
+

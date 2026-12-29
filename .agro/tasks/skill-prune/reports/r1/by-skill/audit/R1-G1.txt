@@ -1,0 +1,16 @@
+grader: R1-G1
+score: 0.538
+C1: 0.500 — Only a conditional step sends the agent here: `/audit pr` after a branch catch-up merge (git/SKILL.md:197). git/SKILL.md:165 only describes `/audit harness`.
+C2: 0.850 — git/SKILL.md:197 tells the reader to run `/audit pr`, and ci-harness.yml:128 lints its scripts; /ci-status on the same line covers part of the need.
+C3: 0.000 — No use and 3 reads; first commit 2026-09-07.
+C4: 0.550 — /code-review, /simplify, and /ci-status cover much of the implementation and PR targets; queue, context, skills, drift, and full have no replacement.
+C5: 0.850 — It checks the control plane (harness, context, skills, drift); the PR targets are more general.
+C6: 0.000 — 2539 lines plus a 299-line test, with 0 uses.
+C7: 1.000 — The eight route files exist, route-driver.sh:194 exits 64 as claimed, and the /audit-apply commands exist.
+C8: 1.000 — Report-only and automatic after the split; audit.md records "conforms".
+top_gaps:
+1. C3 — No recorded use and only 3 reads.
+2. C1 — Only one conditional step in /git calls it.
+3. C6 — More than 2500 lines with no use.
+citation_errors: none
+

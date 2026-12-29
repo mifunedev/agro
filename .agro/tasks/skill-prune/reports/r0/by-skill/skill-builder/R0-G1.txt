@@ -1,0 +1,15 @@
+grader: R0-G1
+score: 0.570
+C1: 0.000 — None of the four workflow sources sends the agent to it.
+C2: 0.500 — `.agro/scripts/registry-portability.md`:215-217 places the scan trigger in its `references/skill.md`; the `/council` lines are ownership notes.
+C3: 0.500 — No use and 0 reads, but the listed first commit is 2026-12-28, so the new-skill start applies.
+C4: 0.950 — No kept skill or built-in command in the evidence covers skill authoring with the AGRO side-effect rule, validator, and tests.
+C5: 0.850 — It authors the control-plane primitives in `.agro/skills/`, but only some tasks change a skill.
+C6: 0.500 — 524 lines with no recorded use.
+C7: 1.000 — Sampled 3 claims (`.claude/skills` and `.agents/skills` are links to `.agro/skills`, `link-providers.sh` exposes skills and hooks, `escalate` is the only recorded exception); all match.
+C8: 1.000 — No side effect, automatic mode; `audit.md` records "conforms".
+top_gaps:
+1. C1 — No default workflow step or `AGENTS.md` rule names the skill.
+2. C3 — No recorded use; only the new-skill rule gives credit.
+3. C2 — One manual registry procedure points to its reference; no kept surface runs the skill.
+citation_errors: none

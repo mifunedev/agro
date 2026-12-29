@@ -1,0 +1,16 @@
+grader: R0-G3
+score: 0.925
+C1: 1.000 — Each standard task uses it: delegate § Set up the task (:171) runs its Draft PR section, and Close (:437) runs its Ready for review step.
+C2: 1.000 — delegate :171 and :437, and worktrees, rely on its sections; those instructions fail without the skill.
+C3: 1.000 — 2 Skill tool uses plus 31 script runs.
+C4: 1.000 — No replacement covers the AGRO issue, branch, draft PR, readiness, and guard-shim procedure.
+C5: 1.000 — It is a task procedure for most tasks and carries the guard rules of the control plane.
+C6: 1.000 — 694 lines with more than 5 uses.
+C7: 0.000 — Two claims are stale: version-parity.sh (:233) does not exist, and the retained shim at .agro/cli/legacy/ (:234, :252) does not exist; the close-issues workflow claim is correct.
+C8: 0.500 — It opens issues, pushes, and deletes branches but stays automatic; audit.md and gate.md defer it with a reason.
+top_gaps:
+1. C7 — § Releases describes a removed script and a removed shim directory.
+2. C8 — Side effects with automatic mode, recorded as deferred.
+3. none
+citation_errors: .agro/skills/git/SKILL.md:233 names version-parity.sh, which is absent (only __tests__/version-parity-contract.test.ts exists); .agro/skills/git/SKILL.md:234 and :252 say the shim remains at .agro/cli/legacy/, which is absent, and version-parity-contract.test.ts:50 reports that directory as a violation
+

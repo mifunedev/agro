@@ -1,0 +1,15 @@
+grader: R0-G1
+score: 0.975
+C1: 1.000 — Step 3 of § Default advisor workflow runs `/delegate`, and `AGENTS.md`:69 makes it the canonical delegation procedure.
+C2: 1.000 — The Stop hook runs its `scripts/next.sh` (`.agro/hooks/task-next-stop.sh`:47), and `/git` and `/supervisor` tell the agent to run the same script.
+C3: 1.000 — 7 Skill tool uses and 38 script runs.
+C4: 1.000 — No replacement covers the waves, acceptance, repair, and `next.sh` state loop.
+C5: 1.000 — It is the control-plane procedure for most tasks.
+C6: 1.000 — 1664 lines in the folder with 45 uses; the other test files that name it are shared with hooks and other skills.
+C7: 1.000 — Sampled 3 claims (`next.sh` states, `CLAUDE_CODE_SUBAGENT_MODEL` in `.claude/settings.json`, the maintenance shim commands); all match.
+C8: 0.500 — It pushes and runs `gh pr ready` in automatic mode; `audit.md` and `gate.md` defer this with a reason.
+top_gaps:
+1. C8 — The automatic mode breaks the side-effect rule, with a recorded deferral.
+2. none — No other criterion is below 1.
+3. none — No other criterion is below 1.
+citation_errors: none

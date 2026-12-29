@@ -1,0 +1,16 @@
+grader: R1-G1
+score: 0.515
+C1: 0.000 — No default-workflow source names the skill.
+C2: 0.500 — Only health-check (lines 5, 19, 209, 218, 240) tells the operator to type it; that caller is a candidate and counts half.
+C3: 0.500 — No use, but the first commit is 2026-12-29, so the new-skill start applies.
+C4: 0.350 — `docker builder prune`, `docker rm`, `docker image prune`, and `docker volume prune` cover the levers; the gate order and confirmations are the added part.
+C5: 0.750 — It maintains the Docker storage of the node host, but only for occasional cleanup.
+C6: 1.000 — 71 lines.
+C7: 1.000 — The preflight script, the cited steps 1, 2, and 4, and the host-side anchor exist in health-check.
+C8: 1.000 — Destructive with the manual-only flag; audit.md records "conforms".
+top_gaps:
+1. C1 — No role in the default workflow.
+2. C4 — The Docker CLI covers the main levers.
+3. C2 — Its only caller is a candidate skill.
+citation_errors: none
+

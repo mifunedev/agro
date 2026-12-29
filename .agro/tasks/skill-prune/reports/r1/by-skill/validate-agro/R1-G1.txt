@@ -1,0 +1,15 @@
+grader: R1-G1
+score: 0.740
+C1: 0.000 — No default-workflow source names the skill.
+C2: 0.750 — agro/SKILL.md:137 and docs/lifecycle-commands.md:29 send the reader here for AGRO validation with no replacement, but both are routing lines, not steps; CI lints its scripts.
+C3: 1.000 — 8 script runs and 53 reads up to 2026-12-27; the run count can include tests.
+C4: 0.950 — No replacement covers the provider matrix, cgroup probe, restart test, and Hermes home check.
+C5: 0.900 — It validates AGRO on provider VMs, but it is for maintainers and not for most tasks.
+C6: 1.000 — 1197 lines plus its tests stay below 3000 lines, with 8 uses.
+C7: 1.000 — The driver, adapter, and check files exist, and /agro has the cited Shared safety section.
+C8: 1.000 — It creates and removes VMs and sets the manual-only flag; audit.md records "conforms".
+top_gaps:
+1. C1 — No role in the default workflow.
+2. C2 — Kept surfaces route to it but do not run it as a step.
+3. C5 — It serves AGRO maintainers, not most tasks.
+citation_errors: none

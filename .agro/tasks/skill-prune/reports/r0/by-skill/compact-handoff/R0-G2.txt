@@ -1,0 +1,16 @@
+grader: R0-G2
+score: 0.455
+C1: 0.000 — No default workflow source names the skill; supervisor Duty 4 defines its own brief.md compaction handoff and never calls it.
+C2: 0.100 — Only recover/SKILL.md:13 and :186 name it, and both are boundary notes, not calls.
+C3: 0.500 — 4 typed uses in the first table, in the 1 to 4 band.
+C4: 0.500 — The built-in /compact and supervisor Duty 4 carry-forward cover about half; the paired post-compaction prompt for any session is unique.
+C5: 0.600 — It is a session-continuity procedure that some long sessions use; it does not operate the node or the control plane.
+C6: 1.000 — 109 lines, no test files.
+C7: 1.000 — Sampled claims hold: it prints text only, targets /compact, and takes an optional focus argument.
+C8: 1.000 — No side effect and automatic mode; audit.md records "conforms".
+top_gaps:
+1. C1 — No step of the default workflow sends an agent to the skill.
+2. C2 — No kept surface calls it; the only mentions are boundary notes in recover.
+3. C3 — 4 uses, below the 5-use anchor.
+citation_errors: none
+
