@@ -358,6 +358,31 @@ end-to-end advisor workflow:
   ignore the gap or drift rubric weights silently.
 - **2. `prd`:** Write a repository-grounded `prd.md`. The
   operator approves the plan before step 3.
+- **2a. `state-machines`, only for a risky lifecycle:** A task is eligible when
+  its plan changes state that a retry, a crash, a timeout, or a second writer
+  can reach, and a failure would hurt a user, lose money, or leak a paid
+  resource. If the task is not eligible, record the reason in `prd.md`
+  `## Summary`. If the task is eligible, do these steps before the operator
+  approves the plan:
+  1. Run `/state-machines --unattended` on one promise. The output is its
+     `findings.md` report.
+  2. Fold each CONFIRMED-BUG and PLAUSIBLE-BUG into `prd.md` as a story or an
+     acceptance criterion. If the fix holds a design choice, add the fixed-model
+     table of `/state-machines` § 6b.
+  3. Put each NO-VERDICT, each INTENT-UNCLEAR, and each necessary ruling in
+     `## Open Questions`. Do not run `/escalate`.
+  4. Add this criterion to `## Acceptance Criteria` of `prd.md`, with the values
+     of the run: The PR body `## Lessons` has the line
+     `state-machines step: <promise>, <number of bugs or NO-VERDICT>, <minutes> minutes`.
+
+  After five eligible tasks, compare the bugs with the time, and propose to the
+  operator to keep or remove the step. Count the tasks with this command:
+
+  ```bash
+  gh pr list --state all --limit 100 --search '"state-machines step" in:body' --json number,body \
+    --jq '.[] | select(.body | test("(^|\n)[-*` ]*state-machines step: [^<]")) | .number'
+  ```
+
 - **3. `delegate`:** After the approval, `/delegate` creates `prd.json`.
   Dispatch bounded workers per story in dependency waves. The advisor
   keeps verification and acceptance.

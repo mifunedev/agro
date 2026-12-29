@@ -16,6 +16,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 - Let an agent load `/compact-handoff` automatically, because the skill only prints text ([#1887](https://github.com/mifunedev/agro/pull/1887)).
 - Set `disable-model-invocation: true` in `/skill-builder` by the consequence of a wrong start, not by a count of side effects ([#1889](https://github.com/mifunedev/agro/pull/1889)).
 - Execute a `/recover` recovery in Herdr only on an explicit operator request, never when the old session runs or two sessions match ([#1889](https://github.com/mifunedev/agro/pull/1889)).
+- Run `/state-machines` before `/delegate` in the default advisor workflow when a plan changes a risky lifecycle ([#1891](https://github.com/mifunedev/agro/pull/1891)).
 
 ### Removed
 
