@@ -194,7 +194,7 @@ git merge origin/development               # resolve conflicts on the feature br
 git push origin <feature-branch>           # normal push; no --force-with-lease
 ```
 
-After the merge, rerun the targeted checks, `/ci-status`, and `/code-review` before marking the PR ready or merging it.
+After the merge, rerun the targeted checks and `/ci-status` before you mark the PR ready or merge it. When the task requires a review, follow [`/delegate` § Review](../delegate/SKILL.md#review).
 
 Use rebase/force-push only for deliberate history surgery. Examples: before you share a branch, or when you explicitly manage a stacked PR by the procedure in § Stacked PRs.
 
@@ -229,12 +229,8 @@ After a release merges into `development`, merge `development` into each open ta
 Versioning is SemVer: `MAJOR.MINOR.PATCH`, tagged `vMAJOR.MINOR.PATCH`. Root
 `package.json` holds the release version. The workflow reads that file and never
 derives a version from the clock, so cutting a release is a deliberate bump, not
-a side effect of pushing. A cut bumps root `package.json` and `.agro/cli/package.json`
-(with its `package-lock.json`) to the same value.
-`.agro/scripts/__tests__/version-parity-contract.test.ts` fails CI when the two
-`package.json` versions differ or when `CHANGELOG.md` has no dated heading for the
-version. The test does not read `package-lock.json`. `release.yml` runs the same CI
-before it reserves the version.
+a side effect of pushing. [`/release` § Version sites](../release/SKILL.md#version-sites)
+owns the files that a cut bumps and the version parity check.
 
 Creating `refs/tags/v<version>` is the atomic reservation. A retry reads the same
 version from the same commit, so it reuses a same-SHA draft, and a retry of an

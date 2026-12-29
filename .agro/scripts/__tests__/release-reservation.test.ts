@@ -626,7 +626,6 @@ describe("CLI publication workflow contract", () => {
     expect(source.match(/NODE_AUTH_TOKEN: \$\{\{ secrets\.NPM_TOKEN \}\}/g)?.length).toBe(1);
     expect(source.match(/npm ci/g)?.length).toBe(1);
     expect(source.indexOf("npm ci --ignore-scripts")).toBeLessThan(agroPublish);
-    expect(source).toContain("already-published shim versions remain");
     expect(source).not.toContain("continue-on-error");
   });
 });

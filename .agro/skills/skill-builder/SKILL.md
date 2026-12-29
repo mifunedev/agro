@@ -58,14 +58,15 @@ operator asked for, and an edit to the content of project files that belongs to 
 such as removed code lines, or the docs or the changelog entry that a convention requires
 with a code change.
 
-Count the effects with these rules:
+These rules define which effects belong to the skill:
 
-- Count only the effects that the call reaches. If a skill runs one part of another
-  skill, the effects of the other parts do not count.
-- Do not count a handoff. In a handoff, the skill ends its work or names another skill as
-  the owner of the next step, and does not run the named skill.
-- A step that creates, edits, or closes an issue, a PR, or a comment counts. A sentence
-  about where text belongs does not.
+- Only the effects that the call reaches belong to the skill. If a skill runs one part of
+  another skill, the effects of the other parts do not belong to the skill.
+- The effects of a handoff do not belong to the skill. In a handoff, the skill ends its
+  work or names another skill as the owner of the next step, and does not run the named
+  skill.
+- A step that creates, edits, or closes an issue, a PR, or a comment is a side effect. A
+  sentence about where text belongs is not.
 - A request to a service that stores nothing is not a post to a service.
 
 Set `disable-model-invocation: true` when a wrong start causes an external or irreversible
@@ -116,8 +117,8 @@ Before editing, state internally:
 - the repository-specific behavior, and the inspected file that proves each part;
 - each side effect that the skill causes directly, through a script, or through a skill
   that it runs. Read the called part. Include a single step inside guidance.
-  § Side-effect rule defines what counts. For each side effect, name the stop before
-  the effect, or none. If the list is not empty, read
+  § Side-effect rule defines which effects belong to the skill. For each side effect,
+  name the stop before the effect, or none. If the list is not empty, read
   `references/side-effects.md` now.
 
 Ask a question only when unresolved ambiguity would materially change the skill or

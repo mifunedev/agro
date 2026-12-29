@@ -260,7 +260,7 @@ a CONFIRMED-BUG finding.
 |---|---|
 | A finding changes a lifecycle or an ownership boundary | `/architect` |
 | A confirmed bug needs a fix plan | `/prd` |
-| A fix exists and needs a verdict | `/code-review` |
+| A fix exists and needs a verdict | [`/delegate` § Review](../delegate/SKILL.md#review) |
 | An unattended run needs an operator ruling | `/escalate` |
 
 ### 6b. Fixed-model gate (optional)
@@ -291,8 +291,9 @@ step. Model the fix before the fix code exists. Keep the fixed model in
    row changes. Never change a row only to get its expected exit. Record the
    reason for each changed row.
 
-The fixed model verifies the design, not the code. The `/code-review` step checks
-the code against the model.
+The fixed model verifies the design, not the code. The review step
+([`/delegate` § Review](../delegate/SKILL.md#review)) checks the code against the
+model.
 
 ## Write-back
 

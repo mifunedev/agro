@@ -154,7 +154,7 @@ Talk to the agent from Slack (DM or `@mention`). Full setup: [Slack integration]
 
 ### T3 Code
 
-Web UI on `http://localhost:3773` over an already-authenticated provider. Start T3 Code with the [tmux command](./t3code.md#run-in-tmux). Open the printed pairing URL (`http://localhost:3773/pair#token=…`) in the Simple Browser tab. Full setup: [T3 Code](./t3code.md).
+Web UI on `http://localhost:3773` over an already-authenticated provider. Start T3 Code with the [tmux command](./t3code.md#run-in-tmux). Open the printed pairing URL (`http://localhost:3773/pair#token=…`) in the Simple Browser tab.
 
 ### Reattach to any session
 

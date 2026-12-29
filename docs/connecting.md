@@ -248,7 +248,7 @@ To show the tailnet state and the Serve mapping, run
 |---------|---------|-------|
 | systemd unit `agro-tailscaled.service` | the Tailscale daemon, on systemd with passwordless `sudo` | `systemctl status agro-tailscaled.service`; `journalctl -u agro-tailscaled.service` |
 | tmux session `agent-tailscaled` | the Tailscale daemon, otherwise | `tmux capture-pane -pt agent-tailscaled` |
-| tmux session `agent-t3code` | `npx --yes t3@latest serve` | `tmux capture-pane -pt agent-t3code` |
+| tmux session `agent-t3code` | `npx --yes t3@latest serve` | [T3 Code § Run in tmux](harnesses/t3code.md#run-in-tmux) |
 
 Each runtime survives a disconnect. When `tailscaled` exits in the tmux session,
 the session starts `tailscaled` again. The container entrypoint runs
@@ -295,8 +295,8 @@ mapping.
 | Serve answers after T3 Code stops | the Serve mapping persists | `agro tool setup t3-mobile disable` |
 | T3 Code fails with an engine error | Node outside `^22.16 \|\| ^23.11 \|\| >=24.10` | check `node -v`; rebuild the sandbox on Node 24.10 or later |
 | Phone cannot reach the URL | phone not on the tailnet | sign the phone in to the same tailnet; confirm it in `tailscale status` |
-| Phone on the tailnet, URL times out | Serve on another port, or server stopped | `agro tool setup t3-mobile status`; `tmux capture-pane -pt agent-t3code` |
-| Port 3773 does not answer while the session runs | the provider backend can fail to start | read the output with `tmux capture-pane -pt agent-t3code` |
+| Phone on the tailnet, URL times out | Serve on another port, or server stopped | `agro tool setup t3-mobile status`; read the output as in [T3 Code § Run in tmux](harnesses/t3code.md#run-in-tmux) |
+| Port 3773 does not answer while the session runs | the provider backend can fail to start | read the output as in [T3 Code § Run in tmux](harnesses/t3code.md#run-in-tmux) |
 | `https://app.t3.codes` cannot connect | mixed content: an HTTPS page blocks a plain-HTTP endpoint | use the `ts.net` HTTPS URL or the native app |
 
 AGRO never enables Tailscale Funnel and ships no Funnel command. For a public
@@ -324,8 +324,9 @@ Rules:
   Write no log file when the output holds a token.
 - Stop a session with `tmux kill-session -t <name>`. To restart the process,
   stop the session and run the start command again.
-- Remove every `HERDR_*` variable inside the session command. The tmux server
-  can hold these variables, and `herdr` refuses to start in a terminal with
+- If the process of a session opens terminals, for example T3 Code, remove every
+  `HERDR_*` variable inside the session command. The tmux server can hold these
+  variables, and `herdr` refuses to start in a terminal with
   `HERDR_*` variables. Use `bash -c 'unset "${!HERDR_@}"; exec <command>'`.
 - Do not use `nohup <command> &`. `tmux ls` does not show that process.
 

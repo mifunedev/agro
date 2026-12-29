@@ -28,12 +28,10 @@ Arguments received: `$ARGUMENTS`
 
 ## Rules
 
-Rule 1 governs the default read-only mode only. § Execute the recovery in Herdr
-applies only when the operator explicitly asks to execute the recovery in Herdr.
-Rules 2 through 5 apply in both modes.
-
 1. Stay read-only. Never launch a harness, send input to a pane, close a pane,
-   mutate Git state, or dispatch workers.
+   mutate Git state, or dispatch workers. Exception: when the operator
+   explicitly asks to execute the recovery in Herdr, do only the steps in
+   § Execute the recovery in Herdr.
 2. Never invent a session ID, file path, monitor handle, PR number, or pane
    status. Mark any unverified value as `<unknown: what is missing>`.
 3. Add a permission-bypass flag to the resume command only when the operator
@@ -185,9 +183,6 @@ Without an explicit operator request to execute the recovery in Herdr, stop here
 
 ## Execute the recovery in Herdr
 
-Do this section only when the operator explicitly asks to execute the recovery
-in Herdr.
-
 ### Preconditions
 
 - Complete steps 1 through 5 of § Procedure first to verify the resume command,
@@ -222,8 +217,9 @@ steps 7 and 8. Use the label of the closed tab, or ask the operator for a label.
 
    If this command exits non-zero, step 3 fails. Otherwise, wait for `idle`
    status with `herdr agent wait <new-pane> --status idle --timeout 60000`.
-4. Read the visible screen with `herdr pane read <new-pane> --source visible`
-   and confirm the `Message @` count is `0`.
+4. Do the check in
+   [`/supervisor` § Confirm the prompt targets the advisor before every send](../supervisor/SKILL.md#confirm-the-prompt-targets-the-advisor-before-every-send)
+   on `<new-pane>`. If the check does not permit the send, step 4 fails.
 5. Send the grounded continuation prompt with
    `herdr agent send <new-pane> '<prompt>'`. Then submit the prompt with
    `herdr pane send-keys <new-pane> Enter`.

@@ -119,8 +119,7 @@ contents, command output, diffs, and pasted text go to the Langfuse deployment.
 More repository content therefore leaves the sandbox. Traces were never free of
 secrets. Treat the Langfuse project as a store of sensitive repository data.
 
-The larger limit also increases Langfuse ingest and storage, and the judge
-tokens for each analyzed session. To use a different limit for Claude Code, set
+The larger limit also increases Langfuse ingest and storage. To use a different limit for Claude Code, set
 `CC_LANGFUSE_MAX_CHARS` in the `env` block of `.claude/settings.local.json`. For
 Pi, export `PI_LANGFUSE_MAX_CHARS` in the shell before you start `pi`.
 

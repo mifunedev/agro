@@ -64,16 +64,10 @@ Show the session status:
 tmux has-session -t agent-t3code && echo running
 ```
 
-Read the output:
+Read the output. The pairing URL is the URL that contains `/pair#token=`:
 
 ```bash
 tmux capture-pane -p -J -S - -t agent-t3code
-```
-
-Find the pairing URL:
-
-```bash
-tmux capture-pane -p -J -S - -t agent-t3code | grep -iE 'pair|token'
 ```
 
 To make a pairing URL for a second device, run the next command in the directory where the server started:
@@ -104,15 +98,7 @@ Tailscale is the supported path for reaching T3 Code from a phone, or from a rem
 
 ## Revoking access
 
-Two independent credentials exist. Revoke both when you retire a device.
-
-```bash
-t3 auth                            # issue, inspect, and revoke T3 sessions and pairing credentials
-agro tool setup t3-mobile disable  # withdraw the Serve mapping
-tailscale logout                   # sign this node out of the tailnet
-```
-
-Remove the device from the tailnet in the Tailscale admin console too; `tailscale logout` signs out the node, and the admin console deletes it.
+When you retire a device, follow [Connecting § Revoke access](../connecting.md#revoke-access).
 
 ## Sharing publicly
 
