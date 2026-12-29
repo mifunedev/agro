@@ -22,14 +22,14 @@
         "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md` exits 0."
       ],
       "priority": 1,
-      "passes": true,
+      "passes": false,
       "notes": "Commits eedc5023 and c3a6a72d. Criteria 1 and 6: reasoned, the advisor read the diff. Criteria 2, 3, 4, 5, and 7: executed, vitest supervisor-skill.test.ts, exit 0, 23 passed. Criterion 8: executed, the new tests against the origin/development skill, 8 failed and 15 passed. Criterion 9: executed, cmp of the root block and the Antigravity CLI text, exit 0. Criterion 10: executed, ste-check exit 0 after repair round 1; the first commit had one VAGUE finding. Simplify cleanup in 190e12ba, not a repair round: executed again, vitest exit 0 with 23 passed; the new tests against the origin/development skill, 8 failed and 15 passed; cmp exit 0.",
       "dependsOn": [],
       "files": [
         ".agro/skills/supervisor/SKILL.md",
         ".agro/scripts/__tests__/supervisor-skill.test.ts"
       ],
-      "rounds": 1,
+      "rounds": 2,
       "commit": "190e12ba8001c2c299736d1f46a16c05dd0ca1ff"
     },
     {
@@ -43,7 +43,7 @@
         "`bash .agro/skills/ste/scripts/ste-check.sh docs/security-considerations.md` exits 0."
       ],
       "priority": 2,
-      "passes": true,
+      "passes": false,
       "notes": "Criteria 1, 2, and 3: reasoned, the advisor read the diff. Criterion 4: executed, ste-check exit 0.",
       "dependsOn": [
         "US-001"
@@ -52,7 +52,8 @@
         "docs/security-considerations.md",
         "CHANGELOG.md"
       ],
-      "commit": "2b2d7279229afffece7339c91b973c6bf339f184"
+      "commit": "2b2d7279229afffece7339c91b973c6bf339f184",
+      "rounds": 1
     },
     {
       "id": "US-003",
