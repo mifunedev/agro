@@ -1149,11 +1149,15 @@ function createdLine(hand: Hand, desktop?: DesktopState): string {
   })}\n`;
 }
 
+function brainProjectPath(root: string, slug: ProjectSlug): string {
+  return join(root, "projects", slug.owner, slug.repo);
+}
+
 function brainProject(deps: HandsDeps, slug: ProjectSlug): { ok: true; path: string } | { ok: false; error: string } {
   const home = deps.userHome();
   const root = brainHarnessRoot(deps.env, home);
   if (root === undefined) return { ok: false, error: nodesTreeRefusal("the harness root", deps.env, home) };
-  const path = join(root, "projects", slug.owner, slug.repo);
+  const path = brainProjectPath(root, slug);
   if (isInNodesTree(path, deps.env, home)) return { ok: false, error: nodesTreeRefusal(path, deps.env, home) };
   return deps.exists(join(path, ".git"))
     ? { ok: true, path }
