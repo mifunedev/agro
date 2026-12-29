@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { LifecycleRunner, RunResult } from "../../lib/execution/runner.js";
@@ -2271,6 +2271,43 @@ describe("agro node with the home in a host folder", () => {
     expect(nodeRun(r.calls)).toContain(`${folder}:/home/sandbox`);
     expect(h.stdout()).toContain(`home folder: ${folder}\n`);
     expect(h.stdout()).not.toContain("home volume:");
+  });
+
+  it.each([true, false])("marks the default folder as a node home before a container mounts it, and destroy keeps both (folder exists: %s)", async (exists) => {
+    const r = fakeDocker({ hands: [] });
+    const markedAtRun: boolean[] = [];
+    const run: LifecycleRunner = (cmd, args, opts) => {
+      if (cmd === "docker" && args[0] === "run") markedAtRun.push(existsSync(`${folder}.node-home`));
+      return r.run(cmd, args, opts);
+    };
+    const h = harness(run);
+    const folder = h.homeFolder("alpha");
+    if (exists) mkdirSync(folder);
+    expect(await runHands(CREATE, h.io, h.deps)).toBe(0);
+    expect(markedAtRun).toEqual([true, true]);
+    const made = harness(fakeDocker({ hands: [{ ...ALPHA, hostFolder: folder }] }).run);
+    expect(await runHands(["destroy", "alpha", "--yes"], made.io, made.deps)).toBe(0);
+    expect([existsSync(folder), existsSync(`${folder}.node-home`)]).toEqual([true, true]);
+  });
+
+  it("starts no container when the marker of the default folder cannot be written", async () => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    const folder = h.homeFolder("alpha");
+    mkdirSync(`${folder}.node-home`);
+    expect(await runHands(CREATE, h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain(`could not make the home folder ${folder}: EISDIR`);
+    expect(existsSync(folder)).toBe(false);
+    expect(dockerCalls(r.calls).some((args) => args[0] === "run")).toBe(false);
+  });
+
+  it.each([true, false])("writes and removes no marker for a folder in --volume (marked before: %s)", async (marked) => {
+    const h = harness(fakeDocker().run);
+    const folder = h.homeFolder("alpha");
+    mkdirSync(folder);
+    if (marked) writeFileSync(`${folder}.node-home`, "");
+    expect(await runHands([...CREATE, "--volume", folder], h.io, h.deps)).toBe(0);
+    expect(existsSync(`${folder}.node-home`)).toBe(marked);
   });
 
   it("exits 1 and names --volume when the default folder holds a file", async () => {

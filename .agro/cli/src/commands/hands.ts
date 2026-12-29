@@ -79,7 +79,7 @@ import { messageOf, spawnRunner, type LifecycleRunner, type RunResult } from "..
 import * as prompt from "../lib/prompt.js";
 import { AGRO_VERSION } from "../lib/version.js";
 import { consoleBrainImageRoute, dockerBrainImageRoute } from "./self-upgrade.js";
-import { makeHostFolder, readHostPath, type HandProviderId } from "../lib/host-config.js";
+import { makeNodeHome, readHostPath, type HandProviderId } from "../lib/host-config.js";
 
 export { normalizeHandRef } from "../lib/hands/console-provider.js";
 export { resolveHandsConsoleConfig } from "../lib/console-api.js";
@@ -143,7 +143,7 @@ export interface HandsDeps extends ConsolePollDeps, ConsoleSessionDeps {
   removeTempDir: (path: string) => void;
   randomHex: () => string;
   readHostPath: DockerDeps["readHostPath"];
-  makeHostFolder: DockerDeps["makeHostFolder"];
+  makeNodeHome: DockerDeps["makeNodeHome"];
 }
 
 export interface ProjectSlug {
@@ -233,7 +233,7 @@ function defaultDeps(): HandsDeps {
     makeTempDir: () => mkdtempSync(join(tmpdir(), "agro-docker-config-")),
     removeTempDir: (path) => rmSync(path, { recursive: true, force: true }),
     readHostPath,
-    makeHostFolder,
+    makeNodeHome,
     randomHex: () => randomBytes(3).toString("hex"),
   };
 }
@@ -2204,7 +2204,7 @@ function dockerDeps(deps: HandsDeps): DockerDeps {
     removeTempDir: deps.removeTempDir,
     randomHex: deps.randomHex,
     readHostPath: deps.readHostPath,
-    makeHostFolder: deps.makeHostFolder,
+    makeNodeHome: deps.makeNodeHome,
   };
 }
 

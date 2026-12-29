@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { AGRO_REPO_URL, ensureHostWorkspace } from "../host-workspace.js";
+import { AGRO_REPO_URL, ensureHostWorkspace, listHostWorkspaces, resolveExistingWorkspace } from "../host-workspace.js";
 import type { LifecycleRunner, RunResult } from "../execution/runner.js";
 
 const cleanups: string[] = [];
@@ -128,5 +128,59 @@ describe("ensureHostWorkspace", () => {
       new RegExp(`could not clone .*${root}.*128`),
     );
     expect(existsSync(join(root, ".git"))).toBe(false);
+  });
+});
+
+describe("the home of a docker node", () => {
+  function nodeHome(name: string, checkout = true) {
+    const stateHome = makeTemp();
+    const root = join(stateHome, "workspaces", name);
+    mkdirSync(checkout ? join(root, ".git") : root, { recursive: true });
+    const marker = `${root}.node-home`;
+    writeFileSync(marker, "");
+    return { stateHome, root, marker, env: { AGRO_HOME: stateHome } };
+  }
+
+  it.each([true, false])("is refused by ensureHostWorkspace, which runs no git (with .git: %s)", (checkout) => {
+    const { root, marker } = nodeHome("alpha", checkout);
+    const runner = fakeRunner();
+
+    expect(() => ensureHostWorkspace(root, runner.run)).toThrow(
+      `${root} is the home of a docker node — choose another name`,
+    );
+    expect(runner.calls).toEqual([]);
+    expect(existsSync(marker)).toBe(true);
+  });
+
+  it("is omitted by listHostWorkspaces", () => {
+    const { stateHome, env } = nodeHome("alpha");
+    mkdirSync(join(stateHome, "workspaces", "beta", ".git"), { recursive: true });
+
+    expect(listHostWorkspaces(env, stateHome)).toEqual(["beta"]);
+  });
+
+  it("is refused by resolveExistingWorkspace, also through a link", () => {
+    const { stateHome, root, env } = nodeHome("alpha");
+    const link = join(stateHome, "link");
+    symlinkSync(root, link);
+
+    for (const path of [root, `${root}/`, link]) {
+      const resolved = resolveExistingWorkspace("agro", path, env, stateHome);
+      expect(!resolved.ok && resolved.refusal).toContain(
+        `agro harness: ${resolve(path)} is the home of a docker node — choose another name\n`,
+      );
+    }
+  });
+
+  it("no longer blocks the name when the folder is gone", () => {
+    const { stateHome, root, marker, env } = nodeHome("alpha");
+    rmSync(root, { recursive: true });
+
+    const resolved = resolveExistingWorkspace("agro", root, env, stateHome);
+    expect(!resolved.ok && resolved.refusal).toContain(`no AGRO workspace at ${root}`);
+    expect(ensureHostWorkspace(root, fakeRunner().run)).toEqual({ root, action: "cloned" });
+    expect(existsSync(marker)).toBe(false);
+    expect(listHostWorkspaces(env, stateHome)).toEqual(["alpha"]);
+    expect(resolveExistingWorkspace("agro", root, env, stateHome)).toEqual({ ok: true, root });
   });
 });

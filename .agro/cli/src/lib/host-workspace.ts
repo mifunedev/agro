@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, st
 import { dirname, join, resolve } from "node:path";
 import { NAMES, REGISTRY_SUBDIR } from "./layout.js";
 import { spawnRunner, type LifecycleRunner, type RunResult } from "./execution/runner.js";
-import { workspacesRoot } from "./host-config.js";
+import { isNodeHome, nodeHomeMarker, workspacesRoot } from "./host-config.js";
 import { SANDBOX_NAME_PATTERN } from "./registry.js";
 import { isDirectory } from "./project.js";
 
@@ -41,6 +41,10 @@ export function stateHomeRootRefusal(
 export interface HostWorkspaceResult {
   root: string;
   action: HostWorkspaceAction;
+}
+
+function nodeHomeRefusal(root: string): string {
+  return `${root} is the home of a docker node — choose another name`;
 }
 
 function isIgnorableEntry(name: string): boolean {
@@ -83,10 +87,12 @@ export function ensureHostWorkspace(
 ): HostWorkspaceResult {
   const root = resolve(path);
 
+  if (isNodeHome(root)) throw new Error(nodeHomeRefusal(root));
   if (existsSync(join(root, ".git"))) return { root, action: "reused" };
 
   const stats = statSync(root, { throwIfNoEntry: false });
   if (stats === undefined) {
+    rmSync(nodeHomeMarker(root), { force: true });
     mkdirSync(dirname(root), { recursive: true });
     cloneInto(root, run, root, ref);
     return { root, action: "cloned" };
@@ -114,7 +120,7 @@ export function listHostWorkspaces(env: NodeJS.ProcessEnv, home: string): string
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
     .filter((name) => SANDBOX_NAME_PATTERN.test(name))
-    .filter((name) => existsSync(join(root, name, ".git")))
+    .filter((name) => !isNodeHome(join(root, name)) && existsSync(join(root, name, ".git")))
     .sort();
 }
 
@@ -129,7 +135,8 @@ export function resolveExistingWorkspace(
   home: string,
 ): WorkspaceResolution {
   const root = resolve(path);
-  if (existsSync(join(root, ".git"))) return { ok: true, root };
+  const nodeHome = isNodeHome(root);
+  if (!nodeHome && existsSync(join(root, ".git"))) return { ok: true, root };
 
   const existing = listHostWorkspaces(env, home);
   const inventory =
@@ -139,7 +146,7 @@ export function resolveExistingWorkspace(
   return {
     ok: false,
     refusal:
-      `${bin} harness: no AGRO workspace at ${root}.\n` +
+      `${bin} harness: ${nodeHome ? nodeHomeRefusal(root) : `no AGRO workspace at ${root}.`}\n` +
       inventory +
       `Create one with \`${bin} workspace create <name>\`, then re-run this command.\n` +
       `Choose another root with \`--workspace <name>\` or \`--path <dir>\`.\n`,

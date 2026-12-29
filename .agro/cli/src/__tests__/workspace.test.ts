@@ -220,6 +220,22 @@ describe("runWorkspaceCreate", () => {
     expect(text(out)).toContain(`host workspace cloned into ${workspacePath(home, "alpha")}`);
   });
 
+  it("refuses the home of a docker node and leaves it in place", async () => {
+    const home = emptyStateHome();
+    const user = fakeHome();
+    const planted = seedWorkspace(workspacePath(home, "alpha"));
+    writeFileSync(`${planted}.node-home`, "");
+    const { calls, run } = cloneRunner();
+    const { err, io } = makeIo();
+
+    expect(
+      await runWorkspaceCreate("alpha", { bin: "agro", run, env: home.env, homedir: user.homedir }, io),
+    ).toBe(1);
+    expect(text(err)).toBe(`agro workspace: ${planted} is the home of a docker node — choose another name\n`);
+    expect(calls).toEqual([]);
+    expect(existsSync(join(planted, ".git"))).toBe(true);
+  });
+
   it("clones without --branch when no --ref is given", async () => {
     const home = emptyStateHome();
     const user = fakeHome();

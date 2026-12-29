@@ -165,6 +165,7 @@ Write a console node index without `#`; an unquoted `#7` starts a shell comment.
 - If the CLI prints a `chown` command, report the command to the operator. Do not run the command.
 - No verb deletes a host folder. After a destroy, report the folder path to the operator. Do not delete the folder.
   The next create with that name needs `--volume <folder>`.
+- The file `<folder>.node-home` marks a default folder as a node home. The host workspace commands refuse that folder. Do not delete the marker.
 
 ### Put a project on an existing node
 

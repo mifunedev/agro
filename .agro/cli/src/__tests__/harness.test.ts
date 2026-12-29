@@ -737,6 +737,28 @@ describe("runHarnessInstall on the host when the sandbox is not running", () => 
   });
 
 
+  it.each(["default", "--workspace", "--path"])("runs nothing from the home of a docker node (%s)", async (door) => {
+    const root = makeRepo();
+    const home = emptyStateHome();
+    const user = fakeHome();
+    const planted = seedWorkspace(door === "default" ? defaultRoot(home) : workspace(home, "alpha"));
+    writeFileSync(`${planted}.node-home`, "");
+    const selected = door === "--workspace" ? { workspace: "alpha" } : door === "--path" ? { path: planted } : {};
+    const { calls, run } = hostRunner(missingBinary("claude"));
+    const { err, io } = makeIo();
+
+    expect(
+      await runHarnessInstall(
+        "claude",
+        { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive: false, host: true, ...selected },
+        io,
+      ),
+    ).toBe(1);
+    expect(text(err)).toContain(`agro harness: ${planted} is the home of a docker node — choose another name`);
+    expect(calls.filter((c) => c.cmd === "bash" || c.cmd === "npm")).toEqual([]);
+    expect(existsSync(hostConfigFile(home.dir))).toBe(false);
+  });
+
   it("prints the plain binary for a harness with no bypass flag", async () => {
     const root = makeRepo();
     const home = emptyStateHome();

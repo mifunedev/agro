@@ -336,7 +336,7 @@ export interface DockerDeps {
   randomHex: () => string;
   home: () => string;
   readHostPath: (path: string) => HostPath | undefined;
-  makeHostFolder: (path: string) => void;
+  makeNodeHome: (path: string) => void;
 }
 
 type HandMode = "host" | "container";
@@ -1421,7 +1421,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
 
   function makeHomeFolder(path: string): HandOutcome<void> {
     try {
-      deps.makeHostFolder(path);
+      deps.makeNodeHome(path);
       return OK;
     } catch (error) {
       return fail(`could not make the home folder ${path}: ${messageOf(error)}`);

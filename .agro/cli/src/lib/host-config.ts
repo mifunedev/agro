@@ -108,7 +108,17 @@ function isEmptyFolder(path: string): boolean {
   }
 }
 
-export function makeHostFolder(path: string): void {
+export function nodeHomeMarker(path: string): string {
+  return `${resolve(path)}.node-home`;
+}
+
+export function isNodeHome(path: string): boolean {
+  return existsSync(path) && [path, realpathSync(path)].some((folder) => existsSync(nodeHomeMarker(folder)));
+}
+
+export function makeNodeHome(path: string): void {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(nodeHomeMarker(path), "");
   mkdirSync(path, { recursive: true });
 }
 

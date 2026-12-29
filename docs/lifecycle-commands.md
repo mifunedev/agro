@@ -685,6 +685,8 @@ agro workspace list --json                # the same rows as JSON
   workspace that `harnessRoot` names. An empty registry prints one hint that
   names `agro workspace create`.
 - `create` refuses a target directory equal to the state home `~/.agro`.
+- `create` refuses the default home folder of a docker node, and `list` omits it.
+  See [the home of a docker node](#the-home-of-a-docker-node).
 
 `agro harness install --host` creates no workspace. The command resolves an
 existing workspace and exits 1 when none resolves. The refusal lists every
@@ -1614,6 +1616,14 @@ selects the home:
 `create` makes the default folder when the folder is missing. For a host folder,
 `create` prints `home folder: <path>`. A node that exists keeps its volume.
 
+Before `create` makes or mounts the default folder, it writes the empty marker
+file `<folder>.node-home` next to the folder. The node cannot change the marker,
+because the marker is outside the mounted folder. While the folder and the marker
+exist, `agro workspace create` and `agro harness install --host` refuse the
+folder, and `agro workspace list` omits it. This check stops `agro harness install`
+from running a script of the node on the host. `create` writes no marker for a
+folder in `--volume`.
+
 For a host path in `--volume`, these rules apply:
 
 - The folder must exist. `create` exits 1 for a missing folder and for a file.
@@ -1630,6 +1640,10 @@ For a host path in `--volume`, these rules apply:
 **Warning:** with `--allow-host-home`, the node can change and delete each file
 in the host home, SSH keys and logins included. Give a folder inside the home
 instead.
+
+**Warning:** when the folder in `--volume` is a host checkout, the node can change
+files that the host later runs, for example scripts and git hooks. Do not give a
+checkout that you use on the host.
 
 The content of the folder sets the owner:
 
@@ -1665,8 +1679,10 @@ The host folder has this lifecycle:
   because the default folder has content.
 - `--keep-volume` has no effect on the host folder of a brain. For a hand or a
   base, `--keep-volume` exits 1.
-- To delete the data, destroy the node, then remove the folder on the host.
-  The deletion is permanent.
+- No verb deletes the marker when it destroys a node.
+- To delete the data, destroy the node, then remove the folder and its marker
+  `<folder>.node-home` on the host. The deletion is permanent. A marker without
+  a folder blocks no command.
 
 ## Apps and domains: `agro app` and `agro domain`
 

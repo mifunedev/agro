@@ -119,7 +119,7 @@ function setup(script: Script, over: Partial<DockerDeps> = {}, hostPaths: Record
     randomHex: () => "c0ffee",
     home: () => "/home/brain",
     readHostPath: (path) => hostPaths[path],
-    makeHostFolder: (path) => {
+    makeNodeHome: (path) => {
       folders.push(path);
     },
     ...over,
@@ -1257,7 +1257,7 @@ describe("docker provider pinned install", () => {
       randomHex: () => "c0ffee",
       home: () => "/home/brain",
       readHostPath: () => undefined,
-      makeHostFolder: () => {},
+      makeNodeHome: () => {},
     });
     const result = await provider.create({ name: "alpha" }, silent);
     expect(result.ok).toBe(true);
@@ -5295,7 +5295,7 @@ describe("docker provider host folder home", () => {
 
   it("reports a default folder that it cannot make and starts no container", async () => {
     const { provider, calls } = setup(folderScript(defaultFolder("alpha")), {
-      makeHostFolder: () => {
+      makeNodeHome: () => {
         throw new Error("EACCES: permission denied");
       },
     });
