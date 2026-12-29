@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { LifecycleRunner, RunResult } from "../../lib/execution/runner.js";
 import {
   BRAIN_FORMAT,
+  FOLDER_USERS_FORMAT,
   INSPECT_FORMAT,
   LIST_FORMAT,
   MOUNTS_FORMAT,
@@ -100,6 +101,7 @@ interface HandFixture {
   nanoCpus?: number;
   memory?: number;
   user?: string;
+  hostFolder?: string;
 }
 
 interface FakeOptions {
@@ -132,6 +134,9 @@ const nodeNameOf = (hand: HandFixture): string => hand.handName ?? hand.name.rep
 const volumeOf = (hand: HandFixture): string =>
   hand.name.startsWith("agro-hand-") ? `agro-hand-${nodeNameOf(hand)}` : `${nodeNameOf(hand)}_workspace`;
 
+const labelFields = ({ user, hostFolder }: HandFixture): string[] =>
+  hostFolder === undefined ? (user === undefined ? [] : [user]) : [user ?? "", hostFolder];
+
 function inspectLine(hand: HandFixture): RunResult {
   return ok(
     [
@@ -145,13 +150,16 @@ function inspectLine(hand: HandFixture): RunResult {
       hand.mode ?? "host",
       hand.profile ?? "",
       hand.socket ? "/home/sandbox,/var/run/docker.sock," : "/home/sandbox,",
-      ...(hand.user === undefined ? [] : [hand.user]),
+      ...labelFields(hand),
     ].join("\t") + "\n",
   );
 }
 
 function mountsJson(hand: HandFixture): string {
-  const home = { Type: "volume", Name: volumeOf(hand), Destination: "/home/sandbox" };
+  const home =
+    hand.hostFolder === undefined
+      ? { Type: "volume", Name: volumeOf(hand), Destination: "/home/sandbox" }
+      : { Type: "bind", Source: "/run/desktop/mnt/host/wsl/docker-desktop-bind-mounts/0f", Destination: "/home/sandbox" };
   const socket = { Type: "bind", Source: "/var/run/docker.sock", Destination: "/var/run/docker.sock" };
   return JSON.stringify(hand.socket ? [home, socket] : [home]);
 }
@@ -170,6 +178,9 @@ function fakeDocker(options: FakeOptions = {}) {
     if (first === "image" && second === "inspect" && options.imageMissing) return { status: 1, stderr: "Error: No such image\n" };
     if (first === "context" && second === "inspect") return ok("unix:///var/run/docker.sock\n");
     if (first === "ps" && args.some((arg) => arg.startsWith("volume="))) return ok(options.volumeUsers ?? "");
+    if (first === "ps" && args.includes(FOLDER_USERS_FORMAT)) {
+      return ok(hands.map((hand) => `${hand.name}\t${hand.hostFolder ?? ""}\t\n`).join(""));
+    }
     if (first === "ps" && args.includes("-q")) return ok(hands.map((hand) => hand.id).join("\n"));
     if (first === "ps") {
       return ok(
@@ -184,7 +195,7 @@ function fakeDocker(options: FakeOptions = {}) {
               hand.spec ?? "n2",
               hand.mode ?? "host",
               hand.profile ?? "",
-              ...(hand.user === undefined ? [] : [hand.user]),
+              ...labelFields(hand),
             ].join("\t"),
           )
           .join("\n") + "\n",
@@ -347,7 +358,8 @@ function harness(run: LifecycleRunner, overrides: Partial<HandsDeps> = {}, marke
     ...overrides,
   };
   const io = { stdout: (s: string) => out.push(s), stderr: (s: string) => err.push(s) };
-  return { home, io, deps, temps, stdout: () => out.join(""), stderr: () => err.join("") };
+  const homeFolder = (name: string) => join(home, ".agro", "nodes", name);
+  return { home, homeFolder, io, deps, temps, stdout: () => out.join(""), stderr: () => err.join("") };
 }
 
 const nextUpdate = (name: string) =>
@@ -450,7 +462,9 @@ describe("agro hands with hands.provider docker", () => {
       "-c",
       expect.stringContaining("test -s /home/sandbox/.zshrc"),
     ]);
-    expect(h.stdout()).toBe("name: dev\nstatus: running\nsize: n8\nssh host: 127.0.0.1\nssh port: 49153\n");
+    expect(h.stdout()).toBe(
+      `name: dev\nstatus: running\nsize: n8\nssh host: 127.0.0.1\nssh port: 49153\nhome folder: ${h.homeFolder("dev")}\n`,
+    );
   });
 
   it("creates n4 with 2 CPUs and 4 GiB without --spec", async () => {
@@ -468,7 +482,9 @@ describe("agro hands with hands.provider docker", () => {
     const r = fakeDocker();
     const h = harness(r.run);
     expect(await runHands(["create", "--provider", "docker", "--name", "dev", "--memory", "640m"], h.io, h.deps)).toBe(0);
-    expect(h.stdout()).toBe("name: dev\nstatus: running\nsize: 2c/640m\nssh host: 127.0.0.1\nssh port: 49153\n");
+    expect(h.stdout()).toBe(
+      `name: dev\nstatus: running\nsize: 2c/640m\nssh host: 127.0.0.1\nssh port: 49153\nhome folder: ${h.homeFolder("dev")}\n`,
+    );
   });
 
   it.each(["n1", "n3", "n128"])("exits 1 on --spec %s outside the table and runs no container", async (spec) => {
@@ -737,7 +753,7 @@ describe("agro hands with hands.provider docker", () => {
       "agro node create: remote hand-w1 pointed sandbox@127.0.0.1:projects/acme/widget -> mifune@127.0.0.1:projects/acme/widget\n",
     );
     const run = dockerCalls(r.calls).find((args) => args[0] === "run" && args[1] === "-d")!;
-    expect(run).toEqual(expect.arrayContaining(["--label", "agro.node.user=mifune", "-v", "w1_workspace:/home/mifune"]));
+    expect(run).toEqual(expect.arrayContaining(["--label", "agro.node.user=mifune", "--mount", `type=bind,source=${h.homeFolder("w1")},target=/home/mifune`]));
   });
 
   it("refuses an unmarked stored sandbox@ remote of a new mifune node and names the destroy step", async () => {
@@ -1602,13 +1618,13 @@ describe("agro node create --profile brain on the host", () => {
   const BRAIN: HandFixture = { id: ID2, name: "hb", socket: true };
   const brainRun = (calls: RunCall[]) => dockerCalls(calls).find((args) => args[0] === "run" && args[1] === "-d")!;
 
-  it("starts mifunetu in host mode with the socket, the home volume, docker-init, and the brain start script, then installs agro", async () => {
+  it("starts mifunetu in host mode with the socket, the home folder, docker-init, and the brain start script, then installs agro", async () => {
     const r = fakeDocker();
     const h = harness(r.run);
     expect(await runHands(["create", "--provider", "docker", "--name", "hb", "--profile", "brain"], h.io, h.deps)).toBe(0);
     const run = brainRun(r.calls);
     expect(run).toEqual(
-      expect.arrayContaining(["--name", "hb", "-v", "hb_workspace:/home/sandbox", "-v", SOCKET, "-e", "SANDBOX_VOLUME=hb_workspace", "-p", "127.0.0.1::22", "--init"]),
+      expect.arrayContaining(["--name", "hb", "--mount", `type=bind,source=${h.homeFolder("hb")},target=/home/sandbox`, "-v", SOCKET, "-e", `SANDBOX_VOLUME=${h.homeFolder("hb")}`, "-p", "127.0.0.1::22", "--init"]),
     );
     expect(labelValues(run)).toContain("agro.hand.mode=host");
     expect(run[run.indexOf("--user") + 1]).toBe("root");
@@ -1619,7 +1635,9 @@ describe("agro node create --profile brain on the host", () => {
     expect(execs[0].slice(0, 4)).toEqual(["exec", "--user", "root", "hb"]);
     expect(install).toBeGreaterThan(0);
     expect(execs.some((args) => args.at(-1)?.includes("install-set.json"))).toBe(true);
-    expect(h.stdout()).toBe("name: hb\nstatus: running\nsize: n4\nssh host: 127.0.0.1\nssh port: 49153\ndocker socket: mounted\nharness: claude\n");
+    expect(h.stdout()).toBe(
+      `name: hb\nstatus: running\nsize: n4\nssh host: 127.0.0.1\nssh port: 49153\ndocker socket: mounted\nharness: claude\nhome folder: ${h.homeFolder("hb")}\n`,
+    );
   });
 
   it("mounts no socket and prints no socket line without --profile brain", async () => {
@@ -1945,7 +1963,8 @@ describe("agro node create --provider docker --harness", () => {
     expect(await runHands(["create", "--provider", "docker", "--name", "hb", "--profile", "brain", "--harness", "codex"], h.io, h.deps)).toBe(1);
     expect(h.stderr()).toBe(
       `agro node create: brain setup on hb failed at step ${step}: docker exec failed with status 7: ${failingScript} broke; ` +
-        "the brain container stays; run agro node shell hb --provider docker, then agro workspace create, then cd ~/.agro/workspaces/harness and agro harness install codex\n",
+        "the brain container stays; run agro node shell hb --provider docker, then agro workspace create, then cd ~/.agro/workspaces/harness and agro harness install codex" +
+        `; the host folder ${h.homeFolder("hb")} stays; mount it with --volume ${h.homeFolder("hb")}\n`,
     );
     const attempted = setupScripts(r.calls, "hb");
     expect(attempted).toEqual([...ran, step === "workspace" ? WORKSPACE_SCRIPT : harnessScript("codex")]);
@@ -2142,7 +2161,7 @@ describe("agro hands create --volume: move an agro-sbx brain", () => {
 
   it("documents create --volume in the help", () => {
     const help = handsHelp("agro");
-    expect(help).toMatch(/agro node create --provider docker \[--name <name>\].* \[--volume <volume>\]/);
+    expect(help).toMatch(/agro node create --provider docker \[--name <name>\].* \[--volume <volume\|absolute path>\]/);
     expect(help).toContain("agro node create --provider docker --name <old> --profile brain --volume <old>_workspace");
     expect(help).toContain("`create --volume <volume>` mounts an existing home volume");
     expect(help).toContain("agro node destroy <old> --keep-volume");
@@ -2236,5 +2255,194 @@ describe("agro node destroy keeps the direct hand path", () => {
     expect(streams.out()).toBe("");
     expect(streams.err()).toBe("agro node destroy: --keep-volume applies only to a docker brain\n");
     expect(dockerCalls(r.calls).filter((args) => args[0] === "rm" || (args[0] === "volume" && args[1] === "rm"))).toEqual([]);
+  });
+});
+
+describe("agro node with the home in a host folder", () => {
+  const CREATE = ["create", "--provider", "docker", "--name", "alpha"];
+  const nodeRun = (calls: RunCall[]) => dockerCalls(calls).find((args) => args[0] === "run" && args[1] === "-d");
+
+  it("makes the default folder on the host, mounts it, and prints it", async () => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(CREATE, h.io, h.deps)).toBe(0);
+    const folder = h.homeFolder("alpha");
+    expect(statSync(folder).isDirectory()).toBe(true);
+    expect(nodeRun(r.calls)).toContain(`type=bind,source=${folder},target=/home/sandbox`);
+    expect(h.stdout()).toContain(`home folder: ${folder}\n`);
+    expect(h.stdout()).not.toContain("home volume:");
+  });
+
+  it("uses an empty default folder that a failed create left, and destroy keeps it", async () => {
+    const r = fakeDocker({ hands: [] });
+    const h = harness((cmd, args, opts) =>
+      cmd === "docker" && args[0] === "run" ? { status: 125, stdout: "", stderr: "no space left\n" } : r.run(cmd, args, opts),
+    );
+    const folder = h.homeFolder("alpha");
+    expect(await runHands(CREATE, h.io, h.deps)).toBe(1);
+    expect(readdirSync(join(h.home, ".agro", "nodes"))).toEqual(["alpha"]);
+    expect(await runHands(CREATE, h.io, { ...h.deps, run: r.run })).toBe(0);
+    const made = fakeDocker({ hands: [{ ...ALPHA, hostFolder: folder }] });
+    expect(await runHands(["destroy", "alpha", "--yes"], h.io, { ...h.deps, run: made.run })).toBe(0);
+    expect(existsSync(folder)).toBe(true);
+  });
+
+  it("gives a node named harness its own folder beside the workspace harness", async () => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "harness"], h.io, h.deps)).toBe(0);
+    expect(nodeRun(r.calls)).toContain(`type=bind,source=${h.homeFolder("harness")},target=/home/sandbox`);
+    expect(readdirSync(join(h.home, ".agro", "workspaces", "harness"))).toEqual(["projects"]);
+  });
+
+  it.each(["folder", "missing folder"])("refuses a default folder that is a link to a %s", async (kind) => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    const real = join(h.home, "elsewhere");
+    if (kind === "folder") mkdirSync(real);
+    mkdirSync(join(h.home, ".agro", "nodes"));
+    symlinkSync(real, h.homeFolder("alpha"));
+    expect(await runHands(CREATE, h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain(`the default home folder ${h.homeFolder("alpha")} is a symbolic link; give the real path with --volume <folder>`);
+    expect(dockerCalls(r.calls).some((args) => args[0] === "run" || args[0] === "pull")).toBe(false);
+    expect(existsSync(real)).toBe(kind === "folder");
+  });
+
+  it("allows a link at the nodes folder itself", async () => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    mkdirSync(join(h.home, "disk"));
+    symlinkSync(join(h.home, "disk"), join(h.home, ".agro", "nodes"));
+    expect(await runHands(CREATE, h.io, h.deps)).toBe(0);
+    expect(readdirSync(join(h.home, "disk"))).toEqual(["alpha"]);
+  });
+
+  it("runs no git in a brain project that is a link into the nodes tree", async () => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    const project = join(h.home, ".agro", "workspaces", "harness", ...PROJECT_SUFFIX);
+    const planted = join(h.homeFolder("beta"), "planted");
+    mkdirSync(join(planted, ".git"), { recursive: true });
+    rmSync(project, { recursive: true });
+    symlinkSync(planted, project);
+    expect(await runHands([...CREATE, "--project", PROJECT_SUFFIX.slice(-2).join("/")], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain(`${project} is in ${join(h.home, ".agro", "nodes")}, which holds the homes of docker nodes, and a node can write there — use a path outside it\n`);
+    expect(r.calls.some((call) => call.cmd === "git")).toBe(false);
+    expect(nodeRun(r.calls)).toBeUndefined();
+  });
+
+  it.each([
+    ["cannot", false, false],
+    ["can", true, false],
+    ["cannot see, from a brain container,", false, true],
+  ])("tells the caller that it %s read the home folder", async (_, readable, inside) => {
+    const r = fakeDocker();
+    const h = harness(r.run, { isReadableFolder: () => readable }, inside ? ["/.dockerenv"] : []);
+    expect(await runHands(CREATE, h.io, h.deps)).toBe(0);
+    expect(h.stderr()).toBe(
+      readable || inside
+        ? ""
+        : `agro node create: note: you cannot read the home folder ${h.homeFolder("alpha")}: the node user owns the folder, and its mode gives you no access\n`,
+    );
+  });
+
+  it("exits 1 and names --volume when the default folder holds a file", async () => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    const folder = h.homeFolder("alpha");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, "notes"), "mine\n");
+    expect(await runHands(CREATE, h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain(`has content; mount it with --volume ${folder}`);
+    expect(nodeRun(r.calls)).toBeUndefined();
+    expect(readFileSync(join(folder, "notes"), "utf8")).toBe("mine\n");
+  });
+
+  it.each(["hand", "brain"])("mounts the folder of --volume for a %s and prints the folder", async (profile) => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    const folder = join(h.home, "node-home");
+    mkdirSync(folder);
+    expect(await runHands([...CREATE, "--profile", profile, "--volume", folder], h.io, h.deps)).toBe(0);
+    expect(nodeRun(r.calls)).toEqual(expect.arrayContaining([`type=bind,source=${folder},target=/home/sandbox`, `agro.hand.volume=${folder}`]));
+    expect(h.stdout()).toContain(`home folder: ${folder}\n`);
+    expect(h.stdout()).not.toContain("home volume");
+    expect(h.stdout().includes("next: ")).toBe(profile === "brain");
+  });
+
+  it.each([
+    ["a missing folder", "missing", "no folder"],
+    ["a file", ".agro/config.json", "no folder"],
+    ["the home of the caller", "", "add --allow-host-home"],
+  ])("exits 1 for %s", async (_, path, error) => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands([...CREATE, "--volume", join(h.home, path)], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain(error);
+    expect(nodeRun(r.calls)).toBeUndefined();
+  });
+
+  it("mounts the home of the caller with --allow-host-home", async () => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands([...CREATE, "--volume", h.home, "--allow-host-home"], h.io, h.deps)).toBe(0);
+    expect(nodeRun(r.calls)).toContain(`type=bind,source=${h.home},target=/home/sandbox`);
+  });
+
+  it.each(["console", "exedev"])("refuses --allow-host-home with --provider %s and runs nothing", async (provider) => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", provider, "--name", "alpha", "--allow-host-home"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain("agro node create: --allow-host-home applies only to docker hands\n");
+    expect(r.calls).toEqual([]);
+  });
+
+  it("names the container that uses the folder", async () => {
+    const r = fakeDocker({ hands: [{ id: ID2, name: "beta", hostFolder: "/srv/beta" }] });
+    const h = harness(r.run);
+    expect(await runHands([...CREATE, "--volume", "/srv/beta"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain("refusing to mount host folder /srv/beta: it is in use by beta;");
+  });
+
+  const NEEDS_IMAGE = "agro update: NEEDS-IMAGE: agro 0.41.1 needs baselayer contract 2; this node runs 1; nothing changed\n";
+  it.each<[string, HandFixture, string]>([
+    [
+      "a hand",
+      { ...ALPHA, hostFolder: "/srv/alpha" },
+      "agro node fetch alpha --provider docker --project <owner>/<repo> for each project; destroy keeps the hand home in the host folder /srv/alpha; " +
+        "copy the flags of the hand (spec, profile, desc, and app options) from agro node list --json; " +
+        "then agro node destroy alpha --provider docker, then agro node create --provider docker --name alpha --volume /srv/alpha, then agro node update alpha --provider docker; " +
+        "agro node recreate keeps the image of the node",
+    ],
+    [
+      "a brain",
+      { ...ALPHA, profile: "brain", socket: true, hostFolder: "/srv/alpha" },
+      `on the host: agro update --version ${VERSION}, then copy the flags of the brain (spec, cpus, memory, and desc) from agro node list --json; ` +
+        "then agro node destroy alpha --provider docker --keep-volume, then agro node create --provider docker --name alpha --profile brain --volume /srv/alpha; " +
+        "agro node recreate keeps the image of the node",
+    ],
+  ])("adds --volume <path> to the create command in the next line of an update of %s", async (_, hand, next) => {
+    const r = fakeDocker({ hands: [hand] });
+    const run: LifecycleRunner = (cmd, args, opts) => (cmd === "ssh" ? { status: 1, stdout: "", stderr: NEEDS_IMAGE } : r.run(cmd, args, opts));
+    const h = harness(run);
+    expect(await runHands(["update", "alpha", "--provider", "docker"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain(`next: ${next}\n`);
+  });
+
+  it.each([{ flags: [] }, { flags: ["--keep-volume"] }])("says that the folder of a brain stays and deletes no folder on destroy $flags", async ({ flags }) => {
+    const r = fakeDocker({ hands: [{ ...ALPHA, socket: true, hostFolder: "/srv/alpha" }] });
+    const h = harness(r.run, { interactive: () => true, ask: async () => "alpha" });
+    expect(await runHands(["destroy", "alpha", ...flags], h.io, h.deps)).toBe(0);
+    expect(h.stdout()).toContain("removes the brain container alpha. The host folder of its home stays:\n\n  /srv/alpha\n");
+    expect(h.stdout()).not.toMatch(/deletes|volume/);
+    expect(h.stdout()).toContain("destroyed the brain alpha: removed the container alpha and kept the host folder /srv/alpha\n");
+    expect(dockerCalls(r.calls).filter((args) => args[0] === "rm" || args[1] === "rm")).toEqual([["rm", "-f", ID]]);
+  });
+
+  it("documents the host folder home in the help", () => {
+    const help = handsHelp("agro").replace(/\s+/g, " ");
+    expect(help).toContain("[--volume <volume|absolute path>] [--allow-host-home]");
+    expect(help).toContain("On the host, the default home of `create` is the folder ${AGRO_HOME:-~/.agro}/nodes/<name>.");
+    expect(help).toContain("No verb deletes a host folder.");
   });
 });

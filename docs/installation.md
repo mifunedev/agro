@@ -171,11 +171,12 @@ value.
 ### Agent CLIs
 
 The image contains no agent CLI. Nothing installs one at boot. Run
-`agro harness install <id>` to install one into `~/.local`, inside the home
-volume. Run `agro harness list` for every id. The installer pins every download
+`agro harness install <id>` to install one into `~/.local`, inside the
+home. Run `agro harness list` for every id. The installer pins every download
 and verifies its checksum. If AGRO installed the harness, the command runs the
 install command again and installs the latest version.
-`agro node destroy <name>` removes the home volume and every install in it. See the
+`agro node destroy <name>` removes a home volume and every install in it. The
+command keeps [a home in a host folder](lifecycle-commands.md#the-home-of-a-docker-node). See the
 [harnesses overview](harnesses/overview.md).
 
 `.zshrc` sets these aliases:
@@ -366,8 +367,12 @@ To remove `desktop`:
 ## Persistent storage
 
 One mount at `/home/mifune` holds every agent login, the GitHub CLI token, the
-SSH keys, shell history, and every install. By default, the mount is the Docker
-named volume `<name>_workspace`.
+SSH keys, shell history, and every install. For a new docker
+node on the host, the mount is the host folder `~/.agro/nodes/<name>` by
+default. `agro node create --volume` selects another folder or a volume. See
+[The home of a docker node](lifecycle-commands.md#the-home-of-a-docker-node). For a
+registry sandbox, the default mount is the Docker named volume
+`<name>_workspace`.
 
 To keep the home of a registry sandbox at a host path, set `storage.homePath`:
 
@@ -393,8 +398,8 @@ On every boot, the entrypoint copies each top-level entry of `/opt/home-seed`
 that the mount does not have. It never changes an entry that exists.
 
 `agro node destroy <name>` and `docker compose down -v` delete the named volume and every
-login in it. Use `agro node pause <name>` to keep them. `agro node destroy` does not delete a
-`storage.homePath` directory.
+login in it. Use `agro node pause <name>` to keep them. `agro node destroy` does not delete the
+host folder of a docker node or a `storage.homePath` directory.
 
 Add volumes or bind mounts with overlay paths in `composeOverrides[]` in
 `agro.json`. Only `agro` applies them. VS Code "Reopen in Container"

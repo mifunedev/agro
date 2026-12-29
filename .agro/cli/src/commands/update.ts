@@ -1,7 +1,9 @@
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { messageOf } from '../lib/execution/runner.js';
 import { resolveControlDir } from '../lib/layout.js';
 import { loadManifest, rootPayloadDirs, shouldShip } from '../lib/manifest.js';
+import { findProjectRoot } from '../lib/project.js';
 import {
   copyControlPayload,
   copyRootPayload,
@@ -64,6 +66,14 @@ function readCliVersion(ohDir: string): string {
 export async function runUpdate(opts: UpdateOptions, io: UpdateIO): Promise<number> {
   const { bin, targetDir, fromDir, force, dryRun } = opts;
   const dryPrefix = dryRun ? '[dry-run] ' : '';
+
+  try {
+    findProjectRoot(targetDir);
+    findProjectRoot(fromDir);
+  } catch (error) {
+    io.stderr(bin + ' update: ' + messageOf(error) + '\n');
+    return 1;
+  }
 
   const fromControl = resolveControlDir(fromDir);
   if (!existsSync(fromControl)) {

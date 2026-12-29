@@ -34,7 +34,8 @@ Run `agro node create --provider docker --profile brain` on the host:
 agro node create --provider docker --name <name> --profile brain
 ```
 
-The brain runs the published image and needs no project checkout. See
+The brain runs the published image and needs no project checkout. Its home is the
+host folder `~/.agro/nodes/<name>`. See
 [Installation → Create the sandbox](./installation.md#create-the-sandbox).
 
 ## 3. Enter the sandbox
@@ -81,7 +82,7 @@ claude auth status
 ![A Herdr pane in the sandbox runs agro harness install claude.](img/quickstart-harness-install.png)
 Callouts: 1 is the command in a **Herdr** pane. 2 is the install result.
 
-Each install lands in `~/.local` in the persistent home volume. Run
+Each install lands in `~/.local` in the persistent home. Run
 `agro harness list` for every harness id. Each
 [harness guide](./harnesses/overview.md) gives its login command.
 
@@ -161,16 +162,18 @@ The field reference and the secret allow-list are in
 
 Run these commands on the host.
 
-Stop the sandbox and keep its home volume, logins included:
+Stop the sandbox and keep its home, logins included:
 
 ```bash
 agro node pause <name>
 agro node resume <name>   # start it again
 ```
 
-Warning: `agro node destroy` deletes the home volume, with every agent login and
-every install in it. The command has no undo. To remove the sandbox, its
-volumes, and its registry entry:
+Warning: `agro node destroy` deletes a home volume, with every agent login and
+every install in it. The command has no undo. The command keeps a home in a host
+folder. The next `create` with the same name then needs `--volume <folder>`. See
+[The home of a docker node](./lifecycle-commands.md#the-home-of-a-docker-node).
+To remove the sandbox:
 
 ```bash
 agro node destroy <name>

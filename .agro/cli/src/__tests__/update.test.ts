@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { runUpdate, assertDestInTarget } from "../commands/update.js";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -843,5 +843,44 @@ describe("runUpdate — control dir", () => {
     const { err, io } = mkIo();
     expect(await runUpdate({ bin: "agro", targetDir: root, fromDir: root }, io)).toBe(1);
     expect(err.join("")).toContain("same .agro");
+  });
+});
+
+describe("runUpdate — the nodes tree", () => {
+  it("still equips a target outside the tree that has no .agro folder", async () => {
+    const [targetDir, fromDir] = [mkTmp(), mkTmp()];
+    writeFile(fromDir, ".agro/tool.sh", "ok");
+    const { io, err } = mkIo();
+    expect(await runUpdate({ bin: "agro", targetDir, fromDir, force: true }, io)).toBe(0);
+    expect(err).toEqual([]);
+    expect(readFile(targetDir, ".agro/tool.sh")).toBe("ok");
+  });
+
+  it.each([
+    ["target", "path"],
+    ["source", "path"],
+    ["target", "link"],
+    ["source", "link"],
+  ])("refuses a %s in the home of a docker node by %s and writes nothing", async (side, door) => {
+    const stateHome = mkTmp();
+    vi.stubEnv("AGRO_HOME", stateHome);
+    try {
+      const planted = path.join(stateHome, "nodes", "alpha");
+      const other = mkTmp();
+      fs.mkdirSync(path.join(planted, ".agro"), { recursive: true });
+      fs.mkdirSync(path.join(other, ".agro"), { recursive: true });
+      const link = path.join(stateHome, "link");
+      fs.symlinkSync(planted, link);
+      const refused = door === "link" ? link : planted;
+      const [targetDir, fromDir] = side === "target" ? [refused, other] : [other, refused];
+      fs.writeFileSync(path.join(fromDir, ".agro", "planted.sh"), "");
+      const err: string[] = [];
+      const io = { stdout: () => {}, stderr: (s: string) => void err.push(s) };
+      expect(await runUpdate({ bin: "agro", targetDir, fromDir, force: true }, io)).toBe(1);
+      expect(err.join("")).toBe(`agro update: ${refused} is in ${path.join(stateHome, "nodes")}, which holds the homes of docker nodes, and a node can write there — use a path outside it\n`);
+      expect(fs.readdirSync(path.join(targetDir, ".agro"))).toEqual([]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { homedir, hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { HANDS_VERBS, NODE_VERBS, isOneOf } from "../command-table.js";
@@ -78,8 +78,8 @@ import { DOCKERENV_FILE, MIFUNETU_CONTRACT_FILE, SANDBOX_MARKER_FILE } from "../
 import { messageOf, spawnRunner, type LifecycleRunner, type RunResult } from "../lib/execution/runner.js";
 import * as prompt from "../lib/prompt.js";
 import { AGRO_VERSION } from "../lib/version.js";
-import { consoleBrainImageRoute, dockerBrainImageRoute } from "./self-upgrade.js";
-import type { HandProviderId } from "../lib/host-config.js";
+import { consoleBrainImageRoute, dockerBrainImageRoute, handFolderImageRoute } from "./self-upgrade.js";
+import { isInNodesTree, isReadableFolder, nodesTreeRefusal, readHostPath, type HandProviderId } from "../lib/host-config.js";
 
 export { normalizeHandRef } from "../lib/hands/console-provider.js";
 export { resolveHandsConsoleConfig } from "../lib/console-api.js";
@@ -142,6 +142,10 @@ export interface HandsDeps extends ConsolePollDeps, ConsoleSessionDeps {
   makeTempDir: () => string;
   removeTempDir: (path: string) => void;
   randomHex: () => string;
+  readHostPath: DockerDeps["readHostPath"];
+  isLink: DockerDeps["isLink"];
+  makeFolder: DockerDeps["makeFolder"];
+  isReadableFolder: (path: string) => boolean;
 }
 
 export interface ProjectSlug {
@@ -159,10 +163,6 @@ export function parseProjectSlug(value: string): ProjectSlug | undefined {
 
 function handProjectPath(slug: ProjectSlug): string {
   return `projects/${slug.owner}/${slug.repo}`;
-}
-
-function brainProjectPath(deps: HandsDeps, slug: ProjectSlug): string {
-  return join(brainHarnessRoot(deps.env, deps.userHome()), "projects", slug.owner, slug.repo);
 }
 
 const SSH_URL = /^ssh:\/\/(?:[^@/]+@)?([^@:/[]+)(?::\d+)?\//;
@@ -230,6 +230,10 @@ function defaultDeps(): HandsDeps {
     version: AGRO_VERSION,
     makeTempDir: () => mkdtempSync(join(tmpdir(), "agro-docker-config-")),
     removeTempDir: (path) => rmSync(path, { recursive: true, force: true }),
+    readHostPath,
+    isLink: (path) => lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() === true,
+    makeFolder: (path) => void mkdirSync(path, { recursive: true }),
+    isReadableFolder,
     randomHex: () => randomBytes(3).toString("hex"),
   };
 }
@@ -240,7 +244,7 @@ export function handsHelp(bin: string): string {
 Usage:
   ${bin} node list [--provider console|exedev|docker] [--all] [--json]
   ${bin} node create [--name <name>] [--spec <spec>] [--profile base|hand|brain] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes|off|default>] [--json] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"]
-  ${bin} node create --provider docker [--name <name>] [--spec <spec>] [--profile base|hand|brain] [--cpus <n>] [--memory <size>] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"] [--volume <volume>] [--harness <id>]
+  ${bin} node create --provider docker [--name <name>] [--spec <spec>] [--profile base|hand|brain] [--cpus <n>] [--memory <size>] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"] [--volume <volume|absolute path>] [--allow-host-home] [--harness <id>]
   ${bin} node fork <hand> [--spec <spec>] [--name <name>]
   ${bin} node fork <hand> --provider docker [--spec <spec>] [--cpus <n>] [--memory <size>] [--name <name>]
   ${bin} node recreate <hand> [--discard-container-changes] [--profile brain]
@@ -312,7 +316,10 @@ Updates:
   a new image means moving the work off the brain and replacing the brain,
   with operator approval\`.
   With \`--operator\`, the fetch, the destroy, and the create of a console
-  hand carry \`--operator\`. When the update on the
+  hand carry \`--operator\`. When the home of a docker node is a host
+  folder, next names the folder in --volume and says that destroy keeps the
+  home of a hand. For that hand, the create has no --project, and next adds
+  \`then ${bin} node update <hand> --provider docker\`. When the update on the
   hand fails, it prints the hand error and exits 1; the hand keeps its old
   version. \`--json\` prints one JSON line with hand, from, to, status
   (updated, current, needs-image, or failed), error, and next.
@@ -476,7 +483,10 @@ docker hands:
 <hand> is a hand name. A new name has 2 to 40 characters.
 A hand is the container <name> with the labels ${HAND_LABEL} and
 agro.hand.name=<name> on the Docker host of the brain. The container name and
-the host name equal the hand name. The default home volume is
+the host name equal the hand name. On the host, the default home of
+\`create\` is the folder \${AGRO_HOME:-~/.agro}/nodes/<name>. \`create\`
+makes the folder and exits 1 when it has content. In a brain container and
+for \`fork\`, the home is a volume. The default home volume is
 <name>_workspace. An older CLI named the container and the volume
 ${HAND_PREFIX}<name>. The verbs find that legacy container by <name>, and
 \`recreate\` renames it to <name>. The volume keeps its name. \`list\` shows
@@ -499,20 +509,23 @@ at least 512m. Each flag replaces the value of the spec. The label keeps the
 spec name. Swap is off. \`create\` and \`fork\` exit 1 when the memory
 caps of all hands would pass 75% of the host memory.
 \`fork\` needs a stopped source; run \`${bin} node pause\`
-first. It runs \`docker commit\` and copies the volume that the source
-mounts. The fork keeps the CPU and memory limits of the source unless
---spec, --cpus, or --memory is given. \`pause\` runs \`docker stop\`.
+first. It runs \`docker commit\` and copies the home volume or the host folder
+of the source into the new volume <new>_workspace. The fork keeps the CPU
+and memory limits of the source unless --spec, --cpus, or --memory is given.
+\`pause\` runs \`docker stop\`.
 \`resume\` runs \`docker start\`, or \`docker unpause\` for a paused container.
+For a stopped node on the host, it exits 1 first when the host folder of the
+home is missing.
 \`destroy\` runs \`docker rm -f\` and asks for confirmation unless --yes is
 given. It also removes the mounted home volume when the volume labels
 ${HAND_LABEL} and agro.hand.name=<name> name the hand and --volume did
 not mount it. Without a container, \`destroy\` keeps the hand volume and
 exits 1.
 For a brain, \`destroy\` asks for the typed brain name instead, and
-\`docker volume rm\` removes its home volume. Without a terminal, it exits 1
-unless --yes is given. --keep-volume keeps the home volume of a brain and
-applies to no other node. --disposable, --docker,
---t3, --code-server, --desktop, --ssh-key, --count, and --json apply only
+\`docker volume rm\` removes its home volume. No verb deletes a host folder.
+Without a terminal, it exits 1 unless --yes is given.
+--keep-volume keeps the home volume of a brain and applies to
+no other node. --disposable, --docker, --t3, --code-server, --desktop, --ssh-key, --count, and --json apply only
 to \`create\` for console hands. \`--profile\` applies to \`create\` for the
 console and docker providers. \`list --json\` prints name, provider,
 profile, size, status, spec, sshHost, sshPort, desc, and installSet. spec is
@@ -520,12 +533,14 @@ the spec label. installSet is the parsed
 /home/<user>/.agro/install-set.json of a running hand, else null.
 
 \`recreate\` replaces the container of a docker hand with a container from
-the current \`docker run\` spec. The hand keeps its name, image, volume,
+the current \`docker run\` spec. The hand keeps its name, image, home,
 spec, CPU and memory limits, network mode, and run state. First it runs \`docker diff\` on the old
 container and lists each changed path outside /home/<user>, except the paths
 that the start script, the --init mount point, and SSH login records write.
 With such paths, \`recreate\` exits 1 and changes nothing.
 \`--discard-container-changes\` lists the paths and then recreates the hand.
+\`recreate\` exits 1 before it stops the node when the host folder of its home
+is missing.
 \`recreate\` exits 1 before it stops a legacy container when another container
 has the name <name>, or when <name> has 1 character. Docker needs 2. The error
 names the \`fork\` command that copies the hand to a longer name.
@@ -585,7 +600,15 @@ home volume rejects the new host name.
 after a recreate and with matching volume labels. \`${bin} node destroy\` of a
 brain removes its mounted home volume, <old>_workspace included, unless
 --keep-volume is given.
---volume applies only to docker hands.
+\`create --volume <absolute path>\` mounts that host folder at /home/<user>.
+The path names a folder on the Docker host and has only the characters
+A-Z a-z 0-9 . _ / @ + -. \`create\` exits 1 for a missing folder, for a file,
+for /, and for a folder that a container uses. It exits 1 for a whole host
+home, for example /root or /home/<user>, unless --allow-host-home is given.
+When the folder is empty, \`create\` gives it to the node user and copies the
+home files of the image into it. When the folder has content, \`create\`
+changes no file, and it exits 1 when the node user does not own the folder.
+--volume and --allow-host-home apply only to docker hands.
 
 Guards: no verb touches a container without the ${HAND_LABEL} label or the
 brain container. A brain in a container reaches the hand at
@@ -946,9 +969,11 @@ interface CreateArgs {
   desc?: string;
   dockerSocket: boolean;
   volume?: string;
+  allowHostHome: boolean;
   harness?: string;
 }
 
+const ALLOW_HOST_HOME_FLAG = "--allow-host-home";
 const DEFAULT_BRAIN_HARNESS = "claude";
 
 const VALUE_FLAGS = [
@@ -983,7 +1008,7 @@ function parseCreate(
   tokens: string[],
   providerId: HandProviderId,
 ): { ok: true; args: CreateArgs } | { ok: false; error: string } {
-  const args: CreateArgs = { apps: new Set(), sshKeyIds: [], json: false, desktop: false, count: 1, dockerSocket: false };
+  const args: CreateArgs = { apps: new Set(), sshKeyIds: [], json: false, desktop: false, count: 1, dockerSocket: false, allowHostHome: false };
   for (let i = 0; i < tokens.length; i += 1) {
     const token = tokens[i];
     if (token === "--disposable") {
@@ -992,6 +1017,10 @@ function parseCreate(
     }
     if (token === "--json") {
       args.json = true;
+      continue;
+    }
+    if (token === ALLOW_HOST_HOME_FLAG) {
+      args.allowHostHome = true;
       continue;
     }
     if (token === "--desktop") {
@@ -1120,8 +1149,16 @@ function createdLine(hand: Hand, desktop?: DesktopState): string {
   })}\n`;
 }
 
+function brainProjectPath(root: string, slug: ProjectSlug): string {
+  return join(root, "projects", slug.owner, slug.repo);
+}
+
 function brainProject(deps: HandsDeps, slug: ProjectSlug): { ok: true; path: string } | { ok: false; error: string } {
-  const path = brainProjectPath(deps, slug);
+  const home = deps.userHome();
+  const root = brainHarnessRoot(deps.env, home);
+  if (root === undefined) return { ok: false, error: nodesTreeRefusal("the harness root", deps.env, home) };
+  const path = brainProjectPath(root, slug);
+  if (isInNodesTree(path, deps.env, home)) return { ok: false, error: nodesTreeRefusal(path, deps.env, home) };
   return deps.exists(join(path, ".git"))
     ? { ok: true, path }
     : { ok: false, error: `brain project ${path} not found` };
@@ -1220,8 +1257,9 @@ function pushProject(
   return 0;
 }
 
-function brainUpdateStep(name: string, version: string): string {
-  return `next: run ${REMOTE_BIN} update --version ${version} in the brain ${name}, because an older ${REMOTE_BIN} in its home volume rejects the new host name\n`;
+function brainUpdateStep(brain: Hand, version: string): string {
+  const home = brain.hostFolder === undefined ? "home volume" : "home folder";
+  return `next: run ${REMOTE_BIN} update --version ${version} in the brain ${handName(brain)}, because an older ${REMOTE_BIN} in its ${home} rejects the new host name\n`;
 }
 
 async function runCreate(
@@ -1234,7 +1272,7 @@ async function runCreate(
   awaitDesktop: AwaitDesktop | undefined,
   bin: string,
 ) {
-  const { name, spec, cpus, memory, project, clone, disposable, desktop, profile, dockerProfile, apps, sshKeyIds, json, count, idleTimeoutMinutes, desc, dockerSocket, volume, harness } = args;
+  const { name, spec, cpus, memory, project, clone, disposable, desktop, profile, dockerProfile, apps, sshKeyIds, json, count, idleTimeoutMinutes, desc, dockerSocket, volume, allowHostHome, harness } = args;
   let local: { path: string; branch: string } | undefined;
   if (project !== undefined) {
     const found = brainProject(deps, project);
@@ -1265,6 +1303,7 @@ async function runCreate(
     ...(dockerProfile === undefined ? {} : { dockerProfile }),
     ...(dockerSocket ? { dockerSocket } : {}),
     ...(volume === undefined ? {} : { volume }),
+    ...(allowHostHome ? { allowHostHome } : {}),
     ...(harness === undefined ? {} : { harness }),
     ...(cpus === undefined ? {} : { cpus }),
     ...(memory === undefined ? {} : { memory }),
@@ -1284,6 +1323,10 @@ async function runCreate(
     return failed(io, prefix, created.error);
   }
   const running = created.value;
+  const folder = running.hostFolder;
+  if (folder !== undefined && !dockerDeps(deps).inContainer() && !deps.isReadableFolder(folder)) {
+    io.stderr(`${prefix}: note: you cannot read the home folder ${folder}: the node user owns the folder, and its mode gives you no access\n`);
+  }
   const waitForDesktop = () =>
     desktop && awaitDesktop !== undefined ? waitDesktop(io, deps, prefix, running, awaitDesktop) : Promise.resolve(undefined);
   if (json) {
@@ -1293,8 +1336,9 @@ async function runCreate(
   printRunning(io, running, providerId);
   if (dockerSocket) io.stdout("docker socket: mounted\n");
   if (harness !== undefined) io.stdout(`harness: ${harness}\n`);
-  if (volume !== undefined) io.stdout(`home volume: ${volume}\n`);
-  if (dockerSocket && volume !== undefined) io.stdout(brainUpdateStep(handName(running), deps.version));
+  if (running.hostFolder !== undefined) io.stdout(`home folder: ${running.hostFolder}\n`);
+  else if (volume !== undefined) io.stdout(`home volume: ${volume}\n`);
+  if (dockerSocket && volume !== undefined) io.stdout(brainUpdateStep(running, deps.version));
   const described = await describeCreated([running]);
   const placed = placeProject(io, deps, provider, prefix, running, project ?? clone, local, providerId, bin);
   const desktopState = await waitForDesktop();
@@ -1797,7 +1841,7 @@ async function runRecreate(
   }
   printRunning(io, outcome.hand, "docker");
   if (outcome.dockerSocket) io.stdout("docker socket: mounted\n");
-  if (outcome.dockerSocket && (outcome.renamed || toBrain)) io.stdout(brainUpdateStep(handName(outcome.hand), version));
+  if (outcome.dockerSocket && (outcome.renamed || toBrain)) io.stdout(brainUpdateStep(outcome.hand, version));
   return 0;
 }
 
@@ -1922,8 +1966,9 @@ function imageRoute(bin: string, hand: Hand, route: HandRoute, target: string): 
   const keepsImage = `${bin} node recreate keeps the image of the node`;
   if (hand.profile === "brain" && route.providerId === "console") return consoleBrainImageRoute(name);
   if (hand.profile === "brain" && route.providerId === "docker") {
-    return `on the host: ${bin} update --version ${target}, then ${dockerBrainImageRoute(bin, name)}; ${keepsImage}`;
+    return `on the host: ${bin} update --version ${target}, then ${dockerBrainImageRoute(bin, name, hand.hostFolder)}; ${keepsImage}`;
   }
+  if (hand.hostFolder !== undefined) return `${handFolderImageRoute(bin, name, hand.hostFolder)}; ${keepsImage}`;
   const flags = `--provider ${route.providerId}${route.operator ? " --operator" : ""}`;
   return (
     `${bin} node fetch ${name} ${flags} --project <owner>/<repo> for each project; destroy deletes the hand home, so push or fetch any other work first; ` +
@@ -2169,6 +2214,9 @@ function dockerDeps(deps: HandsDeps): DockerDeps {
     makeTempDir: deps.makeTempDir,
     removeTempDir: deps.removeTempDir,
     randomHex: deps.randomHex,
+    readHostPath: deps.readHostPath,
+    isLink: deps.isLink,
+    makeFolder: deps.makeFolder,
   };
 }
 
@@ -2288,6 +2336,9 @@ export async function runHands(
   }
   if (providerId !== "docker" && verb === "create" && options.some((token) => token === "--volume" || token.startsWith("--volume="))) {
     return failed(io, prefix, "--volume applies only to docker hands");
+  }
+  if (providerId !== "docker" && verb === "create" && options.includes(ALLOW_HOST_HOME_FLAG)) {
+    return failed(io, prefix, `${ALLOW_HOST_HOME_FLAG} applies only to docker hands`);
   }
   if (providerId !== "docker" && verb === "create" && options.some((token) => token === "--harness" || token.startsWith("--harness="))) {
     return failed(io, prefix, "--harness applies only to docker brains");

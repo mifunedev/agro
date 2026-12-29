@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 
 vi.mock("node:os", async (importOriginal) => {
@@ -736,6 +736,46 @@ describe("runHarnessInstall on the host when the sandbox is not running", () => 
     expect(existsSync(hostConfigFile(home.dir))).toBe(false);
   });
 
+
+  it.each(["default", "recorded", "--workspace", "--path"])("runs nothing from the home of a docker node (%s)", async (door) => {
+    const root = makeRepo();
+    const home = emptyStateHome();
+    const user = fakeHome();
+    const planted = seedWorkspace(join(home.dir, "nodes", "alpha"));
+    const link = door === "default" ? defaultRoot(home) : workspace(home, "alpha");
+    mkdirSync(join(home.dir, "workspaces"));
+    symlinkSync(planted, link);
+    if (door === "recorded") writeFileSync(hostConfigFile(home.dir), JSON.stringify({ version: 1, harnessRoot: planted }));
+    const selected = door === "--workspace" ? { workspace: "alpha" } : door === "--path" ? { path: planted } : {};
+    const refused = door === "default" || door === "--workspace" ? link : planted;
+    const { calls, run } = hostRunner(missingBinary("claude"));
+    const { err, io } = makeIo();
+
+    expect(
+      await runHarnessInstall(
+        "claude",
+        { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive: false, host: true, ...selected },
+        io,
+      ),
+    ).toBe(1);
+    expect(text(err)).toContain(`agro harness: ${refused} is in ${join(home.dir, "nodes")}, which holds the homes of docker nodes, and a node can write there — use a path outside it\n`);
+    expect(calls.filter((c) => c.cmd === "bash" || c.cmd === "npm")).toEqual([]);
+    expect(existsSync(hostConfigFile(home.dir))).toBe(door === "recorded");
+  });
+
+  it("uninstalls nothing from a receipt whose workspace is the home of a docker node", async () => {
+    const root = makeRepo();
+    const home = emptyStateHome();
+    const user = fakeHome();
+    const planted = seedWorkspace(join(home.dir, "nodes", "alpha"));
+    const receipt = { prefix: user.prefix, binary: "claude", binPath: join(user.prefix, "bin", "claude"), installedAt: "2026-01-01T00:00:00.000Z", workspaceRoot: planted };
+    writeFileSync(hostConfigFile(home.dir), JSON.stringify({ version: 1, hostHarnesses: { claude: receipt } }));
+    const { calls, run } = hostRunner();
+    const { err, io } = makeIo();
+    expect(await runHarnessUninstall("claude", { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive: false }, io)).toBe(1);
+    expect(text(err)).toContain(`agro harness: ${planted} is in ${join(home.dir, "nodes")}`);
+    expect(calls.filter((c) => c.cmd !== "docker")).toEqual([]);
+  });
 
   it("prints the plain binary for a harness with no bypass flag", async () => {
     const root = makeRepo();

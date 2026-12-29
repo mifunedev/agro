@@ -18,9 +18,9 @@ herdr
 ![Herdr shows the harness workspace with two panes in the sandbox.](../img/herdr-two-panes.png)
 Callouts: 1 is the workspace in the **spaces** list. 2 is the first pane. 3 is the second pane.
 
-The install lands in `~/.local/bin` inside the persistent home volume, so later
-boots find `herdr` on PATH immediately. `agro node destroy <name>` removes the volume and
-the install with it.
+The install lands in `~/.local/bin` inside the persistent home, so later
+boots find `herdr` on PATH immediately. `agro node destroy <name>` removes a home volume and
+the install with it. The command keeps [a home in a host folder](../lifecycle-commands.md#the-home-of-a-docker-node).
 
 Bare Herdr works before GitHub or provider authentication. It creates or reattaches a workspace for the current repository. Complete GitHub setup, provider authentication, agent sessions, tests, development servers, and reviews from Herdr panes so interactive work stays together.
 
@@ -53,7 +53,7 @@ herdr integration status
 
 Both persist in the single `/home/mifune` mount.
 
-`agro node pause <name>` and normal rebuilds preserve metadata and layout in these volumes, but stopped containers do not preserve running agent, test, or server processes. `agro node destroy <name>` runs Compose with `-v` and removes the volumes too.
+`agro node pause <name>` and normal rebuilds preserve metadata and layout in this mount, but stopped containers do not preserve running agent, test, or server processes. `agro node destroy <name>` removes a home volume with this data, and keeps [a home in a host folder](../lifecycle-commands.md#the-home-of-a-docker-node).
 
 ## Troubleshooting
 

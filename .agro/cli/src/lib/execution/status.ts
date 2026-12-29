@@ -264,9 +264,11 @@ export async function uninstallFromHost(
 
   let config: HostConfig;
   let workspace: string;
+  let receiptRoot: string;
   try {
     config = readHostConfig(env, home);
     workspace = noun === "harness" ? resolveHarnessRoot(undefined, env, home) : home;
+    receiptRoot = noun === "harness" ? resolveHarnessRoot(config.hostHarnesses?.[entry.id]?.workspaceRoot, env, home) : home;
   } catch (err) {
     io.stderr(`${bin} ${noun}: ${messageOf(err)}\n`);
     return 1;
@@ -291,7 +293,7 @@ export async function uninstallFromHost(
   const prefix = receipt === undefined || isRootToolReceipt(receipt) ? computed : receipt.prefix;
   const hostTarget =
     noun === "harness"
-      ? hostTargetFor(config.hostHarnesses?.[entry.id]?.workspaceRoot ?? workspace, prefix, run, env)
+      ? hostTargetFor(receiptRoot, prefix, run, env)
       : hostTargetFor(home, prefix, run, env, home);
   const outcome = await remove(hostTarget, prefix);
 

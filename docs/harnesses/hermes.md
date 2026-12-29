@@ -137,7 +137,8 @@ With a checkout bind, the runtime directory resides in the checkout.
 State survives container recreation only while its backing storage remains.
 Do not commit credentials or generated machine-specific cwd values.
 
-`agro node destroy <name>` removes the home volume, including image-only Hermes state.
+`agro node destroy <name>` removes a home volume, including image-only Hermes state.
+The command keeps [a home in a host folder](../lifecycle-commands.md#the-home-of-a-docker-node).
 The command does not remove a host checkout's `.hermes/` directory.
 
 ### Back up an edited configuration before you pull

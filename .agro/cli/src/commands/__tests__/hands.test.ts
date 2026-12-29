@@ -3657,7 +3657,7 @@ describe("agro hands update", () => {
     "next (docker brain, on the host): agro update --version 0.50.0, then copy the flags of the brain (spec, cpus, memory, and desc) from agro node list --json; then agro node destroy alpha --provider docker --keep-volume, then agro node create --provider docker --name alpha --profile brain --volume <volume>\n" +
     "next (console brain): alpha is a console brain and keeps its image; a new image means moving the work off the brain and replacing the brain, with operator approval\n" +
     "next (hand, from its brain): agro update --version 0.50.0, then agro node fetch alpha --provider <provider> --project <owner>/<repo> for each project; " +
-    "destroy deletes the hand home, so push or fetch any other work first; " +
+    "destroy deletes a home volume and keeps a host folder, so push or fetch any other work first; " +
     "copy the flags of the hand (spec, profile, desc, and app options) from agro node list --json; " +
     "then agro node destroy alpha --provider <provider>, then agro node create --provider <provider> --name alpha --project <owner>/<repo>\n";
   const handNext = (hand: string, flags: string) =>

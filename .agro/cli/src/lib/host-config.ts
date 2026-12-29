@@ -1,8 +1,21 @@
 import { messageOf } from "./execution/runner.js";
-import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  accessSync,
+  constants,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  realpathSync,
+  renameSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { HARNESS_ALIASES } from "./harnesses/catalog.js";
-import { resolveUserStateHome } from "./layout.js";
+import { resolveControlDir, resolveUserStateHome } from "./layout.js";
 import { SANDBOX_NAME_PATTERN } from "./registry.js";
 
 const HOST_CONFIG_MODE = 0o644;
@@ -10,6 +23,10 @@ const HOST_CONFIG_MODE = 0o644;
 export const HOST_CONFIG_FILE = "config.json";
 
 export const WORKSPACES_SUBDIR = "workspaces";
+
+const NODES_SUBDIR = "nodes";
+
+const MAX_LINKS = 40;
 
 export const DEFAULT_WORKSPACE_NAME = "harness";
 
@@ -75,6 +92,86 @@ export function workspacesRoot(env: NodeJS.ProcessEnv, home: string): string {
 export function workspaceRoot(name: string, env: NodeJS.ProcessEnv, home: string): string {
   assertWorkspaceName(name);
   return join(workspacesRoot(env, home), name);
+}
+
+export interface HostPath {
+  folder: boolean;
+  empty: boolean;
+  realPath: string;
+}
+
+export function readHostPath(path: string): HostPath | undefined {
+  const found = statSync(path, { throwIfNoEntry: false });
+  if (found === undefined) return undefined;
+  const folder = found.isDirectory();
+  return { folder, empty: folder && isEmptyFolder(path), realPath: realpathSync(path) };
+}
+
+function isEmptyFolder(path: string): boolean {
+  try {
+    return readdirSync(path).length === 0;
+  } catch {
+    return false;
+  }
+}
+
+export function isReadableFolder(path: string): boolean {
+  try {
+    accessSync(path, constants.R_OK | constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function nodesRoot(env: NodeJS.ProcessEnv, home: string): string {
+  return join(hostStateHome(env, home), NODES_SUBDIR);
+}
+
+export function nodeHomePath(name: string, env: NodeJS.ProcessEnv, home: string): string {
+  assertWorkspaceName(name);
+  return join(nodesRoot(env, home), name);
+}
+
+export function isInNodesTree(path: string, env: NodeJS.ProcessEnv, home: string): boolean {
+  const roots = lexicalAndReal(nodesRoot(env, home));
+  return lexicalAndReal(path).some((found) => roots.some((root) => found === root || found.startsWith(`${root}/`)));
+}
+
+export function nodesTreeRefusal(path: string, env: NodeJS.ProcessEnv, home: string): string {
+  return `${path} is in ${nodesRoot(env, home)}, which holds the homes of docker nodes, and a node can write there — use a path outside it`;
+}
+
+export function rootRefusal(root: string, env: NodeJS.ProcessEnv, home: string): string | undefined {
+  const inside = [root, resolveControlDir(root)].find((path) => isInNodesTree(path, env, home));
+  return inside === undefined ? undefined : nodesTreeRefusal(inside, env, home);
+}
+
+export function assertTrustedRoot(root: string, env: NodeJS.ProcessEnv, home: string): void {
+  const refusal = rootRefusal(root, env, home);
+  if (refusal !== undefined) throw new Error(refusal);
+}
+
+function lexicalAndReal(path: string): string[] {
+  const lexical = resolve(path);
+  return [lexical, realPathOfNearest(lexical, { left: MAX_LINKS })];
+}
+
+function realPathOfNearest(path: string, links: { left: number }): string {
+  if (existsSync(path)) return realpathSync.native(path);
+  const found = join(realPathOfNearest(dirname(path), links), basename(path));
+  const target = linkTarget(found);
+  if (target === undefined || links.left === 0) return found;
+  links.left -= 1;
+  return realPathOfNearest(isAbsolute(target) ? target : `${dirname(found)}/${target}`, links);
+}
+
+function linkTarget(path: string): string | undefined {
+  try {
+    return readlinkSync(path);
+  } catch {
+    return undefined;
+  }
 }
 
 export function defaultHarnessRoot(env: NodeJS.ProcessEnv, home: string): string {
@@ -223,10 +320,9 @@ export function resolveHarnessRoot(
   env: NodeJS.ProcessEnv,
   home: string,
 ): string {
-  if (typeof explicit === "string" && explicit !== "") return resolve(explicit);
-  const configured = readHostConfig(env, home).harnessRoot;
-  if (typeof configured === "string" && configured !== "") return resolve(configured);
-  return defaultHarnessRoot(env, home);
+  const root = resolve(explicit || readHostConfig(env, home).harnessRoot || defaultHarnessRoot(env, home));
+  assertTrustedRoot(root, env, home);
+  return root;
 }
 
 export function recordHarnessRoot(root: string, env: NodeJS.ProcessEnv, home: string): void {

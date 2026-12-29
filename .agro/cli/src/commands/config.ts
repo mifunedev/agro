@@ -66,7 +66,7 @@ function existingNamedVolume(root: string, run: LifecycleRunner): string | undef
 
 function configRoot(opts: ConfigOptions, command: string): string {
   return opts.sandbox === undefined
-    ? resolveProjectRoot(opts.cwd)
+    ? resolveProjectRoot(opts.cwd, opts.env, opts.home)
     : resolveSandboxRoot({ name: opts.sandbox, command });
 }
 
@@ -74,7 +74,7 @@ function hostScope(opts: ConfigOptions): { env: NodeJS.ProcessEnv; home: string 
   return { env: opts.env ?? process.env, home: opts.home ?? homedir() };
 }
 
-function reportRetiredHands(root: string, opts: ConfigOptions, io: ConfigIO): void {
+function reportRetiredHands(root: string | undefined, opts: ConfigOptions, io: ConfigIO): void {
   const { env, home } = hostScope(opts);
   const notice = retiredHandsNotice(root, env, home, opts.bin);
   if (notice !== undefined) io.stderr(`${opts.bin} config: ${notice}\n`);
@@ -294,7 +294,7 @@ export async function runConfigRepo(opts: RepoOptions, io: RepoIO): Promise<numb
 
   let root: string;
   try {
-    root = resolveProjectRoot(opts.cwd);
+    root = resolveProjectRoot(opts.cwd, opts.env, opts.home);
   } catch (error) {
     io.stderr(`${opts.bin} config repo: ${messageOf(error)}\n`);
     printManual(io, manual, "Nothing was changed. Finish this by hand from your checkout:");

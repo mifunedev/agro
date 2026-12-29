@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -66,18 +66,20 @@ async function invoke(action: string, o: FakeHostOptions, respond: (paths: Set<s
   const calls: string[][] = [];
   const envs: (NodeJS.ProcessEnv | undefined)[] = [];
   const stdios: string[] = [];
+  const cwds: (string | undefined)[] = [];
   const run: LifecycleRunner = (cmd, args, runOpts) => {
     const argv = [cmd, ...args];
     calls.push(argv);
     envs.push(runOpts.env);
     stdios.push(runOpts.stdio);
+    cwds.push(runOpts.cwd);
     return responder(argv) ?? { status: 0 };
   };
   const out: string[] = [];
   const err: string[] = [];
   const io = { stdout: (s: string) => void out.push(s), stderr: (s: string) => void err.push(s) };
   const code = await runToolSetup(["t3-mobile", action], { bin: "agro", run, host: fake.host }, io);
-  return { code, calls, envs, stdios, stdout: out.join(""), stderr: err.join(""), ...fake };
+  return { code, calls, envs, stdios, cwds, stdout: out.join(""), stderr: err.join(""), ...fake };
 }
 
 const enable = (o: FakeHostOptions, respond: (paths: Set<string>) => Responder) => invoke("enable", o, respond);
@@ -107,6 +109,13 @@ describe("agro tool setup t3-mobile enable — daemon", () => {
     const r = await enable({}, () => () => undefined);
     expect(r.envs[0]?.PATH?.split(":")[0]).toBe(`${PREFIX}/bin`);
     expect(r.envs[0]?.NPM_USER_PREFIX).toBe(PREFIX);
+  });
+
+  it.each(["enable", "pair"])("runs each command of %s in the user home, not in the current folder", async (action) => {
+    const r = await invoke(action, {}, () => () => undefined);
+    expect(r.code).toBe(0);
+    expect(r.calls).toContainEqual(NPX_PAIR);
+    expect(r.cwds).toEqual(r.calls.map(() => HOME));
   });
 
   it("a failing script stops enable with its exit status, names it on stderr, and runs no tailscale up", async () => {
@@ -245,6 +254,34 @@ describe("agro tool setup t3-mobile enable — daemon", () => {
 
 
 const daemonUp: Responder = () => undefined;
+
+describe("agro tool setup t3-mobile enable — a script in the home of a docker node", () => {
+  it.each(["recorded", "linked default", "linked control folder", "sandbox"])("runs nothing for a planted script (%s)", async (door) => {
+    const agroHome = mkdtempSync(join(tmpdir(), "agro-t3-mobile-nodes-"));
+    try {
+      const planted = join(agroHome, "nodes", "alpha");
+      const harness = join(agroHome, "workspaces", "harness");
+      mkdirSync(dirname(scriptIn(planted)), { recursive: true });
+      writeFileSync(scriptIn(planted), "");
+      mkdirSync(dirname(harness));
+      if (door === "recorded" || door === "sandbox") writeFileSync(join(agroHome, "config.json"), JSON.stringify({ version: 1, harnessRoot: planted }));
+      if (door === "linked default") symlinkSync(planted, harness);
+      if (door === "linked control folder") {
+        mkdirSync(harness);
+        symlinkSync(join(planted, ".agro"), join(harness, ".agro"));
+      }
+      const root = door.startsWith("linked") ? harness : planted;
+      expect(existsSync(scriptIn(root))).toBe(true);
+      const r = await enable({ agroHome, scriptRoots: [root], inSandbox: door === "sandbox" }, () => () => undefined);
+      expect(r.code).toBe(1);
+      expect(r.calls).toEqual([]);
+      expect(r.stderr).toContain(`${door === "sandbox" ? "" : `outside ${join(agroHome, "nodes")}`}\n`);
+      expect(r.stderr).toContain("tailscaled.sh not found at ");
+    } finally {
+      rmSync(agroHome, { recursive: true, force: true });
+    }
+  });
+});
 
 describe("agro tool setup t3-mobile — upstream commands", () => {
   it("enable runs tailscale up, serve, then pair after the daemon step", async () => {

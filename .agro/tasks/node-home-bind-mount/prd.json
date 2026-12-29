@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "bug/1892-node-home-bind-mount",
+  "description": "Bind the home of a docker node to a host folder: default ~/.agro/workspaces/<name> on the host, and an absolute path in --volume.",
+  "review": true,
+  "pr": 1893,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Bind a host folder at the home of a docker node",
+      "description": "As an operator, I want the home of a docker node in a host folder so that I can read its files.",
+      "acceptanceCriteria": [
+        "On the host, `agro node create --provider docker --name <name>` without `--volume` makes `${AGRO_HOME:-~/.agro}/nodes/<name>` and mounts it at the home of the node user.",
+        "`create` without `--volume` exits 1 before any change when that folder holds a file. The error names `--volume <folder>`.",
+        "In a brain container, `create` without `--volume` makes and mounts the named volume `<name>_workspace`, as before.",
+        "`create --volume <volume>` with a volume name sends the same `docker run` arguments as before.",
+        "`create --volume <absolute path>` mounts that host folder at the home of the node user, on the host and in a brain container.",
+        "`create --volume` exits 1 before any change for a relative path, a missing folder, a file, and `/`.",
+        "`create --volume` exits 1 before any change for a path with a character outside `A-Z a-z 0-9 . _ / @ + -`.",
+        "`create --volume` exits 1 for the whole host home, unless the operator passes `--allow-host-home`. The whole host home is one of these: the home of the caller on the host, a parent of it, `/root`, `/home`, `/home/<x>`, `/Users`, or `/Users/<x>`.",
+        "`create --volume <path>` exits 1 when a container already uses the folder. The error names the container.",
+        "When the folder is empty, `create` gives it to the node user and copies the home files of the image into it. When the folder has content, `create` changes no owner, and it exits 1 if the node user does not own the folder. The error names the `chown` command.",
+        "The container label `agro.hand.volume` holds the path that the operator gave. `recreate` mounts that path again and exits 1 before it stops the node when the folder is missing.",
+        "`fork` copies a host folder home into the new named volume `<new>_workspace`.",
+        "No verb deletes a host folder. The destroy prompt of a brain says that the folder stays.",
+        "The `next:` line of `agro node update` for a hand with a host folder home adds `--volume <path>` to the `create` command.",
+        "The new tests fail on the base commit and pass on the story commit.",
+        "`pnpm run typecheck` and the CLI test suite exit 0.",
+        "No host command trusts `${AGRO_HOME:-~/.agro}/nodes`. These refuse each path in the tree, also through a symlink: `agro workspace create`, `agro harness install --host`, `agro tool setup t3-mobile enable`, a recorded `harnessRoot`, and a command that starts inside the tree.",
+        "`create` without `--volume` exits 1 before any change when the default folder is a symlink."
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Executed by the advisor in the task worktree at e5ae3ab9: pnpm run typecheck exit 0; vitest --shard=1/2 exit 0 (2567 passed, 1 skipped); vitest --shard=2/2 exit 0 (2950 passed, 7 skipped). Red test: with the six production files of dab68f54, 23 tests of hands-docker.test.ts fail and docker-provider.test.ts does not load, exit 1. Each criterion has a test in the blocks docker provider host folder home and agro node with the home in a host folder. Reasoned by diff review: no path deletes a host folder or passes one to docker volume rm. Not yet executed: a real node (US-003). Reopened: the security review found that a default node home can pass as a trusted host workspace, and /simplify gave five cleanups. Round 1 repair 94d1ed9b and ebb47b77. Executed by the advisor: typecheck exit 0; vitest run --shard=1/2 exit 0 (2575 passed, 1 skipped); --shard=2/2 exit 1 (2958 passed, 7 skipped, 1 failed: the stale routing fixture). A second scratch node run: marker written, workspace create and list refuse the node home, in-use refusal, recreate, fork, destroy. Unit test only: the refusal of agro harness install --host. Reopened, round 2: /code-review findings. Round 2 repair dee1f362. Executed by the advisor: typecheck exit 0; shard 1 exit 0 (2578 passed); shard 2 exit 1 (2971 passed, 1 failed: the stale routing fixture); a third scratch node run. Not accepted: the second review pass found two defects, see Lessons. Supervisor approved round 3, the last round, for these two defects. Round 3 repair 0c7220c6 and 43a607eb. Executed by the advisor: typecheck exit 0; build exit 0; vitest run --shard=1/2 exit 0 (2582 passed, 1 skipped); --shard=2/2 exit 0 (2972 passed, 7 skipped) after the routing replay; a fourth scratch node run. Unit test only: the stale parent marker and the dangling symlink. Reopened, round 4, approved by the operator (option A): the third review pass found that agro workspace create deletes the marker of a missing node home while the node can still exist. Round 4 repair fbda6ace. Executed by the advisor: typecheck exit 0; build exit 0; vitest run --shard=1/2 exit 0 (2582 passed, 1 skipped); --shard=2/2 exit 1 (2972 passed, 7 skipped, 1 failed: the stale routing fixture); a fifth scratch node run. Not accepted: three findings of the fourth review pass, see Lessons. Reopened, round 5, approved by the operator as the one structural round: the default moves to ~/.agro/nodes/<name>, and no host command trusts that tree. Round 5: c84eb1fc, a38ca2ac, 4122c82f. Executed by the advisor at 9bb9cbfb: typecheck exit 0; build exit 0; vitest run --shard=1/2 exit 0 (2595 passed, 1 skipped); --shard=2/2 exit 1 (2983 passed, 7 skipped, 1 failed: the stale routing fixture, closed by the replay); a real scratch node on the new default folder; host commands with planted scripts refused, with a control outside the tree. Unit test only: the fixes of 4122c82f. After round 5, the operator approved the nodes-tree check of agro vendor: 64aebce4. Executed by the advisor on the final code: typecheck exit 0; build exit 0; vitest run --shard=1/2 exit 0 (2600 passed, 1 skipped); --shard=2/2 exit 0 (2984 passed, 7 skipped) after the second routing replay. Unit test only: the refusal of agro vendor.",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/lib/hands/provider.ts",
+        ".agro/cli/src/lib/host-config.ts",
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/commands/lifecycle.ts",
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/src/lib/hands/__tests__/",
+        ".agro/cli/src/commands/__tests__/",
+        ".agro/cli/src/__tests__/",
+        ".agro/cli/src/lib/host-workspace.ts",
+        ".agro/cli/src/commands/self-upgrade.ts",
+        ".agro/cli/src/lib/project.ts",
+        ".agro/cli/src/commands/update.ts"
+      ],
+      "commit": "64aebce4",
+      "rounds": 5
+    },
+    {
+      "id": "US-002",
+      "title": "Document the host folder home",
+      "description": "As an operator, I want the docs to state where a node keeps its home so that I can find and delete the data.",
+      "acceptanceCriteria": [
+        "`docs/lifecycle-commands.md` states the default folder, the host path form of `--volume`, and `--allow-host-home`.",
+        "`docs/lifecycle-commands.md` states the ownership rule and the behavior of `recreate`, `fork`, and `destroy`.",
+        "The docs and `.agro/skills/agro/references/node.md` no longer say that a new docker node always uses a named volume.",
+        "`CHANGELOG.md` has an entry under `## [Unreleased]` that marks the new default.",
+        "`ste-check.sh` reports no new finding in the changed lines."
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Executed by the advisor: ste-check.sh before and after gives the same finding count for lifecycle-commands.md (3), CHANGELOG.md (316), and node.md (0); git diff --check exit 0; vitest run .agro/scripts/__tests__: 1784 passed, 4 skipped, 1 failed. The failure is sandbox-routing.test.ts, stale source: instructionSha256. That fixture needs a replay of 17 routing decisions after the last docs edit; the replay is open and must pass before the push. Reasoned by diff review against e5ae3ab9: the docs state the default folder, both forms of --volume, --allow-host-home, the ownership rule, the lifecycle, and the three limits. The replay is complete: 17 of 17 cases match, 13.62 USD, see evidence/replay.md. The routing test passes. The second replay covers the final docs: 17 of 17 cases match, 13.63 USD.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        "docs/",
+        "CHANGELOG.md",
+        ".agro/skills/agro/references/node.md"
+      ],
+      "commit": "f2d5ba68"
+    },
+    {
+      "id": "US-003",
+      "title": "Record the real run",
+      "description": "As a reviewer, I want a transcript of a real node so that I can confirm the mount in both directions.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/node-home-bind-mount/evidence/manual-review.md` holds the reproduction: the old command, its output before and after `b5df39f2`, and the failure on the current release.",
+        "The transcript creates a `scratch-` node on a host folder, writes a file on each side, and reads it on the other side.",
+        "The transcript recreates the node and reads the files again.",
+        "The transcript shows the default folder in host mode.",
+        "The transcript destroys each `scratch-` node, and the host folder still holds the files."
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "Executed by the advisor: the scratch node run at the code of e5ae3ab9, with writes on both sides, recreate, fork, destroy, refusals, and the default folder. The advisor compared the evidence file with the logs. Host mode ran in a scratch container that emulates a host. Unverified: a real host CLI, a live brain on a host folder, a live --allow-host-home, and a native Linux Docker host. No scratch container, volume, or folder remains.",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        ".agro/tasks/node-home-bind-mount/evidence/manual-review.md"
+      ],
+      "commit": "fbb0bbc3"
+    }
+  ],
+  "reviewed": "b42ef3ef00201af953fe32d19b6374a670dba290"
+}

@@ -1,12 +1,16 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   assertWorkspaceName,
   defaultHarnessRoot,
   hostConfigPath,
+  isInNodesTree,
+  nodeHomePath,
+  nodesRoot,
   readHostConfig,
+  readHostPath,
   resolveHarnessRoot,
   validateHostConfig,
   workspaceRoot,
@@ -348,5 +352,115 @@ describe("resolveHarnessRoot", () => {
     expect(resolveHarnessRoot(undefined, {}, home)).toBe(
       join(home, ".agro", "workspaces", "harness"),
     );
+  });
+});
+
+describe("host folders", () => {
+  it("reads a missing path, a file, an empty folder, a folder with content, and a link", () => {
+    const root = realpathSync(makeTemp("host-folder-"));
+    const folder = join(root, "node", "home");
+    expect(readHostPath(folder)).toBeUndefined();
+    mkdirSync(folder, { recursive: true });
+    expect(readHostPath(folder)).toEqual({ folder: true, empty: true, realPath: folder });
+    const file = join(folder, ".keep");
+    writeFileSync(file, "");
+    expect(readHostPath(file)).toEqual({ folder: false, empty: false, realPath: file });
+    expect(readHostPath(join(file, "below"))).toBeUndefined();
+    const link = join(root, "link");
+    symlinkSync(folder, link);
+    expect(readHostPath(link)).toEqual({ folder: true, empty: false, realPath: folder });
+  });
+});
+
+describe("the nodes tree", () => {
+  it("puts a node home in ~/.agro/nodes, or below AGRO_HOME", () => {
+    expect(nodeHomePath("alpha", {}, "/home/me")).toBe("/home/me/.agro/nodes/alpha");
+    expect(nodeHomePath("alpha", { AGRO_HOME: "/data/agro" }, "/home/me")).toBe("/data/agro/nodes/alpha");
+    expect(nodesRoot({}, "/home/me")).toBe("/home/me/.agro/nodes");
+    expect(() => nodeHomePath("../alpha", {}, "/home/me")).toThrow('"../alpha"');
+  });
+
+  it("holds the root and each path below it, and no neighbor", () => {
+    const home = realpathSync(makeTemp("nodes-tree-"));
+    const root = nodesRoot({}, home);
+    for (const exists of [false, true]) {
+      if (exists) mkdirSync(join(root, "alpha"), { recursive: true });
+      for (const inside of ["", "/", "/alpha", "/alpha/missing/below", "/../nodes/alpha"]) {
+        expect(isInNodesTree(`${root}${inside}`, {}, home)).toBe(true);
+      }
+      for (const outside of [`${root}-x`, `${root}-x/alpha`, `${root}/../workspaces/alpha`, home, "/"]) {
+        expect(isInNodesTree(outside, {}, home)).toBe(false);
+      }
+    }
+  });
+
+  it("holds a path that reaches it through a link", () => {
+    const home = realpathSync(makeTemp("nodes-tree-"));
+    const root = nodesRoot({}, home);
+    mkdirSync(join(root, "alpha"), { recursive: true });
+    symlinkSync(join(root, "alpha"), join(home, "link"));
+    for (const path of ["link", "link/missing/below"]) expect(isInNodesTree(join(home, path), {}, home)).toBe(true);
+  });
+
+  it("holds a dangling link into it, and ends on a link loop", () => {
+    const home = realpathSync(makeTemp("nodes-tree-"));
+    mkdirSync(join(home, ".agro", "workspaces"), { recursive: true });
+    const link = (name: string, target: string) => symlinkSync(target, join(home, name));
+    link("absolute", nodeHomePath("gone", {}, home));
+    link("relative", ".agro/workspaces/../nodes/gone");
+    link("chain", "relative/below");
+    link("workspaces", ".agro/workspaces");
+    link("parent", "workspaces/../nodes/gone");
+    link("outside", ".agro/workspaces/gone");
+    link("a", "b");
+    link("b", "a/a");
+    link("self", "self/self");
+    for (const path of ["absolute", "relative", "chain", "parent", "absolute/sub"]) {
+      expect([path, isInNodesTree(join(home, path), {}, home)]).toEqual([path, true]);
+    }
+    for (const path of ["outside", "a", "b/sub", "self"]) {
+      expect([path, isInNodesTree(join(home, path), {}, home)]).toEqual([path, false]);
+    }
+  });
+
+  it("refuses a harness root whose control folder is a link into the tree", () => {
+    const home = realpathSync(makeTemp("nodes-tree-"));
+    const root = join(home, "checkout");
+    mkdirSync(root);
+    symlinkSync(join(nodeHomePath("alpha", {}, home), ".agro"), join(root, ".agro"));
+    const refusal = `${join(root, ".agro")} is in ${nodesRoot({}, home)}`;
+    expect(() => resolveHarnessRoot(root, {}, home)).toThrow(refusal);
+    mkdirSync(join(nodeHomePath("alpha", {}, home), ".agro"), { recursive: true });
+    expect(() => resolveHarnessRoot(root, {}, home)).toThrow(refusal);
+  });
+
+  it.each([".agro", ".agro/nodes"])("holds the real folder of a linked %s", (linked) => {
+    const base = realpathSync(makeTemp("nodes-tree-"));
+    const home = join(base, "home");
+    const real = join(base, "real");
+    mkdirSync(real);
+    mkdirSync(join(home, linked, ".."), { recursive: true });
+    symlinkSync(real, join(home, linked));
+    const nodes = linked === ".agro" ? join(real, "nodes") : real;
+    for (const exists of [false, true]) {
+      if (exists) mkdirSync(join(nodes, "alpha"), { recursive: true });
+      expect(isInNodesTree(join(nodes, "alpha"), {}, home)).toBe(true);
+      expect(isInNodesTree(join(home, ".agro", "nodes", "alpha"), {}, home)).toBe(true);
+      expect(isInNodesTree(join(base, "real-x"), {}, home)).toBe(false);
+    }
+  });
+
+  it("refuses an explicit, a recorded, and a default harness root in the tree", () => {
+    const home = realpathSync(makeTemp("nodes-tree-"));
+    const planted = nodeHomePath("alpha", {}, home);
+    mkdirSync(planted, { recursive: true });
+    const refusal = `${planted} is in ${nodesRoot({}, home)}, which holds the homes of docker nodes, and a node can write there — use a path outside it`;
+    expect(() => resolveHarnessRoot(planted, {}, home)).toThrow(refusal);
+    writeHostConfig({ version: 1, harnessRoot: planted }, {}, home);
+    expect(() => resolveHarnessRoot(undefined, {}, home)).toThrow(refusal);
+    writeHostConfig({ version: 1 }, {}, home);
+    mkdirSync(workspacesRoot({}, home));
+    symlinkSync(planted, defaultHarnessRoot({}, home));
+    expect(() => resolveHarnessRoot(undefined, {}, home)).toThrow(`${defaultHarnessRoot({}, home)} is in`);
   });
 });

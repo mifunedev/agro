@@ -165,10 +165,11 @@ describe("agro skill", () => {
   it("uses the source-backed brain harness root for setup and the node checkout for SSH retrieval", () => {
     const source = readFileSync(join(root, ".agro/cli/src/commands/hands.ts"), "utf8");
     const provider = readFileSync(join(root, ".agro/cli/src/lib/hands/provider.ts"), "utf8");
-    const rootBody = /function brainHarnessRoot\([^]*?\n\}/.exec(provider)?.[0];
+    const rootBody = /function selectedHarnessRoot\([^]*?\n\}/.exec(provider)?.[0];
     expect(rootBody).toContain("readHostConfig(env, home).harnessRoot ?? defaultHarnessRoot(env, home)");
     const brainBody = /function brainProjectPath\([^]*?\n\}/.exec(source)?.[0];
-    expect(brainBody).toContain("join(brainHarnessRoot(");
+    expect(brainBody).toContain("join(root, ");
+    expect(source).toMatch(/const root = brainHarnessRoot\([^]*?brainProjectPath\(root, slug\)/);
     const segments = [...brainBody!.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
     expect(segments).toEqual(["projects"]);
     expect(brainBody).toContain('"projects", slug.owner, slug.repo');

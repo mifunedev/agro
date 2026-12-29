@@ -39,7 +39,7 @@ sets the pnpm version. The image holds no agro, no bun, and no
 | File | Purpose |
 |---|---|
 | `/etc/mifunetu-contract` | the baselayer contract of the image; see [NEEDS-IMAGE](lifecycle-commands.md#needs-image-a-release-that-needs-a-new-image) |
-| `/etc/profile.d/mifunetu-tier.sh` | the login banner: the node name, the profile, the home volume, and the next step |
+| `/etc/profile.d/mifunetu-tier.sh` | the login banner: the node name, the profile, the home volume or the host folder, and the next step |
 | `/etc/zsh/mifunetu.zshrc` | the image `zsh` default: a colored prompt with the user, the node name, the path, and the git branch, and colored `ls` and `grep` output |
 
 A user `~/.zshrc` overrides the image `zsh` default.

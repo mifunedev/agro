@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, st
 import { dirname, join, resolve } from "node:path";
 import { NAMES, REGISTRY_SUBDIR } from "./layout.js";
 import { spawnRunner, type LifecycleRunner, type RunResult } from "./execution/runner.js";
-import { workspacesRoot } from "./host-config.js";
+import { assertTrustedRoot, rootRefusal, workspacesRoot } from "./host-config.js";
 import { SANDBOX_NAME_PATTERN } from "./registry.js";
 import { isDirectory } from "./project.js";
 
@@ -78,15 +78,20 @@ function cloneThroughStaging(root: string, run: LifecycleRunner, ref: string | u
 
 export function ensureHostWorkspace(
   path: string,
+  env: NodeJS.ProcessEnv,
+  home: string,
   run: LifecycleRunner = spawnRunner,
   ref?: string,
+  onClone: () => void = () => {},
 ): HostWorkspaceResult {
   const root = resolve(path);
 
+  assertTrustedRoot(root, env, home);
   if (existsSync(join(root, ".git"))) return { root, action: "reused" };
 
   const stats = statSync(root, { throwIfNoEntry: false });
   if (stats === undefined) {
+    onClone();
     mkdirSync(dirname(root), { recursive: true });
     cloneInto(root, run, root, ref);
     return { root, action: "cloned" };
@@ -103,6 +108,7 @@ export function ensureHostWorkspace(
     );
   }
 
+  onClone();
   cloneThroughStaging(root, run, ref);
   return { root, action: "cloned" };
 }
@@ -114,7 +120,7 @@ export function listHostWorkspaces(env: NodeJS.ProcessEnv, home: string): string
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
     .filter((name) => SANDBOX_NAME_PATTERN.test(name))
-    .filter((name) => existsSync(join(root, name, ".git")))
+    .filter((name) => rootRefusal(join(root, name), env, home) === undefined && existsSync(join(root, name, ".git")))
     .sort();
 }
 
@@ -129,7 +135,8 @@ export function resolveExistingWorkspace(
   home: string,
 ): WorkspaceResolution {
   const root = resolve(path);
-  if (existsSync(join(root, ".git"))) return { ok: true, root };
+  const refused = rootRefusal(root, env, home);
+  if (refused === undefined && existsSync(join(root, ".git"))) return { ok: true, root };
 
   const existing = listHostWorkspaces(env, home);
   const inventory =
@@ -139,7 +146,7 @@ export function resolveExistingWorkspace(
   return {
     ok: false,
     refusal:
-      `${bin} harness: no AGRO workspace at ${root}.\n` +
+      `${bin} harness: ${refused ?? `no AGRO workspace at ${root}.`}\n` +
       inventory +
       `Create one with \`${bin} workspace create <name>\`, then re-run this command.\n` +
       `Choose another root with \`--workspace <name>\` or \`--path <dir>\`.\n`,
