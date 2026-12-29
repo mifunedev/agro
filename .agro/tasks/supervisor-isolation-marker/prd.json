@@ -22,15 +22,15 @@
         "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md` exits 0."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "Commits eedc5023 and c3a6a72d. Criteria 1 and 6: reasoned, the advisor read the diff. Criteria 2, 3, 4, 5, and 7: executed, vitest supervisor-skill.test.ts, exit 0, 23 passed. Criterion 8: executed, the new tests against the origin/development skill, 8 failed and 15 passed. Criterion 9: executed, cmp of the root block and the Antigravity CLI text, exit 0. Criterion 10: executed, ste-check exit 0 after repair round 1; the first commit had one VAGUE finding.",
+      "passes": true,
+      "notes": "Commits eedc5023 and c3a6a72d. Criteria 1 and 6: reasoned, the advisor read the diff. Criteria 2, 3, 4, 5, and 7: executed, vitest supervisor-skill.test.ts, exit 0, 23 passed. Criterion 8: executed, the new tests against the origin/development skill, 8 failed and 15 passed. Criterion 9: executed, cmp of the root block and the Antigravity CLI text, exit 0. Criterion 10: executed, ste-check exit 0 after repair round 1; the first commit had one VAGUE finding. Simplify cleanup in 190e12ba, not a repair round: executed again, vitest exit 0 with 23 passed; the new tests against the origin/development skill, 8 failed and 15 passed; cmp exit 0.",
       "dependsOn": [],
       "files": [
         ".agro/skills/supervisor/SKILL.md",
         ".agro/scripts/__tests__/supervisor-skill.test.ts"
       ],
       "rounds": 1,
-      "commit": "c3a6a72d401908dfb834171eb021d4ab79b2522b"
+      "commit": "190e12ba8001c2c299736d1f46a16c05dd0ca1ff"
     },
     {
       "id": "US-002",
@@ -64,8 +64,8 @@
         "The transcript records the cleanup of the temporary directory."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "Criterion 1: executed, the advisor ran the block from the skill on this VM, exit 1 with the stderr message, equal to the transcript. Criteria 2 and 3: reasoned, the advisor read the transcript; /etc/agro does not exist after the run (ls exit 2).",
+      "passes": true,
+      "notes": "Criterion 1: executed, the advisor ran the block from the skill on this VM: exit 1 with the stderr message before the operator created the marker, and exit 0 with /etc/agro/dedicated-vm on stdout after. Both results equal the transcript. Criteria 2 and 3: reasoned, the advisor read the transcript. ste-check exit 0.",
       "dependsOn": [
         "US-001",
         "US-002"
@@ -73,7 +73,7 @@
       "files": [
         ".agro/tasks/supervisor-isolation-marker/evidence/manual-review.md"
       ],
-      "commit": "48bcd1fc07f7959871a5f42b1ca24ce8245c52c3"
+      "commit": "4b9bc63f629724abab43ddb83eb894a2e6bbbf61"
     }
   ],
   "pr": 1897
