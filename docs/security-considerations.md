@@ -165,6 +165,9 @@ To record the statement, the operator runs this command on the dedicated VM:
 sudo install -D -m 0644 /dev/null /etc/agro/dedicated-vm
 ```
 
+An existing dedicated VM also needs this file. The operator creates the file before
+the next supervised launch or restart of an advisor.
+
 To withdraw the statement, the operator removes the file:
 
 ```bash
