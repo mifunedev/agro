@@ -143,8 +143,11 @@ describe("supervisor default advisor workflow", () => {
     for (const marker of [
       "a retry, a crash, a timeout, or a second writer",
       "hurt a user, lose money, or leak a paid resource",
-      "fold each finding into `prd.md`",
-      "PR body `## Lessons`",
+      "`/state-machines --unattended`",
+      "PLAUSIBLE-BUG",
+      "NO-VERDICT",
+      "§ 6b",
+      "At Close, copy the line to the PR body `## Lessons`",
       "After five eligible tasks",
     ]) {
       expect(step).toContain(marker);
