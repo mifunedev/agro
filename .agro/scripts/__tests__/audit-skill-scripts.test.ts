@@ -1,14 +1,26 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, renameSync, rmSync, statSync, utimesSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "../../..");
 const applySkill = readFileSync(join(root, ".agro/skills/audit-apply/SKILL.md"), "utf8");
 const driftReference = readFileSync(join(root, ".agro/skills/audit/references/drift.md"), "utf8");
+const delegateSkill = readFileSync(join(root, ".agro/skills/delegate/SKILL.md"), "utf8");
 const validator = join(root, ".agro/skills/audit-apply/scripts/validate-args.sh");
 
+const gitEnv = {
+  ...process.env,
+  GIT_CONFIG_GLOBAL: "/dev/null",
+  GIT_CONFIG_NOSYSTEM: "1",
+  GIT_AUTHOR_NAME: "Test",
+  GIT_AUTHOR_EMAIL: "test@example.invalid",
+  GIT_COMMITTER_NAME: "Test",
+  GIT_COMMITTER_EMAIL: "test@example.invalid",
+  GIT_TERMINAL_PROMPT: "0",
+  TZ: "UTC",
+};
 const validate = (args: string[]) => spawnSync(validator, args, { encoding: "utf8" });
 
 describe("audit-apply argument validator", () => {
@@ -88,21 +100,10 @@ describe("drift last fetch time", () => {
   const snippet = /### Last fetch time[\s\S]*?```bash\n([\s\S]*?)```/.exec(driftReference)?.[1] ?? "";
   const unknown = (ref: string) => `${ref} last fetch unknown`;
   const fetched = (ref: string) => `${ref} last fetch 2020-01-02 03:04 +0000`;
-  const env = {
-    ...process.env,
-    GIT_CONFIG_GLOBAL: "/dev/null",
-    GIT_CONFIG_NOSYSTEM: "1",
-    GIT_AUTHOR_NAME: "Test",
-    GIT_AUTHOR_EMAIL: "test@example.invalid",
-    GIT_COMMITTER_NAME: "Test",
-    GIT_COMMITTER_EMAIL: "test@example.invalid",
-    GIT_TERMINAL_PROMPT: "0",
-    TZ: "UTC",
-  };
   let scratch: string;
   let clone: string;
 
-  const attempt = (cwd: string, ...args: string[]) => spawnSync("git", args, { cwd, encoding: "utf8", env });
+  const attempt = (cwd: string, ...args: string[]) => spawnSync("git", args, { cwd, encoding: "utf8", env: gitEnv });
   const git = (cwd: string, ...args: string[]) => {
     const result = attempt(cwd, ...args);
     if (result.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${result.stderr}`);
@@ -112,7 +113,7 @@ describe("drift last fetch time", () => {
   const fetchHead = () => join(clone, ".git/FETCH_HEAD");
   const ageFetchHead = () => utimesSync(fetchHead(), new Date("2020-01-02T03:04:05Z"), new Date("2020-01-02T03:04:05Z"));
   const report = () => {
-    const result = spawnSync("bash", ["-c", snippet], { cwd: clone, encoding: "utf8", env });
+    const result = spawnSync("bash", ["-c", snippet], { cwd: clone, encoding: "utf8", env: gitEnv });
     expect(result.stderr).toBe("");
     return result.stdout.trim().split("\n");
   };
@@ -220,5 +221,79 @@ describe("drift last fetch time", () => {
     const lines = report();
     expect(lines[0]).toBe(fetched("origin/development"));
     expect(lines.join("\n")).not.toContain("example.invalid");
+  });
+});
+
+describe("delegate task checkout lookup", () => {
+  const snippet = /## Find the task checkout[\s\S]*?```bash\n([\s\S]*?)```/.exec(delegateSkill)?.[1] ?? "";
+  let scratch: string;
+  let repo: string;
+
+  const git = (cwd: string, ...args: string[]) => {
+    const result = spawnSync("git", args, { cwd, encoding: "utf8", env: gitEnv });
+    if (result.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${result.stderr}`);
+  };
+  const plan = (checkout: string, slug: string, branchName: string) => {
+    const directory = join(checkout, ".agro/tasks", slug);
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(join(directory, "prd.json"), JSON.stringify({ branchName }));
+    git(checkout, "add", ".");
+    git(checkout, "commit", "-qm", "plan");
+  };
+  const worktree = (branch: string, name: string) => {
+    const path = join(scratch, name);
+    git(repo, "worktree", "add", "-q", "-b", branch, path);
+    return path;
+  };
+  const lookup = (slug: string) => {
+    const result = spawnSync("bash", ["-c", snippet.replace("<slug>", slug)], { cwd: repo, encoding: "utf8", env: gitEnv });
+    expect(result.stderr).toBe("");
+    return result.stdout.split("\n").filter(Boolean);
+  };
+
+  beforeEach(() => {
+    scratch = realpathSync(mkdtempSync(join(tmpdir(), "delegate-lookup-")));
+    repo = join(scratch, "repo");
+    git(scratch, "init", "-q", "-b", "development", repo);
+    git(repo, "commit", "--allow-empty", "-qm", "base");
+  });
+  afterEach(() => rmSync(scratch, { recursive: true, force: true }));
+
+  it("finds a task by content when the branch does not name the slug", () => {
+    const path = worktree("skill/no-number", "with space");
+    plan(path, "foo", "skill/no-number");
+    expect(lookup("foo")).toEqual([`task: skill/no-number ${path}`]);
+  });
+
+  it("finds a branch by the slug suffix and lists each match", () => {
+    const first = worktree("feat/5-foo", "first");
+    const second = worktree("fix/6-foo", "second");
+    worktree("fix/7-other-foo", "third");
+    expect(lookup("foo")).toEqual([`branch: feat/5-foo ${first}`, `branch: fix/6-foo ${second}`]);
+  });
+
+  it("ignores an old committed copy of a task", () => {
+    const path = worktree("task/8-other", "other");
+    plan(path, "foo", "feat/1-foo");
+    expect(lookup("foo")).toEqual([]);
+  });
+
+  it("accepts only the branch that the current checkout names", () => {
+    plan(repo, "foo", "task/20-foo");
+    const leftover = worktree("feat/10-foo", "leftover");
+    plan(leftover, "foo", "feat/10-foo");
+    expect(lookup("foo")).toEqual([]);
+    const path = worktree("task/20-foo", "current");
+    expect(lookup("foo")).toEqual([`task: task/20-foo ${path}`]);
+  });
+
+  it("marks a worktree whose directory is gone", () => {
+    const planned = worktree("feat/3-short", "planned");
+    plan(planned, "foo", "feat/3-short");
+    const named = worktree("task/4-bar", "named");
+    renameSync(planned, join(scratch, "moved-planned"));
+    renameSync(named, join(scratch, "moved-named"));
+    expect(lookup("foo")).toEqual([`task missing-path: feat/3-short ${planned}`]);
+    expect(lookup("bar")).toEqual([`branch missing-path: task/4-bar ${named}`]);
   });
 });

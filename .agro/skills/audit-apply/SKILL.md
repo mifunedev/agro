@@ -71,12 +71,14 @@ Do this sequence for `pr` and `prs`:
 4. Immediately before the first write to a target, reacquire and classify one time under the same
    run, tagged `freshPreAction: true`. For `pr`, use the `pr` command. For `prs`, use the `prs`
    command of step 1 with the same filters, and compare only the entry of the target. The classifier
-   finds `duplicate-issue-reference` only in a full queue snapshot. If the new entry changes the
-   plan for the target or is absent, go back to step 2.
+   finds `duplicate-issue-reference` only in a full queue snapshot. Ignore a difference
+   that comes only from a close by this run, for example a removed `duplicate-issue-reference` flag.
+   If another difference changes the plan for the target, or if the entry is absent, go back to step 2.
 5. Do all confirmed actions for that target in this order: `close`, `proof`, `labels`. Do `close`
    directly after step 4, because a comment or a label from this run sets a new `updatedAt`. Do not
-   reacquire between these actions. Read back each result. If `close` fails, report the failure and
-   do the other confirmed actions.
+   reacquire between these actions. Read back each result. If `close` fails, do not do `proof` or
+   `labels` for that target, because a retry then finds an active PR. Report the target as
+   `failed` and continue with step 6.
 6. Do steps 4 and 5 for the next target.
 
 ## `pr --proof`
@@ -110,6 +112,10 @@ the repository, the title or issue number, the body or comment summary, and the 
 
 Give one terminal state for each target: `written`, `no-op`, `dry-run`, `blocked`, or `failed`.
 Add the URL of each comment, PR, or issue that changed.
+
+Report each unfinished confirmed write, with the PR number and the exact comment body or label.
+A closed PR is absent from the open queue, so the same command cannot finish its `proof` or `labels`.
+In this conversation, the operator can confirm a retry of these exact writes by PR number.
 
 To undo a write, delete the comment, remove the label, or run `gh pr reopen <N>` or
 `gh issue close <N>`. The operator decides each undo.
