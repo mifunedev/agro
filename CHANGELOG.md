@@ -19,8 +19,8 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ### Fixed
 
-- Use `Muh-foon` for `Mifune` in `/explainer-video`, and add a procedure to replace the voice of an approved video ([#PRNUM](https://github.com/mifunedev/agro/pull/PRNUM)).
-- Leave the worker view with `Down` and `Enter` in `/supervisor`, because `Left` can open a dialog that puts the session in the background ([#PRNUM](https://github.com/mifunedev/agro/pull/PRNUM)).
+- Use `Muh-foon` for `Mifune` in `/explainer-video`, and add a procedure to replace the voice of an approved video ([#1885](https://github.com/mifunedev/agro/pull/1885)).
+- Leave the worker view with `Down` and `Enter` in `/supervisor`, because `Left` can open a dialog that puts the session in the background ([#1885](https://github.com/mifunedev/agro/pull/1885)).
 - Set `disable-model-invocation: true` in each new `/skill-builder` skill with a side effect; a client that does not read the field can still load the skill ([#1878](https://github.com/mifunedev/agro/pull/1878)).
 - State the retarget step for stacked PRs in `/git`, and point the `/delegate` worker brief to the guard rule in `AGENTS.md` ([#1880](https://github.com/mifunedev/agro/pull/1880)).
 
