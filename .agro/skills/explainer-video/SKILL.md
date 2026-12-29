@@ -10,6 +10,7 @@ description: |
   trigger for browser screen recordings of live apps (use /agent-browser),
   static HTML specs (use /spec), or general ffmpeg one-liners.
 allowed-tools: Read, Write, Edit, Bash
+disable-model-invocation: true
 ---
 
 # Explainer Video

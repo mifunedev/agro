@@ -282,16 +282,18 @@ the fast-forward promotion, monitoring, and verification procedure.
 
 ## Draft PR for a task
 
-`/prd` § 7 runs these steps. [`/delegate` § Task lifecycle](../delegate/SKILL.md#task-lifecycle)
-holds the approval rule.
+[`/delegate` § Task lifecycle](../delegate/SKILL.md#task-lifecycle) holds the
+approval rule.
 
 1. Open the issue. Use the `.github/ISSUE_TEMPLATE/feat.md` shape. Fill User
-   Stories, Summary, and Acceptance Criteria from `prd.md`. Record `<N>`. Then
-   convert `prd.md` to `prd.json` with `--issue <N>` (`/prd` § 7):
+   Stories, Summary, and Acceptance Criteria from `prd.md`:
 
    ```bash
    gh issue create --title "<prefix>: <shortdesc>" --body-file <issue-body.md>
    ```
+
+   Record `<N>`. Then convert `prd.md` to `prd.json` with `--issue <N>`, following
+   [`tracker.md`](../prd/references/tracker.md).
 
 2. Run `/worktrees` § DECIDE for the task. If the answer is worktree, create
    branch `<prefix>/<N>-<slug>` from `$BASE` with § Worktrees. Otherwise, create
@@ -326,6 +328,9 @@ holds the approval rule.
    jq -r '.userStories[] | "- [ ] \(.id): \(.title)"' .agro/tasks/<slug>/prd.json
    gh pr create --draft --base $BASE --title "FROM <prefix>/<N>-<slug> TO $BASE" --body-file <pr-body.md>
    ```
+
+   Write the PR number to `pr` in `prd.json`, because `next.sh` blocks without
+   this number. Commit `prd.json` and do not push this commit.
 
 The advisor commits each accepted story to this branch and does not push it.
 After step 3, the advisor pushes the task branch only when

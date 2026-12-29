@@ -2,8 +2,7 @@
 
 Validate queue-only flags before starting: optional `--repo owner/name` (resolve an omitted repo once with `gh repo view --json nameWithOwner -q .nameWithOwner` from `AUDIT_ROOT`), optional
 `--label L`, exactly one of `--author A` or `--mine`, optional `--base B` and
-`--stale-days N`, `--deep`, repeatable `--apply proof|labels|close`, required
-`--close-stale-days N` for close, and `--dry-run`. Focused `--pr` is invalid here.
+`--stale-days N`, and `--deep`. Focused `--pr` is invalid here.
 Normalize `--mine` to the acquisition seam's `--mine` flag (which passes GitHub's
 `--author @me`); never silently ignore it or combine it with `--author`.
 
@@ -17,4 +16,4 @@ Emit `PRS-AUDIT-COMPLETE` only after successful classification of every selected
 
 `--deep` is a separate bounded escalation for at most five CI-failing, conflicting, or changes-requested PRs. It cannot alter baseline classification. Diff correctness is outside audit scope; do not invent a review command.
 
-Default is report-only. Actions are independent and require exact target/body/label/close previews plus confirmation. `--dry-run` prints the identical plan and writes nothing. Proof comments retain `<!-- pr-audit-proof -->` and update the existing marked comment. Label application skips absent labels without creating them. Close touches only targets older than `--close-stale-days`. Immediately before confirmed action, reacquire/classify under the same run with `freshPreAction:true`. Never call `gh pr ready` or merge.
+This route writes nothing to GitHub. For a write, give the operator the command from the write table in [`SKILL.md`](../SKILL.md), then stop. Copy only `--repo`, `--label`, `--author` or `--mine`, `--base`, and `--stale-days` from this audit. Never call `gh pr ready` or merge.

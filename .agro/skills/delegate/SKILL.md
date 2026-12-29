@@ -48,7 +48,7 @@ the states in this order: `story`, `close`, `push`, `ci`, `ready`, `done`. When
 ```text
  OPERATOR            ADVISOR (/delegate, next.sh loop)              WORKERS / CI
  /prd ──▶ prd.md
- ◆ APPROVE ◆ ─▶ prd §7: issue #N → prd.json → DRAFT PR
+ ◆ APPROVE ◆ ─▶ set up: issue #N → prd.json → DRAFT PR
                 story <id> ──dispatch──────────────────────────▶ worker
                    ▲  verify → passes:true ◀──report────────────┘
                    └─ next story / wave
@@ -99,11 +99,15 @@ phases share substantial context or need iterative refinement.
 
 ## Input
 
-Resolve the input from the arguments:
+Resolve the input from the arguments. With `--dry-run`, § Dry run replaces each
+step that writes a file, an issue, a branch, or a PR.
 
-1. `<task-slug>`: read `.agro/tasks/<slug>/prd.json`.
+1. `<task-slug>`: do § Find the task checkout, then read
+   `.agro/tasks/<slug>/prd.json` in the task checkout. If `prd.json`, the task
+   branch, or the PR is missing, do § Set up the task first.
 2. `--plan <path>`: read the `prd.json` at `<path>`.
-3. A free-text plan with no `prd.json`: run `/prd` first to make the tracker.
+3. A free-text plan with no `prd.md`: run `/prd` first to write the plan. After
+   the operator approves the plan, do § Set up the task to make the tracker.
    To skip the tracker, dispatch once with no saved state. Tell the operator
    which path you took.
 4. No input: print the usage line from `argument-hint`, then stop.
@@ -116,6 +120,67 @@ Each story in `userStories` is one task:
 - `files` are the owned write paths of the worker.
 
 The advisor skips each story with `passes: true`.
+
+## Find the task checkout
+
+A worktree can hold the task branch. Then `prd.json` can exist only in that
+worktree, and `git checkout` of the branch fails in each other checkout. Search
+the worktrees before you decide that `prd.json` is missing and before you check
+out the branch:
+
+```bash
+slug='<slug>'
+plan=".agro/tasks/$slug/prd.json"
+known=$(jq -r '.branchName // empty' "$plan" 2>/dev/null)
+git worktree list --porcelain | while read -r key value; do
+  if [ "$key" = worktree ]; then dir=$value; fi
+  if [ "$key" != branch ]; then continue; fi
+  held=${value#refs/heads/}
+  planned=$( (cat "$dir/$plan" 2>/dev/null || git show "$held:$plan" 2>/dev/null) | jq -r '.branchName // empty' 2>/dev/null)
+  found=
+  if [ -n "$known" ]; then
+    if [ "$known" = "$held" ]; then found=task; fi
+  elif [ "$planned" = "$held" ]; then found=task
+  elif echo "$held" | grep -Eq "^[^/]+/[0-9]+-$slug\$"; then found=branch
+  fi
+  if [ -n "$found" ] && [ ! -d "$dir" ]; then found="$found missing-path"; fi
+  if [ -n "$found" ]; then echo "$found: $held $dir"; fi
+done
+```
+
+If `prd.json` in the current checkout names a branch, only a worktree that holds
+exactly that branch matches. Otherwise, a `task` line means that `prd.json` of
+the worktree names its branch, and a `branch` line matches only the slug.
+If a `task` line exists, ignore the `branch` lines. Then use the remaining lines:
+
+- One line: the path is the task checkout. Read `prd.json` there, and do all
+  steps for the task branch there without a checkout.
+- One line with `missing-path`: stop the setup. Tell the operator the path, and
+  ask the operator to repair or prune the worktree.
+- More than one line: ask the operator which branch holds the task.
+- No line: the current checkout is the task checkout.
+
+## Set up the task
+
+Do these steps only when the operator approved `prd.md`, and `prd.json`, the task
+branch, or the PR (`pr` in `prd.json`) is missing. The approval is an explicit
+operator statement. Writing or revising a plan is never approval. Without that
+approval, ask the operator and stop. With `--dry-run`, do none of these steps.
+§ Task lifecycle holds the approval scope.
+
+1. Do § Draft PR for a task in [`.agro/skills/git/SKILL.md`](../git/SKILL.md).
+   Start at the first missing step. Do not repeat a completed step:
+   - Issue: `branchName` in `prd.json` holds `<N>`. If `prd.json` is missing,
+     search the open issues for this task before you open an issue.
+   - Branch: if § Find the task checkout found the branch in a worktree, do not
+     check out the branch. Otherwise, if the task branch exists locally or on
+     `origin`, do the tracked-files check of step 2 of that section. Then check
+     out that branch.
+   - PR: run `gh pr list --head <branchName> --state all`. If the PR is open,
+     use that PR. If `pr` is missing, write and commit `pr` as in step 4 of that
+     section. For a merged or closed PR, open no second PR and ask the
+     operator.
+2. Continue with § Task lifecycle: run the claim, then the first wave.
 
 ## Dispatch record
 
@@ -373,5 +438,7 @@ When `review` is `true`, start Close after `review`. When every story has
 
 ## Dry run
 
-With `--dry-run`, print the waves and the dispatch records. Write nothing.
+With `--dry-run`, print the waves and the dispatch records. Write nothing. If
+`prd.json` does not exist, derive the stories in memory from `prd.md` or from the
+free-text plan. The dry run needs no approval.
 The dry run dispatches nothing.

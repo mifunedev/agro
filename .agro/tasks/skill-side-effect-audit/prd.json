@@ -1,0 +1,127 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "task/1886-skill-side-effect-audit",
+  "description": "Apply the skill side-effect audit: rule rulings, manual-only flags, and splits",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Measure how a flagged skill behaves",
+      "description": "As an operator, I want a measured result for `disable-model-invocation: true` so that no flag stops an agent workflow.",
+      "acceptanceCriteria": [
+        "`gate.md` records fresh Claude Code sessions on scratch skills, with the version, the prompt, and the output of the Skill tool.",
+        "`gate.md` covers a plain request, a caller skill, and a typed `/name`. It also covers a read of the skill file and an unflagged control.",
+        "`gate.md` lists each flag and each split as `apply` or `deferred`, with the evidence.",
+        "The commit of `gate.md` is older than the first commit that edits a skill."
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Executed: 27 fresh claude -p sessions, 9 cases x 3, no error; records in evidence/gate/runs.jsonl. Reasoned: apply or deferred per skill in gate.md. Executed: the gate commit precedes every skill edit (git log).",
+      "dependsOn": [],
+      "files": [
+        ".agro/tasks/skill-side-effect-audit/gate.md",
+        ".agro/tasks/skill-side-effect-audit/evidence/gate/"
+      ],
+      "commit": "6e306692"
+    },
+    {
+      "id": "US-002",
+      "title": "Record the rulings in the side-effect rule",
+      "description": "As a skill author, I want the four rulings in the rule text so that one text decides each skill.",
+      "acceptanceCriteria": [
+        "`skill-builder/SKILL.md` § Side-effect rule states: count only the effects that the call reaches, and do not count a handoff.",
+        "The same section states that an instruction to put text in an issue or a PR is a step.",
+        "The same section states that a request that stores nothing is not a post to a service.",
+        "The same section names `escalate` as the only exception and gives the reason.",
+        "No other file states these rulings."
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Reasoned: the advisor read the diff; each ruling and the exception are in the section, and no other file states them. Executed: link check exit 0, diff check exit 0.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/skills/skill-builder/"
+      ],
+      "commit": "3c716642"
+    },
+    {
+      "id": "US-003",
+      "title": "Set and remove the flags",
+      "description": "As an operator, I want each side-effect skill with no agent caller to be manual-only so that only an operator starts the skill.",
+      "acceptanceCriteria": [
+        "Each skill that `gate.md` marks `apply` for a flag sets `disable-model-invocation: true`.",
+        "`compact-handoff` does not set the field.",
+        "No skill that `gate.md` marks `deferred` changes its mode."
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "Executed: 17 fresh sessions match the oracles, 13.1053 USD (evidence/replay.md); the fixture equals the raw responses in all 17 cases; sandbox-routing.test.ts 33 passed; flag count per skill matches gate.md. R7 named one extra owner, exedev-api, which the grader permits.",
+      "dependsOn": [
+        "US-001",
+        "US-002"
+      ],
+      "files": [
+        ".agro/skills/{behavioral-training,explainer-video,release,rsi,supervisor,validate-agro,compact-handoff}/SKILL.md",
+        ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json"
+      ],
+      "rounds": 1,
+      "commit": "69d9251b"
+    },
+    {
+      "id": "US-004",
+      "title": "Split the skills that mix advice and actions",
+      "description": "As an agent, I want the advice part to load automatically so that a manual-only action part does not remove the conventions.",
+      "acceptanceCriteria": [
+        "For each split that `gate.md` marks `apply`, the advice skill keeps its name and has no side-effect step.",
+        "Each action part sets `disable-model-invocation: true`.",
+        "Each caller in `AGENTS.md`, skills, docs, hooks, and scripts points to the correct part.",
+        "The action part keeps every procedure step that leaves the source skill.",
+        "The provider link check exits 0, and `.agro/manifest.json` covers each new skill.",
+        "`CHANGELOG.md` has an entry under `## [Unreleased]`."
+      ],
+      "priority": 4,
+      "passes": true,
+      "notes": "Executed on the integrated branch: link check, shellcheck, git diff --check and typecheck exit 0; full tests 5813 passed, 1 failed (owned by US-003). Reasoned: the advisor compared the moved steps with the source. Trigger behavior is US-005.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/skills/{audit,audit-apply,health-check,health-check-reclaim,recover,recover-execute,architect,prd,delegate,git}/",
+        ".claude/protected-paths.txt",
+        "docs/",
+        "CHANGELOG.md"
+      ],
+      "commit": "0693874f"
+    },
+    {
+      "id": "US-005",
+      "title": "Verify the result",
+      "description": "As an operator, I want independent evidence so that I can trust the new modes.",
+      "acceptanceCriteria": [
+        "Two reviewers classify each changed skill. Each skill conforms, is the recorded exception, or is `deferred` in `gate.md`.",
+        "`triggers.md` records should-trigger and should-not-trigger queries in fresh sessions for each split pair.",
+        "`evidence/manual-review.md` holds a transcript that shows a flagged skill and an advice skill in a fresh session."
+      ],
+      "priority": 5,
+      "passes": true,
+      "notes": "Executed: 2 reviewers per changed skill, 18 pairs agree, 16 conform and delegate and git are deferred (evidence/review-*). Executed: 78 fresh sessions, 26 queries, each query passes (triggers.md). Executed: 3 transcripts in evidence/manual-review.md. Full tests at this commit: 5811 passed, 8 skipped. Limit: the trigger sessions had no shell.",
+      "dependsOn": [
+        "US-002",
+        "US-003",
+        "US-004"
+      ],
+      "files": [
+        ".agro/tasks/skill-side-effect-audit/triggers.md",
+        ".agro/tasks/skill-side-effect-audit/evidence/",
+        ".agro/tasks/skill-side-effect-audit/audit.md"
+      ],
+      "commit": "2f024021"
+    }
+  ],
+  "pr": 1887,
+  "blocked": "",
+  "reviewed": "69344c90056f5c03eecd7341a5e314903b1b4360"
+}

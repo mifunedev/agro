@@ -12,6 +12,7 @@ description: |
   application work, a command on a node, and the choice of where work
   runs to /agro.
 license: MIT
+disable-model-invocation: true
 ---
 
 # Validate AGRO

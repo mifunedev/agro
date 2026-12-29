@@ -5,6 +5,7 @@ description: |
   monitor the automatic SemVer/GHCR/GitHub Release workflow. TRIGGER when:
   asked to release, version, ship, cut a release, or verify release artifacts.
 argument-hint: "[--dry-run]"
+disable-model-invocation: true
 ---
 
 # Release

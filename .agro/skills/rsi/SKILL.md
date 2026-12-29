@@ -15,6 +15,7 @@ description: |
   app with an eval set (use /claude-api hillclimb), for a scope without an
   external metric command, or for improvement of the /rsi procedure itself.
 argument-hint: "<scope-paths> --loops <N> --metric \"<cmd>\" --holdout \"<cmd>\" --direction <min|max> [--slug <run-slug>]"
+disable-model-invocation: true
 ---
 
 # RSI
@@ -315,8 +316,8 @@ run branch is the only trusted state. Read nothing else.
 
 ### Local path
 
-1. Run `/rsi` on the branch `rsi/<branch-slug>`. If the current branch is not a run
-   branch, create `rsi/<branch-slug>` from the current head in an isolated worktree.
+1. The operator runs `/rsi` on the branch `rsi/<branch-slug>`. If the current branch is
+   not a run branch, create `rsi/<branch-slug>` from the current head in an isolated worktree.
    Make `<branch-slug>` a kebab-case name from the first scope path.
 2. Write no `prd.json`. The task stays "not complete" under
    [`.agro/tasks/AGENTS.md`](../../tasks/AGENTS.md). That state is correct until
@@ -328,11 +329,17 @@ run branch is the only trusted state. Read nothing else.
 1. The operator runs [`/prd`](../prd/SKILL.md) with one story for the whole run:
    `US-001 Run <N> loops on <scope-paths>`. The criteria are binary. The ledger
    has `<N>` loop rows. The evaluator diff exits 0. The metric and the holdout
-   rerun on the task branch and match the current best.
-2. The operator approves `prd.md`.
-3. The `/git` procedure "Draft PR for a task" opens the issue and creates
-   `task/<N>-<branch-slug>`. The plan commit is the first commit.
-4. Run `/rsi` on `task/<N>-<branch-slug>`. The loop commits land after the plan commit.
+   rerun on the task branch and match the current best. Write in
+   `## Out of Scope` of the plan: "`/delegate` does not run `US-001`. The
+   operator types `/rsi`."
+2. The operator approves `prd.md` for `/rsi`, and asks only for
+   [`/git` § Draft PR for a task](../git/SKILL.md#draft-pr-for-a-task).
+3. The agent does the steps of that section. The steps open the issue, create
+   `task/<N>-<branch-slug>`, and open the draft PR. The plan commit is the first
+   commit. The agent does not run `/delegate`, because no worker can start
+   `/rsi`. Then the agent stops until the operator types `/rsi`.
+4. The operator runs `/rsi` on `task/<N>-<branch-slug>`. The loop commits land after
+   the plan commit.
 5. After loop `<N>`, rerun the metric and the holdout on the task branch.
 6. Write `passes`, `commit`, and `notes` for `US-001` in `prd.json`.
 7. Put the loop table from the ledger in the PR `Verification` section. Include
@@ -355,8 +362,8 @@ own `--slug`. Each run then writes its own ledger.
 - Never edit `.agro/skills/rsi/`.
 - Never edit an evaluator path.
 - Never edit a path outside `<scope-paths>`.
-- Never push, never open a PR, and never create an issue. The operator continues
-  with `/git`.
+- During the loops, never push, never open a PR, and never create an issue. The
+  operator continues with `/git`.
 - Never write `prd.json` on the local path.
 - Version 1 does not improve the improver. The procedure and the evaluator stay
   fixed for the whole run.

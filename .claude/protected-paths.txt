@@ -20,8 +20,10 @@ agent-browser
 prd
 architect
 audit
+audit-apply
 delegate
 health-check
+health-check-reclaim
 t3
 # --- Orchestrator scripts (.agro/scripts/) ---
 .agro/scripts/sandbox-healthcheck.sh

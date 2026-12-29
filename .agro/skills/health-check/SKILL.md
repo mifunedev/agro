@@ -2,20 +2,21 @@
 name: health-check
 description: |
   Triage memory, swap, disk and CPU where you are running, and rank Docker reclaim
-  levers by safety×yield. Docker triage is host-only: inside a sandbox with no
+  candidates by safety×yield. Read-only: the operator types /health-check-reclaim
+  to remove a candidate. Docker triage is host-only: inside a sandbox with no
   Docker socket the skill states that once and emits a procedure for the
   orchestrator to run at the host project root, rather than failing per command.
   TRIGGER when: asked for a health check, "do we have enough memory/disk"
   (container-scope inside a sandbox), before starting a heavy stack or docker build
   (emits the host procedure when the socket is absent), "system health", or "free up
-  space" / "reclaim resources" — which hand you the host block rather than
-  reclaiming inside the container.
-argument-hint: "[target] [--reclaim] [--dry-run]"
+  space" / "reclaim resources" — which get a diagnosis and a ranked candidate list,
+  or the host block inside a sandbox, and never a removal.
+argument-hint: "[target] [--dry-run]"
 ---
 
 # Health Check
 
-Report-first resource triage. Answers two questions: **can we start `<target>` right now**, and **what is the safest way to recoup headroom if not**. Destructive reclaim is never automatic — only the regenerable build cache is pruned without asking.
+Report-first resource triage. Answers two questions: **can we start `<target>` right now**, and **what is the safest way to recoup headroom if not**. This skill is read-only: it removes nothing, prunes nothing, and kills nothing. To reclaim, the operator types `/health-check-reclaim`.
 
 **This skill spans two scopes, and step 0 decides which one you are in.** Docker inventory and every reclaim lever live on the machine running the daemon; memory, swap, disk and CPU can be read on either side but mean different things depending on where you read them. The sandbox has had no host Docker socket since [#756](https://github.com/mifunedev/agro/issues/756) removed it as a host-root escape path, so a sandboxed invocation reports container-scope metrics and hands the Docker half to the orchestrator. Never present container figures as host figures — that is the failure mode this structure exists to prevent, and it is worse than reporting nothing, because a green container disk row reads like permission to start a multi-GB image build.
 
@@ -51,7 +52,7 @@ Branch on `DOCKER_TRIAGE`:
 | Value | Meaning | What to do |
 |---|---|---|
 | `available` | The daemon answered | Run every step below as written. |
-| `host-only` | No endpoint here, or no CLI to reach one | **Skip steps 2, 5, 7 and the reclaim ladder without issuing a Docker call.** Report the notice, the scoped metrics, and the [host-side procedure](#host-side-docker-triage). |
+| `host-only` | No endpoint here, or no CLI to reach one | **Skip each step marked `host-only` without issuing a Docker call.** Report the notice, the scoped metrics, and the [host-side procedure](#host-side-docker-triage). |
 | `unreachable` | The endpoint exists and the daemon did not answer | Same skip. The one round-trip already spent is the whole diagnosis — do not retry per command. Report the notice; the endpoint may be a dead daemon or a socket this user cannot open. |
 
 Do not test for the `docker` binary to decide this. `/usr/bin/docker` is installed in the sandbox and proves nothing about reachability — treating its presence as availability is precisely the defect #762 records.
@@ -128,20 +129,18 @@ TARGET_DIR="<target-dir>"
 
 A closed port or missing `.venv`/`node_modules` is a finding worth surfacing — it changes "ready to start" into "ready to provision, then start." If no ports or target directory are named, skip this probe rather than guessing.
 
-### 4. Reclaim ladder (safest → most destructive) — **host-only**
+### 4. Rank reclaim candidates — **host-only**
 
-> Every lever here acts on the Docker daemon's storage and requires `DOCKER_TRIAGE=available`. Under `host-only` or `unreachable`, propose nothing from this table as something you can do — hand over the [host-side procedure](#host-side-docker-triage) instead. There is no in-container substitute; a sandboxed agent cannot free a byte of the host's image store.
+> Every candidate here is in the Docker daemon's storage and requires `DOCKER_TRIAGE=available`. Under `host-only` or `unreachable`, propose nothing from this list as something you can do — hand over the [host-side procedure](#host-side-docker-triage) instead. There is no in-container substitute; a sandboxed agent cannot free a byte of the host's image store.
 
-Walk the ladder top-down. Run tier 1 freely. Stop and **confirm** before tiers 2–4.
+Rank candidates by **safety × yield**, not yield alone. From the safest to the most destructive, the tiers are:
 
-| Tier | Lever | Yield | Risk | Gate |
-|---|---|---|---|---|
-| 1 | `docker builder prune -f` | Often the biggest single win (regenerable cache) | None — cache rebuilds, only costs future build time | Run freely (skip if `--dry-run`) |
-| 2 | Remove **exited/abandoned** containers (`docker rm <id>`) + their images | High (stale sandboxes hoard GBs) | Destructive — data in the container is gone | Confirm; never auto-remove a container you didn't create |
-| 3 | Dangling images (`docker image prune -f`) | Medium | Low — only untagged layers | Confirm |
-| 4 | Orphaned volumes (`docker volume prune` / named `docker volume rm`) | Usually small, occasionally large | Destructive — may hold DB state | Confirm each named volume individually |
+1. build cache;
+2. exited or abandoned containers and their images;
+3. dangling images;
+4. orphaned volumes.
 
-Rank candidates by **safety × yield**, not yield alone. The default action of this skill is tier 1 only; everything below is a proposal.
+This step only reads and ranks. Run no prune and no removal.
 
 **Identifying tier-2 candidates** — use the baseline file for exited containers from torn-down sandboxes, not in the active set:
 
@@ -149,11 +148,13 @@ Rank candidates by **safety × yield**, not yield alone. The default action of t
 cat "$SNAP/docker-exited.txt"
 ```
 
-Cross-check names against `$SNAP/docker-running.txt` before proposing removal. An "Exited (255) N days ago" sandbox that isn't one of the live ones is the prototypical safe-to-reclaim target — but still confirm, per the don't-delete-what-you-didn't-create rule. If size/yield is unclear, parse the single verbose snapshot (`$SNAP/docker-df-v.txt`) rather than issuing new Docker queries in a loop.
+Cross-check names against `$SNAP/docker-running.txt` before proposing removal. An "Exited (255) N days ago" sandbox that isn't one of the live ones is the prototypical safe-to-reclaim target. If size/yield is unclear, parse the single verbose snapshot (`$SNAP/docker-df-v.txt`) rather than issuing new Docker queries in a loop.
+
+For volume candidates, read the `Local Volumes` section from `$SNAP/docker-df-v.txt`; never run `docker system df -v` once per volume.
 
 ### 5. Per-container RAM reclaim — **host-only**
 
-> Requires `DOCKER_TRIAGE=available`. This step reads resident memory **across containers from the daemon's side**; it is not something a container can do for itself. Under `host-only` or `unreachable`, skip it. For the RAM inside *this* container, step 1's figures plus a plain `ps -eo rss,args --sort=-rss` are the honest local equivalent, and killing a stale process here is still worth proposing.
+> Requires `DOCKER_TRIAGE=available`. This step reads resident memory **across containers from the daemon's side**; it is not something a container can do for itself. Under `host-only` or `unreachable`, skip it. For the RAM inside *this* container, step 1's figures plus a plain `ps -eo pid,rss,args --sort=-rss` are the honest local equivalent, and killing a stale process here is still worth proposing.
 
 When memory — not disk — is the binding constraint, the reclaimable RAM may be **in-container process accumulation** that is invisible to the Docker-object ladder above. `docker system df` and `docker ps --size` report layer/diff sizes on disk; they do **not** predict per-container resident-set memory.
 
@@ -166,27 +167,16 @@ docker stats --no-stream | tee "$SNAP/docker-stats.txt"
 This emits one row per running container showing live **MEM USAGE / LIMIT** and **%MEM**. Inspect only the heaviest one or two containers, not every running container:
 
 ```bash
-docker exec <container> ps -eo rss,args --sort=-rss | head -20 | tee "$SNAP/<container>-top-rss.txt"
+docker exec <container> ps -eo pid,rss,args --sort=-rss | head -20 | tee "$SNAP/<container>-top-rss.txt"
 ```
 
 Typical findings: stale `node` / `python` dev servers from a previous session, a hung test runner, or an orphaned build worker that was never cleaned up. Killing the process (not the container) reclaims its RSS immediately and is safer than any tier-2+ ladder action.
 
-Propose the kill to the user with the process name, RSS, and estimated RAM freed — do not auto-kill. This step is **memory-only**; skip it when disk is the sole binding constraint.
+Propose the kill to the operator with the process name, RSS, and estimated RAM freed. Give the exact command for the operator to run: `docker exec <container> kill <pid>`, or `kill <pid>` for a process in this container. This skill does not run the command. This step is **memory-only**; skip it when disk is the sole binding constraint.
 
-### 6. Run tier 1 where you can, then report the verdict
+### 6. Report the verdict
 
-Under `DOCKER_TRIAGE=available`, and unless `--dry-run`, run the build-cache prune and show before/after with the smallest useful recheck:
-
-```bash
-df -h / | tail -1
-docker builder prune -f
-df -h / | tail -1
-docker system df
-```
-
-Under `host-only` or `unreachable`, there is nothing to prune here. Say so once and move to the verdict.
-
-If the request is a rerun/check-again in the same thread, make the report delta-oriented: call out what changed since the prior health check (disk %, available memory, CPU load, Docker restart/status changes) before repeating the verdict. Do not re-explain the full ladder or rerun verbose diagnostics unless the finding changed; keep it focused on current state plus material deltas.
+If the request is a rerun/check-again in the same thread, make the report delta-oriented: call out what changed since the prior health check (disk %, available memory, CPU load, Docker restart/status changes) before repeating the verdict. Do not re-explain the full candidate list or rerun verbose diagnostics unless the finding changed; keep it focused on current state plus material deltas.
 
 Then emit a verdict table. **Name the scope in the header, and withhold any row you cannot support:**
 
@@ -211,32 +201,29 @@ Rating guide: 🔴 if starting the target would cross a hard limit (disk → ~90
 
 and state in prose: *no build-sizing verdict is possible from inside this container.* A labelled green disk row beside a `docker compose build` target still reads as permission to start the build; a label explains a number, it does not withdraw a conclusion. For container-local targets, keep the real RAG rating — there the container view is the correct view, and refusing to answer would be its own failure.
 
-### 7. Propose-then-confirm for tiers 2–4 — **host-only**
-
-> Requires `DOCKER_TRIAGE=available`. Under `host-only` or `unreachable` there is nothing here for you to propose: the levers are in the host-side procedure, and the person running it owns the confirm gate.
-
-If tier-1 reclaim already clears the target, say so and present the rest as **optional headroom** — don't push destructive removal that isn't needed. When you do propose it, quote the concrete artifact (container name, age, size) so the user can judge:
+If reclaim candidates exist, quote each concrete artifact (name, age, size) so the operator can judge. If the target already fits, present the list as **optional headroom** — don't push destructive removal that isn't needed:
 
 ```
-Optional further reclaim:
-- <name> (exited <N>d ago, <size>) — removing frees ~<X>G → <new free>/<new %>.
+Reclaim candidates (nothing removed):
+- <tier> <name> (<age>, <size>) — removing frees ~<X>G → <new free>/<new %>.
+To reclaim, type: /health-check-reclaim
 ```
 
-Build this list from the baseline files and, when needed, one cached verbose snapshot. For volume candidates, read the `Local Volumes` section from `$SNAP/docker-df-v.txt`; never run `docker system df -v` once per volume.
+Then stop. Do not run a lever from this skill.
 
-Then ask (use `AskUserQuestion`). Run the removal only on explicit approval. With `--dry-run`, propose everything and write nothing — including skipping the tier-1 prune.
+`--dry-run` is valid and does not change steps 0 to 6, because these steps are read-only.
 
 ## Host-side Docker triage
 
-The relocated half of this skill. Docker inventory and every reclaim lever run where the daemon runs — they are **not** something a sandboxed agent can do, and #756 closed that route deliberately.
+The relocated half of this skill. Docker inventory and every lever of `/health-check-reclaim` run where the daemon runs. They are **not** something a sandboxed agent can do, and #756 closed that route deliberately.
 
-**Who runs this.** The **orchestrator** — the agent session at the host project root. Root `AGENTS.md` § "Agent work stays on an isolated node" assigns Docker and sandbox lifecycle to that role. If you are that session, `DOCKER_TRIAGE` reports `available` and you run steps 2 through 7 as written; this section is what you hand to somebody else.
+**Who runs this.** The **orchestrator** — the agent session at the host project root. Root `AGENTS.md` § "Agent work stays on an isolated node" assigns Docker and sandbox lifecycle to that role. If you are that session, `DOCKER_TRIAGE` reports `available` and you run steps 2 through 6 as written; this section is what you hand to somebody else.
 
 **The round trip, both directions.** A sandboxed agent cannot run this block. Print it, say where it runs, and say what comes back:
 
 1. Ask the operator to run the block below **on the machine hosting this sandbox**, at the harness project root — the orchestrator session, not this container.
 2. Ask them to paste the output back into this session as their next message.
-3. Fold that output into steps 2–7 exactly as if you had captured it yourself, then re-issue the verdict with `Docker triage: host (operator-supplied)`.
+3. Fold that output into steps 2–6 exactly as if you had captured it yourself, then re-issue the verdict with `Docker triage: host (operator-supplied)`.
 4. **If nobody comes back, finish the report anyway.** State Docker headroom as `UNKNOWN`, keep the container-scope rows, and keep the build-sizing refusal from step 6. Never leave the report silently pending on a paste that may never arrive.
 
 ```bash
@@ -250,4 +237,4 @@ echo "=== EXITED ===" && docker ps -a --filter status=exited \
   --format 'table {{.ID}}\t{{.Names}}\t{{.Status}}\t{{.Size}}'
 ```
 
-That is the read-only baseline and is safe to run unprompted. Everything beyond it follows the same gates as in-scope use: tier 1 (`docker builder prune -f`) is free to run, tiers 2–4 need a per-artifact confirm, and `docker stats --no-stream` is a second-pass probe for memory-bound checks only. With `--dry-run`, hand over the baseline and nothing else.
+That is the read-only baseline and is safe to run unprompted. `docker stats --no-stream` is a second-pass probe for memory-bound checks only. To reclaim, the operator types `/health-check-reclaim` in the orchestrator session on that machine. With `--dry-run`, hand over the baseline and nothing else.

@@ -14,6 +14,7 @@ description: |
   implementation, code review, bounded worker dispatch via /delegate, or
   one-off `herdr` commands (use /herdr).
 allowed-tools: Bash, Read, Grep, Monitor, TaskStop, MonitorCreate, MonitorList, MonitorStop, run_command, manage_task
+disable-model-invocation: true
 ---
 
 # Supervisor
@@ -353,9 +354,11 @@ end-to-end advisor workflow:
   whether a learned criterion or blind spot improves the end result. If yes,
   refreeze a new rubric version and re-baseline cleanly per `/grade`. Do not
   ignore the gap or drift rubric weights silently.
-- **2. `prd`:** Write a repository-grounded `prd.md` and `prd.json`.
-- **3. `delegate`:** Dispatch bounded workers per story in dependency waves.
-  The advisor keeps verification and acceptance.
+- **2. `prd`:** Write a repository-grounded `prd.md`. The
+  operator approves the plan before step 3.
+- **3. `delegate`:** After the approval, `/delegate` creates `prd.json`.
+  Dispatch bounded workers per story in dependency waves. The advisor
+  keeps verification and acceptance.
 - **4. `simplify` and `secure`:** Simplify and security-check the diff before
   code review.
 - **5. `code-review`:** Run an independent code review and retro.
@@ -659,9 +662,9 @@ Keep child advisor sessions from overloading the brain or active hands.
   10-minute advisor monitor snapshots. When offloading work, check active hand
   resources too.
 - **Mitigation without disturbing Herdr:** Throttle new concurrent advisor
-  launches. Run safe Tier-1 reclaim (regenerable build caches and stale `/tmp`
-  caches older than 24 hours) without disturbing running Herdr tabs or
-  sessions. Route heavy builds and tests onto a hand or CI.
+  launches. Remove regenerable build caches and `/tmp` caches older than
+  24 hours without disturbing running Herdr tabs or sessions. Route
+  heavy builds and tests onto a hand or CI.
 - **Survivability priority:** Active advisors hold expensive in-flight state,
   while the supervisor is cheap to restart and reconcile. Preserve advisor
   survivability over the supervisor. Herdr isolates advisor tabs from
@@ -673,8 +676,10 @@ Each entry names a symptom, a cause, and a correction.
 
 **1. A task contract without `prd.json` records no completion.**
 Symptom: the run reached story four with no machine-readable completion state.
-Cause: the task folder carried `prd.md` alone. Correction: generate `prd.json`
-with `.agro/skills/prd/references/tracker.md` when the PRD lands.
+Cause: the task folder carried `prd.md` alone. Correction: after the
+approval of the plan, `/delegate` § Set up the task creates `prd.json` with
+`.agro/skills/prd/references/tracker.md`. Do not let a story start before
+`prd.json` exists.
 
 **2. A green status field is a claim, not evidence.**
 Symptom: the supervisor reported a pull request as reviewed and its gates as
