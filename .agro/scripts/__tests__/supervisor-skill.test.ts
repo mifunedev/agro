@@ -23,6 +23,14 @@ function rootBlock(): string {
   return sectionBlock("harness_root");
 }
 
+function runBash(script: string, home: string) {
+  return spawnSync("bash", ["-c", script], {
+    cwd: home,
+    encoding: "utf8",
+    env: { PATH: process.env.PATH, HOME: home },
+  });
+}
+
 describe("supervisor harness root block", () => {
   let home: string;
 
@@ -40,13 +48,7 @@ describe("supervisor harness root block", () => {
     writeFileSync(join(directory, "SKILL.md"), "");
   }
 
-  function run(script: string) {
-    return spawnSync("bash", ["-c", script], {
-      cwd: home,
-      encoding: "utf8",
-      env: { PATH: process.env.PATH, HOME: home },
-    });
-  }
+  const run = (script: string) => runBash(script, home);
 
   it.each([
     ["container", ["harness"], "harness"],
@@ -84,7 +86,6 @@ describe("supervisor harness root block", () => {
 describe("supervisor isolation block", () => {
   const dedicatedVmMarker = "/etc/agro/dedicated-vm";
   const markers = [SANDBOX_MARKER_FILE, MIFUNETU_CONTRACT_FILE, DOCKERENV_FILE, dedicatedVmMarker];
-  const markerLoop = /for marker in ([^;]+); do/;
   let root: string;
 
   beforeEach(() => {
@@ -95,36 +96,16 @@ describe("supervisor isolation block", () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  function markerList(block: string): string[] {
-    return markerLoop.exec(block)?.[1].split(" ") ?? [];
-  }
-
   function addFile(path: string): void {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), "");
   }
 
-  function run() {
-    const block = sectionBlock("isolated_node");
-    const relocated = markerList(block).map((marker) => `"$MARKER_ROOT"${marker}`);
-    expect(relocated).not.toHaveLength(0);
-    const script = block.replace(markerLoop, () => `for marker in ${relocated.join(" ")}; do`);
-    return spawnSync("bash", ["-c", script], {
-      cwd: root,
-      encoding: "utf8",
-      env: { PATH: process.env.PATH, HOME: root, MARKER_ROOT: root },
-    });
-  }
-
-  function expectNotIsolated(): void {
-    const result = run();
-    expect(result.stdout).toBe("");
-    expect(result.stderr).not.toBe("");
-    expect(result.status).not.toBe(0);
-  }
+  const run = () => runBash(sectionBlock("isolated_node").replace(/ (?=\/)/g, () => ` "${root}"`), root);
 
   it("names only the detect.ts markers and the dedicated VM marker", () => {
-    expect(markerList(sectionBlock("isolated_node"))).toEqual(markers);
+    const markerList = /for marker in ([^;]+); do/.exec(sectionBlock("isolated_node"))?.[1].split(" ");
+    expect(markerList).toEqual(markers);
   });
 
   it.each(markers)("passes and prints %s when only that marker exists", (marker) => {
@@ -134,14 +115,18 @@ describe("supervisor isolation block", () => {
     expect(result.status).toBe(0);
   });
 
-  it("does not pass without a marker", () => {
-    expectNotIsolated();
-  });
-
-  it("does not pass with harness folders and no marker", () => {
-    addFile("harness/.agro/skills/supervisor/SKILL.md");
-    addFile(".agro/workspaces/harness/.agro/skills/supervisor/SKILL.md");
-    expectNotIsolated();
+  it.each([
+    ["no file exists", []],
+    [
+      "only harness folders exist",
+      ["harness/.agro/skills/supervisor/SKILL.md", ".agro/workspaces/harness/.agro/skills/supervisor/SKILL.md"],
+    ],
+  ])("does not pass when %s", (_layout, files) => {
+    files.forEach(addFile);
+    const result = run();
+    expect(result.stdout).toBe("");
+    expect(result.stderr).not.toBe("");
+    expect(result.status).not.toBe(0);
   });
 
   it("reserves the dedicated VM marker for the operator", () => {
