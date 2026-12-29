@@ -95,5 +95,6 @@
       ],
       "commit": "fbb0bbc3"
     }
-  ]
+  ],
+  "blocked": "Review finding in the round 3 repair (host-workspace.ts:95, security): agro workspace create deletes the marker of a missing node home, also when the node still exists. A later resume gives the node write access to a workspace that the host trusts. Decision: (A) approve round 4 to refuse while the marker exists, plus a second paid replay of about 13.6 USD because docs/lifecycle-commands.md changes; or (B) accept it as a known limit in the PR. Clear this field to resume."
 }
