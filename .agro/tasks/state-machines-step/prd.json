@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "task/1890-state-machines-step",
+  "description": "Add a conditional state-machines step to the default advisor workflow",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Add the conditional step and its routing",
+      "description": "As an operator, I want `/state-machines` to run before `/delegate` on a risky lifecycle so that the checker finds a design defect before the build.",
+      "acceptanceCriteria": [
+        "D1: `supervisor/SKILL.md` § Default advisor workflow has step 2a between step 2 and step 3. The step states its two-part condition, its output, and the action on a finding: a story or an acceptance criterion in `prd.md` before `/delegate`.",
+        "D2: each text that states the order of `/prd` and `/delegate` agrees with step 2a. A text that stays true has no edit.",
+        "D3: step 2a names the PR body `## Lessons` as the record of each eligible run, and states the review after five eligible tasks. The diff adds no tracker, script, or file for the review.",
+        "D4: the description of `state-machines/SKILL.md` names the trigger for this step in 1024 characters or fewer. The body of that skill has no edit.",
+        "`supervisor-skill.test.ts` checks step 2a and its position. The test fails before the skill edit and passes after it.",
+        "`CHANGELOG.md` has one entry under `## [Unreleased]`.",
+        "`ste-check.sh` reports no new finding in a changed skill file."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/skills/supervisor/SKILL.md",
+        ".agro/skills/prd/SKILL.md",
+        ".agro/skills/state-machines/SKILL.md",
+        ".agro/scripts/__tests__/supervisor-skill.test.ts",
+        "CHANGELOG.md"
+      ]
+    }
+  ]
+}
