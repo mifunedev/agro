@@ -4,7 +4,7 @@ title: "Harnesses Overview"
 
 # Harnesses Overview
 
-AGRO installs no agent CLI at boot. A harness enters the sandbox only when you run `agro harness install <id>`. **Claude Code**, **Codex**, **Pi**, **Pi Roam**, **Roder**, **OpenCode**, **Hermes**, **OpenClaw**, **Grok Build**, **Muse Code**, **Antigravity CLI**, **fx**, and **Prime Agent** install through that door. The install lands in `~/.local` inside the persistent home volume. The install survives a container recreate, because AGRO bakes no harness into the image. **T3 Code** is on demand: the `/t3` skill (or `npx t3`) fetches the T3 Code package and serves a browser UI on port 3773.
+AGRO installs no agent CLI at boot. A harness enters the sandbox only when you run `agro harness install <id>`. **Claude Code**, **Codex**, **Pi**, **Pi Roam**, **Roder**, **OpenCode**, **Hermes**, **OpenClaw**, **Grok Build**, **Muse Code**, **Antigravity CLI**, **fx**, and **Prime Agent** install through that door. The install lands in `~/.local` inside the persistent home volume. The install survives a container recreate, because AGRO bakes no harness into the image. **T3 Code** is on demand: `npx --yes t3@latest serve` fetches the T3 Code package and serves a browser UI on port 3773.
 
 Inside the sandbox, run `agro tool install herdr`, then run `herdr`, then launch whichever agent you prefer from its panes and switch between them at any time. Herdr is for interactive agents. Named tmux sessions are for AGRO's headless gateway and tunnel infrastructure.
 
@@ -91,7 +91,7 @@ Each catalog entry has a `kind`. `installable` harnesses install through the ver
 | [Antigravity CLI](./antigravity-cli.md) | Google's terminal coding agent | `agy` | `agro harness install antigravity` |
 | [fx](./fx.md) | Vercel Labs' native coding agent (experimental) | `fx` | `agro harness install fx` |
 | [Prime Agent](./prime-agent.md) | Prime Intellect's coding agent | `prime-agent` | `agro harness install prime-agent` |
-| [T3 Code](./t3code.md) | Browser UI over Claude/Codex/OpenCode (port 3773) | `/t3` or `npx t3` | on demand, no install |
+| [T3 Code](./t3code.md) | Browser UI over Claude/Codex/OpenCode (port 3773) | [tmux command](./t3code.md#run-in-tmux) | on demand, no install |
 
 ## Verifying installation
 
@@ -129,7 +129,7 @@ Install a harness with `agro harness install <id>`, then authenticate it. Authen
 - **Antigravity CLI**: run `agy` and complete Google Sign-In; a remote sandbox prints an authorization URL and accepts a pasted code (see [Antigravity CLI](./antigravity-cli.md)). AGRO has not yet validated login inside the sandbox.
 - **fx**: run `fx login` for Vercel AI Gateway, `fx login codex` or `fx login grok` for a subscription, or `fx setup` for an AI Gateway API key (see [fx](./fx.md)).
 - **Prime Agent**: run `/login` in a `prime-agent` session, or set a provider API key such as `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, or `PRIME_API_KEY` (see [Prime Agent](./prime-agent.md)).
-- **T3 Code**: authenticate Claude, Codex, or OpenCode first. Run `/t3` or `npx t3`. Open the printed pairing URL (see [T3 Code](./t3code.md)).
+- **T3 Code**: authenticate Claude, Codex, or OpenCode first. Start T3 Code and open the printed pairing URL (see [T3 Code](./t3code.md#run-in-tmux)).
 
 ## Default surfaces
 
@@ -138,7 +138,7 @@ Two optional surfaces cover most day-to-day use:
 - **Pi+Slack** — chat with the agent from Slack instead of the terminal.
 - **T3 Code** — browser UI on port `3773` driving Claude / Codex / OpenCode.
 
-T3 Code runs in its own named tmux session per [`.agro/skills/t3/references/sandbox-processes.md`](../../.agro/skills/t3/references/sandbox-processes.md). Pi+Slack launches in your current Herdr terminal with `agro gateway pi` (or in the opt-in `client-slack-pi` tmux session with `--headless`). Open a browser surface in **VS Code's Simple Browser** (`Ctrl+Shift+P` → `Simple Browser: Show`; `Cmd+Shift+P` on macOS). The live UI then sits in a tab next to the code you edit.
+T3 Code runs in its own named tmux session (see [tmux session names](../connecting.md#tmux-session-names)). Pi+Slack launches in your current Herdr terminal with `agro gateway pi` (or in the opt-in `client-slack-pi` tmux session with `--headless`). Open a browser surface in **VS Code's Simple Browser** (`Ctrl+Shift+P` → `Simple Browser: Show`; `Cmd+Shift+P` on macOS). The live UI then sits in a tab next to the code you edit.
 
 ### Pi+Slack
 
@@ -154,14 +154,7 @@ Talk to the agent from Slack (DM or `@mention`). Full setup: [Slack integration]
 
 ### T3 Code
 
-Web UI on `http://localhost:3773` over an already-authenticated provider. Prefer the agent skill:
-
-```text
-/t3 start
-/t3 url
-```
-
-Open the printed pairing URL (`http://localhost:3773/pair#token=…`) in the Simple Browser tab. Full setup: [T3 Code](./t3code.md).
+Web UI on `http://localhost:3773` over an already-authenticated provider. Start T3 Code with the [tmux command](./t3code.md#run-in-tmux). Open the printed pairing URL (`http://localhost:3773/pair#token=…`) in the Simple Browser tab. Full setup: [T3 Code](./t3code.md).
 
 ### Reattach to any session
 

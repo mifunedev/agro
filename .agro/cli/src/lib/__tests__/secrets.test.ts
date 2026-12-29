@@ -42,7 +42,6 @@ describe("allow-list", () => {
       "AGRO_ESCALATE_TEAMS_WEBHOOK_URL",
       "LANGFUSE_PUBLIC_KEY",
       "LANGFUSE_SECRET_KEY",
-      "TYPESAFE_API_KEY",
     ]);
   });
 
@@ -61,7 +60,6 @@ describe("allow-list", () => {
     expect([...COMPOSE_SECRET_KEYS]).toEqual([
       "GH_TOKEN",
       "SANDBOX_PASSWORD",
-      "TYPESAFE_API_KEY",
       "XAI_API_KEY",
     ]);
   });

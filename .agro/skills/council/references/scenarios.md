@@ -72,7 +72,7 @@ Name the next authorized step or request permission. Do not treat agreement as a
 ## Routing boundaries
 A factual lookup, audit request, roadmap request, or implementation request alone does not trigger `/council`.
 An explicit request for multiple independent perspectives triggers deliberation, not ownership transfer.
-Keep architecture decisions with `/architect` and audit verdicts with `/audit`.
+Keep architecture decisions with `/architect` and code verdicts with `/code-review`.
 Keep plans with `/prd`, worker mechanics with `/delegate`, and external session supervision with `/supervisor`.
 Keep authoring with `/skill-builder` and prose with `/ste`.
 Load only a skill required for authorized composition. Do not launch another owner or alter existing skill contracts.

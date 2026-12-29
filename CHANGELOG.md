@@ -12,14 +12,18 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 - **BREAKING:** Rename the `/builder` skill to `/skill-builder`; `agro update` removes the old `skills/builder/` folder ([#1878](https://github.com/mifunedev/agro/pull/1878)).
 - Add specification limits, a pinned validator, trigger tests, output tests, script rules, and instruction patterns to `/skill-builder` ([#1876](https://github.com/mifunedev/agro/pull/1876)).
-- **BREAKING:** Type `/behavioral-training`, `/explainer-video`, `/release`, `/rsi`, `/supervisor`, or `/validate-agro` to start it; an agent cannot start these six skills ([#1887](https://github.com/mifunedev/agro/pull/1887)).
-- Move the GitHub writes of `/audit`, the Docker reclaim of `/health-check`, and the Herdr steps of `/recover` to the manual `/audit-apply`, `/health-check-reclaim`, and `/recover-execute` ([#1887](https://github.com/mifunedev/agro/pull/1887)).
+- **BREAKING:** Start `/release` and `/validate-agro` by hand; an agent cannot start these two skills ([#1887](https://github.com/mifunedev/agro/pull/1887)).
 - Let an agent load `/compact-handoff` automatically, because the skill only prints text ([#1887](https://github.com/mifunedev/agro/pull/1887)).
-- Stop `git fetch` in `/audit drift`, which now reports the time of the last fetch with each result ([#1887](https://github.com/mifunedev/agro/pull/1887)).
 
 ### Removed
 
 - Remove the `command` and `rule` types from `/skill-builder`, which now takes `<name-or-request>` and makes only skills ([#1878](https://github.com/mifunedev/agro/pull/1878)).
+- **BREAKING:** Remove `/audit`; use `/code-review` for a code verdict, and the PR queue, harness, context, skill, and drift audits have no replacement ([#1889](https://github.com/mifunedev/agro/pull/1889)).
+- **BREAKING:** Remove `/behavioral-training`; the analysis of recorded Langfuse sessions has no replacement, and `agro config langfuse` tracing stays ([#1889](https://github.com/mifunedev/agro/pull/1889)).
+- **BREAKING:** Remove `/health-check`; the memory, disk, and Docker triage has no replacement ([#1889](https://github.com/mifunedev/agro/pull/1889)).
+- **BREAKING:** Remove the vendored `/langfuse` skill; install the skill from `github:langfuse/skills`, and the `agro langfuse` commands stay ([#1889](https://github.com/mifunedev/agro/pull/1889)).
+- **BREAKING:** Remove `/t3`; start and pair T3 Code with the tmux commands in `docs/harnesses/t3code.md` ([#1889](https://github.com/mifunedev/agro/pull/1889)).
+- **BREAKING:** Remove `/typesafe-ai`, `.agro/scripts/typesafe.mjs`, and the `TYPESAFE_API_KEY` key of `agro secret` and Compose, with no replacement ([#1889](https://github.com/mifunedev/agro/pull/1889)).
 
 ### Fixed
 

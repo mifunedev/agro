@@ -10,7 +10,7 @@ description: |
   locks, queues, leaks, stuck or orphaned resources, or subscription, invoice,
   provisioning, or sandbox lifecycles; "can these steps happen in a bad
   order?". Do NOT trigger for per-input function correctness (use property
-  tests), an audit verdict (/audit), or implementing a fix (/prd). It verifies
+  tests), a code verdict (/code-review), or implementing a fix (/prd). It verifies
   the model, not the code, unless `conform` runs on an independent trace.
 argument-hint: "[path-or-subsystem] [--promise \"<one sentence>\"] [--unattended]"
 license: MIT
@@ -260,7 +260,7 @@ a CONFIRMED-BUG finding.
 |---|---|
 | A finding changes a lifecycle or an ownership boundary | `/architect` |
 | A confirmed bug needs a fix plan | `/prd` |
-| A fix exists and needs a verdict | `/audit` (implementation target) |
+| A fix exists and needs a verdict | `/code-review` |
 | An unattended run needs an operator ruling | `/escalate` |
 
 ### 6b. Fixed-model gate (optional)
@@ -291,7 +291,7 @@ step. Model the fix before the fix code exists. Keep the fixed model in
    row changes. Never change a row only to get its expected exit. Record the
    reason for each changed row.
 
-The fixed model verifies the design, not the code. The `/audit` step checks
+The fixed model verifies the design, not the code. The `/code-review` step checks
 the code against the model.
 
 ## Write-back

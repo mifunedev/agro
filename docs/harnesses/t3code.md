@@ -18,17 +18,9 @@ T3 Code's server package requires Node `^22.16 || ^23.11 || >=24.10`. The sandbo
 node -v
 ```
 
-`/t3 doctor` runs the same check and reports an actionable error when the version is out of range.
-
 ## Install
 
-T3 Code is an **on-demand** harness: `agro harness install` does not install T3 Code, and T3 Code is not in the sandbox image. The `/t3` skill starts T3 Code on demand via `npx --yes t3@latest serve` and keeps the server in tmux:
-
-```text
-/t3
-```
-
-The first launch downloads the package and starts the server. A global install is optional; install `t3` globally for faster subsequent starts:
+T3 Code is an **on-demand** harness: `agro harness install` does not install T3 Code, and T3 Code is not in the sandbox image. To start T3 Code, use the command in [Run in tmux](#run-in-tmux). The first launch downloads the package and starts the server. A global install is optional; install `t3` globally for faster subsequent starts:
 
 ```bash
 pnpm add -g t3
@@ -40,8 +32,6 @@ Verify:
 npx --yes t3@latest --version
 ```
 
-Inside the sandbox, prefer the `/t3` skill over calling `npx` by hand; the skill owns the tmux session and the preflight checks.
-
 ## Authentication
 
 T3 Code currently supports Codex, Claude, and OpenCode as backends. Install and authenticate **at least one provider** in the sandbox before you launch T3 Code:
@@ -52,7 +42,7 @@ T3 Code currently supports Codex, Claude, and OpenCode as backends. Install and 
 
 Provider authentication is **separate** from T3 pairing. Pairing binds a client (browser or phone) to your running T3 server; pairing grants no provider credentials and does not replace `claude` / `codex login` / `opencode auth login`.
 
-T3 Code itself uses a **pairing-URL** auth model: on start T3 Code prints a one-time URL like `http://localhost:3773/pair#token=...` plus a QR code. Open the URL, or scan the QR from the T3 Code mobile app, to bind the client to the running server. The token is single-use. To add a second device, run `npx t3@latest pair` against the running server. Do not restart T3 Code for this.
+T3 Code itself uses a **pairing-URL** auth model: on start T3 Code prints a one-time URL like `http://localhost:3773/pair#token=...` plus a QR code. Open the URL, or scan the QR from the T3 Code mobile app, to bind the client to the running server. The token is single-use. To add a second device, use the pair command in [Run in tmux](#run-in-tmux). Do not restart T3 Code for this.
 
 Treat pairing URLs and tokens as secrets. Do not paste them into issues, pull requests, or chat.
 
@@ -60,14 +50,45 @@ Treat pairing URLs and tokens as secrets. Do not paste them into issues, pull re
 
 T3 Code stays bound to **container loopback** (`127.0.0.1:3773`); the harness publishes no host port for it. Reach it through VSCode port forwarding, an SSH tunnel, or Tailscale Serve — see [Connecting to the Sandbox](../connecting.md).
 
-Prefer the `/t3` skill when an agent is available: `/t3 doctor`, `/t3 start`, `/t3 status`, `/t3 url`, `/t3 pair`, `/t3 stop`. See [`.agro/skills/t3/SKILL.md`](../../.agro/skills/t3/SKILL.md) for the full argument list.
-
-Manual terminal fallback:
+Start the server:
 
 ```bash
-tmux new-session -d -s agent-t3code 'npx --yes t3@latest serve 2>&1 | tee /tmp/agent-t3code.log'
-tmux capture-pane -t agent-t3code -p | grep -i pairingUrl
+tmux new-session -d -s agent-t3code bash -c 'unset "${!HERDR_@}"; exec npx --yes t3@latest serve'
 ```
+
+The command removes every `HERDR_*` variable, so `herdr` works in the terminals that T3 Code opens. The command writes no log file, because the output holds a pairing token.
+
+Show the session status:
+
+```bash
+tmux has-session -t agent-t3code && echo running
+```
+
+Read the output:
+
+```bash
+tmux capture-pane -p -J -S - -t agent-t3code
+```
+
+Find the pairing URL:
+
+```bash
+tmux capture-pane -p -J -S - -t agent-t3code | grep -iE 'pair|token'
+```
+
+To make a pairing URL for a second device, run the next command in the directory where the server started:
+
+```bash
+bash -c 'unset "${!HERDR_@}"; exec npx --yes t3@latest pair'
+```
+
+Stop the server:
+
+```bash
+tmux kill-session -t agent-t3code
+```
+
+If the session ends immediately after the start, run `npx --yes t3@latest serve` in a terminal to read the error.
 
 Reattach to the session at any time:
 
@@ -79,7 +100,7 @@ The session survives a shell or SSH disconnect. Detach with `Ctrl-b d`.
 
 ## Mobile access over Tailscale
 
-Tailscale is the supported path for reaching T3 Code from a phone, or from a remote sandbox with no published port. Run `/t3 start`, then `agro tool setup t3-mobile enable`. The verb starts `tailscaled`, joins the tailnet, publishes T3 Code at `https://<machine>.<tailnet>.ts.net/` through Tailscale Serve, and prints a pairing QR code. Run `agro tool setup t3-mobile pair` to pair another device, `agro tool setup t3-mobile status` to show the tailnet state and the Serve mapping, and `agro tool setup t3-mobile disable` to remove the Serve mapping. Full prerequisites, the end-to-end recipe, and troubleshooting live at [Connecting → Mobile access over Tailscale](../connecting.md#mobile-access-over-tailscale).
+Tailscale is the supported path for reaching T3 Code from a phone, or from a remote sandbox with no published port. Start T3 Code [in tmux](#run-in-tmux), then run `agro tool setup t3-mobile enable`. The verb starts `tailscaled`, joins the tailnet, publishes T3 Code at `https://<machine>.<tailnet>.ts.net/` through Tailscale Serve, and prints a pairing QR code. Run `agro tool setup t3-mobile pair` to pair another device, `agro tool setup t3-mobile status` to show the tailnet state and the Serve mapping, and `agro tool setup t3-mobile disable` to remove the Serve mapping. Full prerequisites, the end-to-end recipe, and troubleshooting live at [Connecting → Mobile access over Tailscale](../connecting.md#mobile-access-over-tailscale).
 
 ## Revoking access
 

@@ -7,7 +7,7 @@ description: |
   Advice only: the skill plans, delegates, merges, and releases nothing.
   TRIGGER when: /improve is invoked, or the operator asks for a consensus on the
   next or most meaningful improvement to the harness or a named project.
-  Do NOT trigger for an audit verdict (/audit), a measured improvement loop
+  Do NOT trigger for a code verdict (/code-review), a measured improvement loop
   (/rsi), a plan (/prd), or implementation.
 argument-hint: "[projects/<owner>/<repo> | <owner>/<repo>]"
 ---

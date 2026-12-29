@@ -20,6 +20,12 @@
     "skills/sandbox/**",
     "skills/remote-sandbox/**",
     "skills/hands/**",
-    "skills/builder/**"
+    "skills/builder/**",
+    "skills/langfuse/**",
+    "skills/behavioral-training/**",
+    "skills/typesafe-ai/**",
+    "skills/t3/**",
+    "skills/health-check/**",
+    "skills/audit/**"
   ]
 }

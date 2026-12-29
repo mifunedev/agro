@@ -31,7 +31,7 @@ Both. On the host, `install` and `uninstall` act on the running sandbox. When no
 - A large download asks first. Pass `--yes` only when the operator accepts the download.
 - On the host, `uninstall` removes only what `install` recorded. Do not pass `--force` without operator authority.
 - `uninstall` refuses a root-level tool. Report the manual removal steps that the refusal links.
-- For `setup t3-mobile`, use `/t3`. `setup t3-mobile enable` joins the tailnet and publishes T3 Code.
+- For `setup t3-mobile`, use [Connecting § Mobile access over Tailscale](../../../../docs/connecting.md#mobile-access-over-tailscale). `setup t3-mobile enable` joins the tailnet and publishes T3 Code.
 
 ## Owner
 

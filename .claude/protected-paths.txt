@@ -19,12 +19,7 @@ cloudflared
 agent-browser
 prd
 architect
-audit
-audit-apply
 delegate
-health-check
-health-check-reclaim
-t3
 # --- Orchestrator scripts (.agro/scripts/) ---
 .agro/scripts/sandbox-healthcheck.sh
 .agro/scripts/link-providers.sh
@@ -37,5 +32,4 @@ t3
 
 # --- Norms folded into skills (B-state M3+M4) ---
 .agro/skills/git/SKILL.md
-.agro/skills/t3/references/sandbox-processes.md
 

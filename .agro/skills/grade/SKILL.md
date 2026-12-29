@@ -11,9 +11,8 @@ description: |
   improve an artifact until the score converges.
   Do NOT trigger for a decision between options with distinct lenses (use
   /council), for measured loops against a metric command and a holdout (use
-  /rsi), for a pass/fail promotability or integrity verdict (use /audit), for
-  writing the artifact itself (use /spec or /prd), or for code correctness
-  review (use /code-review).
+  /rsi), for writing the artifact itself (use /spec or /prd), or for code
+  correctness review (use /code-review).
 argument-hint: "<artifact-path-or-PR> [--rubric <path>] [--workers <n>] [--batches <n>] [--rounds <n>] [--persona]"
 ---
 
@@ -443,7 +442,6 @@ and list the transfer of its changes to the source as an operator decision.
 | `/grade` | A numeric completeness score against one rubric, from identical grader briefs by default, or from fixed personas with `--persona`. |
 | [`/council`](../council/SKILL.md) | A decision between options with distinct lenses. Numeric scores do not replace evidence there. Personas in `/grade` score one artifact and do not choose between options. |
 | [`/rsi`](../rsi/SKILL.md) | Measured loops against an external metric command and a holdout. |
-| [`/audit`](../audit/SKILL.md) | Pass/fail promotability and integrity verdicts. A request to audit or classify a PR goes to `/audit`. A request to score the completeness of a PR goes to `/grade`. |
 | [`/spec`](../spec/SKILL.md), [`/prd`](../prd/SKILL.md) | Authoring of the artifact. |
-| `/code-review` | Correctness review of a code diff. |
+| `/code-review` | Correctness review of a code diff. A request to score the completeness of a PR goes to `/grade`. |
 | [`/delegate`](../delegate/SKILL.md) | Worker rules for graders and the fix worker. |
