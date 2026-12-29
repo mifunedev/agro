@@ -182,3 +182,40 @@ the read of `gate.md`. The compare base is 207934a3.
    older than this change, but it weakens the read-only claim.
 4. `gate.md`, rows `delegate` and `git`: the evidence says that `/prd` runs `/delegate` and the
    `/git` steps. After the `prd` change, `/prd` only hands off. The other reason in each row remains.
+
+## Recheck at aa667746
+
+Method: static read of `git diff 131150ff aa667746 -- .agro/skills`. Nothing ran. The line numbers
+in this section refer to aa667746. The sections above refer to 131150ff. This recheck is not blind:
+`gate.md` was known.
+
+| Name | Classification | Mode | Verdict | Citation |
+|---|---|---|---|---|
+| audit | none | automatic | conforms | `S/audit/references/prs.md:19` "This route writes nothing to GitHub." |
+| audit-apply | side effect | flagged | conforms | `S/audit-apply/SKILL.md:71` "5. Write to GitHub." |
+| health-check | none | automatic | conforms | `S/health-check/SKILL.md:175` "This skill does not run the command." |
+| health-check-reclaim | side effect | flagged | conforms | `S/health-check-reclaim/SKILL.md:51` `docker builder prune -f` |
+| recover-execute | side effect | flagged | conforms | `S/recover-execute/SKILL.md:56` `herdr tab close <old-tab>` |
+| delegate | side effect | automatic | deferred | `S/delegate/SKILL.md:69` "Push the task branch" |
+| git | side effect | automatic | deferred | `S/git/SKILL.md:411` `git push -u origin <branch>` |
+
+- **Lost gates**: none. The preview and confirmation text removed from `audit-apply` § `pr --proof`
+  stays in `S/audit-apply/SKILL.md:42` and in the sequence for `pr` and `prs`. The "container you
+  didn't create" rule stays in `S/health-check-reclaim/SKILL.md:39`.
+- **Instructions to start a flagged skill or to do its steps**: none in these seven skills.
+
+### New defects
+
+1. Low. `S/audit/references/pr.md:13` and `S/audit/references/prs.md:19` say "with the same
+   options". `/audit pr` and `/audit prs` accept `--deep`, but `/audit-apply` does not, and
+   `S/audit-apply/SKILL.md:28` stops on an unknown argument. A copied `--deep` gives a command that
+   only prints the usage. The earlier text named the filters, or `--repo` and `--base`.
+2. Low. `S/delegate/SKILL.md:137` `gh pr list --head <branchName>` lists only open PRs by default. If
+   `pr` is absent from `prd.json` and the PR is merged or closed, the step finds no PR and opens
+   another one.
+
+### Earlier defects
+
+- 1 (stale notice), 2 (kill proposal without an owner), and 4 (`gate.md` evidence): fixed.
+- 3 (audit log wording): open at `S/audit/SKILL.md:61`, `:101`, and `S/audit/references/full.md:23`.
+  It is older than this task.

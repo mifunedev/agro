@@ -117,3 +117,27 @@ The classification of each skill was decided before `gate.md` was read.
 - D1 (low): `S/supervisor/SKILL.md:663` tells the supervisor to run "Tier-1 reclaim" of build caches. Tier 1 is an action of the flagged `S/health-check-reclaim/SKILL.md:38`, which says "Manual-only". The text names no owner and gives no link. An agent can do a flagged step by other means. The sentence is older than this change; the split made the conflict.
 - D2 (low): `S/skill-builder/SKILL.md:78` says "The only exception is `escalate`". Lines 86-87 also say "If another skill or an unattended workflow must start the skill, keep it automatic". Line 72 names both, so the text is workable, but "only exception" admits the reading that a called skill with a side effect must be flagged. No result in this list changes.
 - D3 (low): `.agro/tasks/skill-side-effect-audit/gate.md` has stale line citations. It cites `delegate/SKILL.md:174` for the supervisor link; the link is at `:189-190`. It cites `supervisor/SKILL.md:347` and `:351` for `spec` and `/grade`; they are at `:348` and `:352`. It cites `explainer-video/SKILL.md:237` for `/grade`; it is at `:238`.
+
+## Recheck at aa667746
+
+Input: `git diff 131150ff aa667746 -- .agro/skills`. Files read only. Citations are at aa667746.
+
+| Skill | Classification | Mode | Verdict | Basis |
+|---|---|---|---|---|
+| skill-builder | none | automatic | conforms | Only the contract bullet changed (`:125-128`). It now refers to § Side-effect rule, which still holds the handoff and called-part rulings (`:64-67`). |
+| rsi | side effect | flagged | conforms | `:164` creates a branch, `:287` runs `reset-hard`, `:343` and `:345` put text in the PR. |
+| supervisor | side effect | flagged | conforms | `:245` launches an agent, `:616` posts through `escalate.sh`, `:665` removes caches. |
+
+No changed text in these skills tells an agent to start a flagged skill. `rsi:337-338` says that no
+worker can start `/rsi` and that the agent stops until the operator types it.
+
+### Status of the first defects
+
+- D1: resolved. `S/supervisor/SKILL.md:665` no longer names "Tier-1 reclaim". It still tells the supervisor to remove build caches, now as its own step in a flagged skill.
+- D2: unchanged (`S/skill-builder/SKILL.md:78` against `:86-87`).
+- D3: not rechecked.
+
+### New defects
+
+- N1 (medium, lost step): the `/rsi` PR path never writes `pr` to `prd.json`. `S/rsi/SKILL.md:333-338` runs only `/git` § Draft PR for a task and forbids `/delegate`. That `/git` section does not write `pr`. The only step that writes it is `S/delegate/SKILL.md:138`. After `US-001` passes, `S/delegate/scripts/next.sh:108` prints "blocked prd.json has no pr", so `/git` § Ready for review cannot get the `push` state. From reading; not run.
+- N2 (low, contradiction): `S/rsi/SKILL.md:333-338` gives a plan approval that does not start `/delegate`. `S/delegate/SKILL.md:16-19` says that an approval authorizes the full run and that its section is "the only copy of the approval scope". `S/prd/SKILL.md:235-236` says that after approval the owner is `/delegate <slug>`. Steps 2 and 3 occur before the operator types `/rsi`, and `rsi` is manual-only, so the agent does not have this exception loaded. If the operator says only "approved", the agent follows `/prd` to `/delegate`, and a worker gets a story that it cannot do. No text in `/prd` or `/delegate` names the exception.

@@ -8,6 +8,9 @@ apart from this status text.
 
 Two independent reviewers classified each changed skill at `131150ff`. The 18 pairs agree.
 Records: `evidence/review-a1/`, `review-b1/`, `review-a2/`, `review-b2/`.
+After the `/simplify` and `/code-review` repairs, the same reviewers checked the changed text again
+at `aa667746`. No classification, mode, or verdict changed. They found small text gaps, and the next
+commit repairs them.
 
 | Skill | Classification | Mode | Verdict |
 |---|---|---|---|

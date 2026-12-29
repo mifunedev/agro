@@ -150,3 +150,31 @@ Baseline for lost steps: `207934a3`.
 
 - A. `supervisor/SKILL.md:663` "Run safe Tier-1 reclaim (regenerable build caches and stale `/tmp`" tells an agent to do a step like tier 1 of `/health-check-reclaim`. It has no skill name and no link, and `/supervisor` is itself flagged.
 - B. `audit-apply/SKILL.md:94-95` accepts `--confirm` in the typed command as the confirmation. With `--confirm` in the first command, the operator does not see the preview before the write. The baseline had the same flag contract.
+
+## Recheck at aa667746
+
+Input: `git diff 131150ff aa667746 -- .agro/skills`. The sections above describe 131150ff; their line numbers can differ now.
+
+| Skill | Classification | Mode | Verdict | Reason |
+|---|---|---|---|---|
+| audit | none | automatic | conforms | The new drift step reads the time of `FETCH_HEAD` with `stat`. Each route still gives the operator a command and stops. |
+| audit-apply | side effect | flagged | conforms | "5. Write to GitHub." The general rule still requires a preview and a confirmation for each write. |
+| health-check | none | automatic | conforms | The skill gives the `kill` command to the operator: "This skill does not run the command." |
+| health-check-reclaim | side effect | flagged | conforms | `docker builder prune -f`. The confirmation of tiers 2-4 is unchanged. |
+| recover-execute | side effect | flagged | conforms | `herdr tab close <old-tab>`. The stop conditions remain, and a closed old tab has its own path. |
+| delegate | side effect | automatic | deferred | Push, PR, and issue steps. The approval condition remains in § Set up the task. |
+| git | side effect | automatic | deferred | `git push -u origin`, `gh issue create`. Only the text around the steps changed. |
+
+No changed text tells an agent to start a flagged skill or to do its steps.
+
+### New defect
+
+1. Minor, lost gate: `delegate/SKILL.md` § Set up the task, item "Branch", says "if the task branch exists locally or on `origin`, check out that branch", and "Start at the first missing step". The check for uncommitted tracked changes is inside step 2 of `git/SKILL.md` § Draft PR for a task. When the branch exists, step 2 is complete, so the agent can skip the check and carry operator changes to the task branch. It does not change the classification.
+
+### Earlier findings
+
+- Defect 1 (`scope-preflight.sh`): fixed.
+- Defect 2 (audit log text in `audit/SKILL.md` and `audit/references/full.md`): open. The script still only prints to stderr.
+- Defect 3 (`gate.md` evidence): fixed by the section "Notes after the splits".
+- Observation A (`/supervisor` tier-1 reclaim): the tier name is gone. The text still asks for the removal of build caches, in a skill that is itself flagged.
+- Observation B (`--confirm` before the preview): reduced. A typed `--confirm` now counts only when the operator saw the recommendation. The operator can still miss the result of the fresh duplicate check, for example an update in place of a create, before the write.

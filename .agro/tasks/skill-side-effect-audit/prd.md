@@ -120,3 +120,11 @@ None
 - [ ] The PR body maps R, G, A, and V to evidence.
 
 ## Lessons
+
+- A search for a caller by `/name` misses a caller that names the skill without a slash. The audit missed the spec caller this way. Fixed in this PR: `gate.md` defers spec.
+- A frontmatter edit of a hash-pinned skill needs a paid replay. The replay of 17 cases cost 13.11 USD. Dropped: the pin does its job. Plan one replay after the last edit of the 13 files.
+- A split leaves copies of rules in both halves. Three of the four `/simplify` reviewers found the same copies. Fixed in this PR.
+- A wording repair can break a test that pins the wording. The first repair of the supervisor text broke `supervisor-skill.test.ts`, because the worker did not search for the old text in the tests. Fixed in this PR.
+- The flag stops the Skill tool only. A file link still lets an agent do the steps. Dropped: the PR records the limit, and no skill uses such a link for flagged steps.
+- `audit/SKILL.md` and `audit/references/full.md` describe a locked log append. `audit-run.sh` prints one line to stderr. This text is older than this change. Dropped: it does not change a verdict.
+- A split moves a step but can break the callers of the old sequence. `/code-review` found eight such gaps, for example a default workflow that made `/delegate` skip the task setup. The two-reviewer audit checked side effects only and did not find them. Fixed in this PR.

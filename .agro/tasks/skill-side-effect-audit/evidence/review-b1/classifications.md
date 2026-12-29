@@ -119,3 +119,34 @@ Paths are relative to the repository root. `S/` means `.agro/skills/`.
 3. **Reclaim step without an owner (low).** `S/supervisor/SKILL.md:663` tells the agent to run "Tier-1 reclaim". The tier 1 procedure is now in the flagged `S/health-check-reclaim/SKILL.md:47`, which the supervisor cannot start. The text names neither the skill nor an operator action. The base already had the supervisor text; the split made the owner manual-only.
 4. **Contradiction in rsi, also in the base (low).** `S/rsi/SKILL.md:360` says "Never push", but `S/rsi/SKILL.md:340-342` puts text in the PR. The text does not say who does these steps.
 5. **Commas in `allowed-tools`, also in the base (low).** `S/explainer-video/SKILL.md:12` and `S/supervisor/SKILL.md:16` use commas. `S/skill-builder/SKILL.md:159` says "No commas".
+
+## Recheck at aa667746
+
+Input: `git diff 131150ff aa667746 -- .agro/skills` and the changed sections. Read only.
+The other five skills of this review have no change in that range.
+
+| Name | Classification | Mode | Verdict | Best citation |
+|---|---|---|---|---|
+| skill-builder | none | automatic | conforms | Closest candidate is unchanged: `S/skill-builder/SKILL.md:246`, undone at line 247 |
+| rsi | side effect | flagged | conforms | `S/rsi/SKILL.md:343`, "Put the loop table from the ledger in the PR `Verification` section." |
+| supervisor | side effect | flagged | conforms | `S/supervisor/SKILL.md:245`, the bypass-mode launch; `:616`, the Slack escalation |
+
+- **skill-builder:** `:125-128` now defers to § Side-effect rule. No rule is lost: the handoff rule stays at `:66-67` and the reach rule at `:64-65`.
+- **rsi:** `:333-338` keeps the operator approval and adds a stop before `/rsi`. No agent starts `/rsi`.
+- **supervisor:** `:357-361` and `:677-682` move `prd.json` after the operator approval. This adds a gate and agrees with `/delegate` § Set up the task. The cache removal (`:665-666`) is still a side effect.
+
+### Status of the first defects
+
+1. Stale trigger cases: fixed. The fixture holds no `validate-agro` row.
+2. "ask for a recording through `/agent-browser`" (`S/skill-builder/SKILL.md:309-310`): open, unchanged.
+3. Reclaim step without an owner: fixed. `S/supervisor/SKILL.md:665-666` states its own step and does not use the "Tier-1" term.
+4. rsi "Never push" contradiction: open and wider; see below.
+5. Commas in `allowed-tools`: open, unchanged.
+
+### New defects
+
+- **Contradiction in rsi (low).** `S/rsi/SKILL.md:335-336` says "The agent does the steps of that section. The steps open the issue, create `task/<N>-<branch-slug>`, and open the draft PR." The section also pushes (`S/git/SKILL.md:319`). `S/rsi/SKILL.md:363` says "Never push, never open a PR, and never create an issue." The base text named the `/git` procedure as the actor; the new text names the agent. The limit needs a scope, for example "During the loops". The steps run before the operator types `/rsi`, so the intent is clear, but the text does not say so.
+
+- **Missing step on the rsi PR path (low).** Only `/delegate` § Set up the task step 2 (`S/delegate/SKILL.md`, "Write the PR number to `pr` in `prd.json`") writes `pr`. `S/rsi/SKILL.md:337` forbids `/delegate`, and neither `/rsi` nor `/git` § Draft PR for a task writes `pr`. `/git` § Ready for review (`S/git/SKILL.md:340-342`) runs `next.sh`, which prints `blocked prd.json has no pr` (`S/delegate/scripts/next.sh:108`).
+
+No lost gate. No instruction for an agent to start a flagged skill or to do its steps.
