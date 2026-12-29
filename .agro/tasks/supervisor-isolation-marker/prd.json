@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "bug/1896-supervisor-isolation-marker",
+  "description": "Record the dedicated VM statement one time per machine, so that /supervisor detects an isolated node from marker files.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Detect an isolated node from marker files",
+      "description": "As a supervisor, I want one executable isolation check so that a recorded dedicated VM passes without a new operator statement in each session.",
+      "acceptanceCriteria": [
+        "`.agro/skills/supervisor/SKILL.md` § Harness folder and operator rules holds one Bash block that defines and runs `isolated_node`.",
+        "The block prints the first marker that exists and exits 0. The markers are `/etc/agro/sandbox`, `/etc/mifunetu-contract`, `/.dockerenv`, and `/etc/agro/dedicated-vm`.",
+        "Without a marker, the block prints nothing on stdout, prints a message on stderr, and exits nonzero.",
+        "A test proves that the block names the three constants of `.agro/cli/src/lib/execution/detect.ts` and `/etc/agro/dedicated-vm`, and no other marker.",
+        "A test proves that a harness folder without a marker does not pass the check.",
+        "The skill states that only the operator creates `/etc/agro/dedicated-vm`, one time per machine, and never on a personal laptop host. The skill states that an agent never creates the file.",
+        "The skill gives the operator command `sudo install -D -m 0644 /dev/null /etc/agro/dedicated-vm`.",
+        "The new tests fail against the skill text of `origin/development`.",
+        "The harness root block and the Antigravity CLI mapping stay byte-identical, and their existing tests pass.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md` exits 0."
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Commits eedc5023 and c3a6a72d. Criteria 1 and 6: reasoned, the advisor read the diff. Criteria 2, 3, 4, 5, and 7: executed, vitest supervisor-skill.test.ts, exit 0, 23 passed. Criterion 8: executed, the new tests against the origin/development skill, 8 failed and 15 passed. Criterion 9: executed, cmp of the root block and the Antigravity CLI text, exit 0. Criterion 10: executed, ste-check exit 0 after repair round 1; the first commit had one VAGUE finding. Simplify cleanup in 190e12ba, not a repair round: executed again, vitest exit 0 with 23 passed; the new tests against the origin/development skill, 8 failed and 15 passed; cmp exit 0. Review repair in 3ffc75c1: the blocker report asks whether the machine is a dedicated VM and names the sandbox for a laptop. Executed: vitest exit 0 with 24 passed; ste-check exit 0; link check exit 0.",
+      "dependsOn": [],
+      "files": [
+        ".agro/skills/supervisor/SKILL.md",
+        ".agro/scripts/__tests__/supervisor-skill.test.ts"
+      ],
+      "rounds": 2,
+      "commit": "3ffc75c14324ce19205f6cdcac018b28d77e56a5"
+    },
+    {
+      "id": "US-002",
+      "title": "Document the dedicated VM marker",
+      "description": "As an operator, I want the marker in the security page so that I can record a dedicated VM one time.",
+      "acceptanceCriteria": [
+        "`docs/security-considerations.md` § 4 names `/etc/agro/dedicated-vm`. The page gives one command that creates the file and one command that removes the file.",
+        "The page warns the operator not to create the file on a personal laptop host. The page states that AGRO does not verify the statement.",
+        "`CHANGELOG.md` has one entry under `## [Unreleased]` that links the issue.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh docs/security-considerations.md` exits 0."
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Criteria 1, 2, and 3: reasoned, the advisor read the diff. Criterion 4: executed, ste-check exit 0. Review repair in f973827d: the page and the changelog name the step for an existing dedicated VM. Reasoned: the advisor read the diff. Executed: ste-check exit 0.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        "docs/security-considerations.md",
+        "CHANGELOG.md"
+      ],
+      "commit": "f973827dde295d5ec0a78eb660ac6453d5f555e8",
+      "rounds": 1
+    },
+    {
+      "id": "US-003",
+      "title": "Capture the review evidence",
+      "description": "As a reviewer, I want a command transcript so that I can confirm the check on a real VM.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/supervisor-isolation-marker/evidence/manual-review.md` records the block from the skill on this VM, with the output and the exit status.",
+        "The transcript records the pass path with the markers under a new temporary directory. The run does not write to `/etc`.",
+        "The transcript records the cleanup of the temporary directory."
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "Criterion 1: executed, the advisor ran the block from the skill on this VM: exit 1 with the stderr message before the operator created the marker, and exit 0 with /etc/agro/dedicated-vm on stdout after. Both results equal the transcript. Criteria 2 and 3: reasoned, the advisor read the transcript. ste-check exit 0.",
+      "dependsOn": [
+        "US-001",
+        "US-002"
+      ],
+      "files": [
+        ".agro/tasks/supervisor-isolation-marker/evidence/manual-review.md"
+      ],
+      "commit": "4b9bc63f629724abab43ddb83eb894a2e6bbbf61"
+    }
+  ],
+  "pr": 1897,
+  "reviewed": "a213c18bf4b04d9ce691a6a7dc1b684f670b4e60"
+}

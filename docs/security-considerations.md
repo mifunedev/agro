@@ -153,6 +153,27 @@ provider holds this boundary, and AGRO does not enforce it. The boundary does no
 cover remote services that accept credentials stored on the VM. Do not run
 unattended agents on a personal laptop host. No mechanism blocks such a run.
 
+`/supervisor` reads `/etc/agro/dedicated-vm` as the operator statement that the
+machine is a dedicated VM. A container sandbox needs no such file.
+
+> **Warning.** Do not create this file on a personal laptop host. AGRO does not
+> verify the statement. Only the operator creates the file, one time per machine.
+
+To record the statement, the operator runs this command on the dedicated VM:
+
+```bash
+sudo install -D -m 0644 /dev/null /etc/agro/dedicated-vm
+```
+
+An existing dedicated VM also needs this file. The operator creates the file before
+the next supervised launch or restart of an advisor.
+
+To withdraw the statement, the operator removes the file:
+
+```bash
+sudo rm /etc/agro/dedicated-vm
+```
+
 **Docker socket (off by default).** The compose files mount no Docker socket.
 `access.dockerSocket: true` in `agro.json` adds
 [`docker-compose.docker-sock.yml`](../.devcontainer/docker-compose.docker-sock.yml),
