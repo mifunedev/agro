@@ -16,13 +16,14 @@
         "The commit of `gate.md` is older than the first commit that edits a skill."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed: 27 fresh claude -p sessions, 9 cases x 3, no error; records in evidence/gate/runs.jsonl. Reasoned: apply or deferred per skill in gate.md. Executed: the gate commit precedes every skill edit (git log).",
       "dependsOn": [],
       "files": [
         ".agro/tasks/skill-side-effect-audit/gate.md",
         ".agro/tasks/skill-side-effect-audit/evidence/gate/"
-      ]
+      ],
+      "commit": "6e306692"
     },
     {
       "id": "US-002",
@@ -62,7 +63,7 @@
         "US-002"
       ],
       "files": [
-        ".agro/skills/"
+        ".agro/skills/{behavioral-training,explainer-video,release,rsi,supervisor,validate-agro,compact-handoff}/SKILL.md"
       ]
     },
     {
@@ -81,13 +82,11 @@
       "passes": false,
       "notes": "",
       "dependsOn": [
-        "US-003"
+        "US-001"
       ],
       "files": [
-        ".agro/skills/",
-        ".agro/scripts/__tests__/",
-        ".agro/manifest.json",
-        "AGENTS.md",
+        ".agro/skills/{audit,audit-apply,health-check,health-check-reclaim,recover,recover-execute,architect,prd,delegate,git}/",
+        ".claude/protected-paths.txt",
         "docs/",
         "CHANGELOG.md"
       ]
@@ -105,6 +104,8 @@
       "passes": false,
       "notes": "",
       "dependsOn": [
+        "US-002",
+        "US-003",
         "US-004"
       ],
       "files": [
@@ -113,5 +114,6 @@
         ".agro/tasks/skill-side-effect-audit/audit.md"
       ]
     }
-  ]
+  ],
+  "pr": 1887
 }
