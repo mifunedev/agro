@@ -660,9 +660,9 @@ Keep child advisor sessions from overloading the brain or active hands.
   10-minute advisor monitor snapshots. When offloading work, check active hand
   resources too.
 - **Mitigation without disturbing Herdr:** Throttle new concurrent advisor
-  launches. Run safe Tier-1 reclaim (regenerable build caches and stale `/tmp`
-  caches older than 24 hours) without disturbing running Herdr tabs or
-  sessions. Route heavy builds and tests onto a hand or CI.
+  launches. Remove regenerable build caches and `/tmp` caches older than
+  24 hours without disturbing running Herdr tabs or sessions. Route
+  heavy builds and tests onto a hand or CI.
 - **Survivability priority:** Active advisors hold expensive in-flight state,
   while the supervisor is cheap to restart and reconcile. Preserve advisor
   survivability over the supervisor. Herdr isolates advisor tabs from

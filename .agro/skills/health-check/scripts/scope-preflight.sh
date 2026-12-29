@@ -104,7 +104,7 @@ if [ "$triage" != "available" ]; then
   [ "$scope" = "host" ] && where="this host"
   printf '%s Docker triage is host-only — %s (%s). ' \
     "$NOTICE" "$reason" "$where"
-  printf 'The sandbox Docker socket was removed deliberately in issue #756, so steps 2 and 5 and the tier 1-4 reclaim ladder are SKIPPED here and were not attempted. '
+  printf 'The sandbox Docker socket was removed deliberately in issue #756, so steps 2, 4 and 5 are SKIPPED here and were not attempted. '
   printf 'Run the "Host-side Docker triage" block in %s as the orchestrator at the host project root, then paste its output back into this session. ' "$SKILL_REF"
   printf 'Until that output arrives, Docker headroom is UNKNOWN: the memory, swap, disk and CPU figures in this report measure %s, not the Docker host.\n' "$where"
 fi
