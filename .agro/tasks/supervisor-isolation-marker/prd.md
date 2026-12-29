@@ -126,3 +126,14 @@ None
 - [ ] CI is green on the PR head.
 
 ## Lessons
+
+- **The blocker report could weaken the check.** Evidence: the first code review. The skill sent the marker command to the operator without the laptop condition. Outcome: fixed in this PR. The report now asks whether the machine is a dedicated VM. The report gives the command for a dedicated VM only, and names the container sandbox for a laptop.
+- **A new marker needs a step for each existing machine.** Evidence: the first code review. A statement in a brief no longer permits a launch, and no text told the operator. Outcome: fixed in this PR. The skill, the security page, and the changelog state the step.
+- **A provider signal does not prove a dedicated VM.** Evidence: `https://exe.dev/docs/machines.md` lets a user register a personal machine, with the example name `my-laptop`. Outcome: fixed in this PR. The check reads only marker files.
+- **The supervisor skill omitted one image marker.** Evidence: `detect.ts` owns `/etc/mifunetu-contract`, and the old check did not name it. Outcome: fixed in this PR. A test compares the block with the `detect.ts` constants.
+- **The marker holds no machine ID.** Evidence: the security review noted that a disk clone or a restore of `/etc` also copies the file. Outcome: dropped, because the operator owns the statement and can remove the file.
+- **No hook stops an agent that creates the marker.** Evidence: the security review found only a text rule. Outcome: dropped, because the finding is below the report threshold and the security page states that AGRO does not verify the statement.
+- **The simplify pass found two test-only duplicates.** Evidence: commit `190e12ba`. Outcome: fixed in this PR.
+- **The advisor changed the tree while a worker was active.** Evidence: a red check replaced `SKILL.md` and overwrote an uncommitted worker edit. Outcome: dropped, because the finding is a process observation. Each later red check ran after the worker stopped.
+- **The worker committed before it acted on an STE finding.** Evidence: repair round 1 of US-001 in `c3a6a72d`. Outcome: dropped, because the STE checker caught the finding.
+- **Seven `zsh` tests fail on this VM.** Evidence: `evidence/baseline.md` records the same failures before the change. Outcome: dropped, because CI installs `zsh` and passes.
