@@ -24,6 +24,7 @@ Status: APPROVED by the operator
 - [ ] `fork` copies a host folder home into the new named volume `<new>_workspace`.
 - [ ] No verb deletes a host folder. The destroy prompt of a brain says that the folder stays.
 - [ ] The `next:` line of `agro node update` for a hand with a host folder home adds `--volume <path>` to the `create` command.
+- [ ] The host workspace commands refuse a folder that `create` made as a default node home: `agro workspace create` and `agro harness install --host` exit 1, and `agro workspace list` omits the folder.
 - [ ] The new tests fail on the base commit and pass on the story commit.
 - [ ] `pnpm run typecheck` and the CLI test suite exit 0.
 

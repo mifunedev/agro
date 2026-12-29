@@ -26,11 +26,12 @@
         "No verb deletes a host folder. The destroy prompt of a brain says that the folder stays.",
         "The `next:` line of `agro node update` for a hand with a host folder home adds `--volume <path>` to the `create` command.",
         "The new tests fail on the base commit and pass on the story commit.",
-        "`pnpm run typecheck` and the CLI test suite exit 0."
+        "`pnpm run typecheck` and the CLI test suite exit 0.",
+        "The host workspace commands refuse a folder that `create` made as a default node home: `agro workspace create` and `agro harness install --host` exit 1, and `agro workspace list` omits the folder."
       ],
       "priority": 1,
-      "passes": true,
-      "notes": "Executed by the advisor in the task worktree at e5ae3ab9: pnpm run typecheck exit 0; vitest --shard=1/2 exit 0 (2567 passed, 1 skipped); vitest --shard=2/2 exit 0 (2950 passed, 7 skipped). Red test: with the six production files of dab68f54, 23 tests of hands-docker.test.ts fail and docker-provider.test.ts does not load, exit 1. Each criterion has a test in the blocks docker provider host folder home and agro node with the home in a host folder. Reasoned by diff review: no path deletes a host folder or passes one to docker volume rm. Not yet executed: a real node (US-003).",
+      "passes": false,
+      "notes": "Executed by the advisor in the task worktree at e5ae3ab9: pnpm run typecheck exit 0; vitest --shard=1/2 exit 0 (2567 passed, 1 skipped); vitest --shard=2/2 exit 0 (2950 passed, 7 skipped). Red test: with the six production files of dab68f54, 23 tests of hands-docker.test.ts fail and docker-provider.test.ts does not load, exit 1. Each criterion has a test in the blocks docker provider host folder home and agro node with the home in a host folder. Reasoned by diff review: no path deletes a host folder or passes one to docker volume rm. Not yet executed: a real node (US-003). Reopened: the security review found that a default node home can pass as a trusted host workspace, and /simplify gave five cleanups.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/lib/hands/docker-provider.ts",
@@ -41,9 +42,12 @@
         ".agro/cli/src/cli.ts",
         ".agro/cli/src/lib/hands/__tests__/",
         ".agro/cli/src/commands/__tests__/",
-        ".agro/cli/src/__tests__/"
+        ".agro/cli/src/__tests__/",
+        ".agro/cli/src/lib/host-workspace.ts",
+        ".agro/cli/src/commands/self-upgrade.ts"
       ],
-      "commit": "e5ae3ab9"
+      "commit": "e5ae3ab9",
+      "rounds": 1
     },
     {
       "id": "US-002",
