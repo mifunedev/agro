@@ -12,8 +12,8 @@ Add `agro access issue <number>` to the CLI. The command returns the number, tit
 
 As a Hand user I want one typed read command so I can get the title and state without supplying an access token.
 
-- [ ] Test the schema against a fake service before wiring transport. Accept issue number 42 and reject URLs, arbitrary headers, alternate targets and methods.
-- [ ] Return number, title and state on stdout. Denial, transient failure and invalid input have distinct exits and no provider body.
+- [x] Test the schema against a fake service before wiring transport. Accept issue number 42 and reject URLs, arbitrary headers, alternate targets and methods.
+- [x] Return number, title and state on stdout. Denial, transient failure and invalid input have distinct exits and no provider body.
 
 ## Architectural Decisions
 

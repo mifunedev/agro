@@ -14,16 +14,18 @@
         "Return number, title and state on stdout. Denial, transient failure and invalid input have distinct exits and no provider body."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted on ee84ab3ee, checks run by the advisor on the development Hand. Executed: typecheck, typecheck:build, build:harness exit 0; pnpm test:scripts exit 1 with 5643 passed, 13 skipped, 8 failed: 7 are the zsh baseline, 1 is the stale sandbox-routing replay (see blocked). (a) Executed against a fake service: issue 42 in both formats with the exact request; 28 invalid inputs and 4 invalid verbs send no request. (b) Executed: number, title and state on stdout; exits 2 invalid, 3 denied, 4 unavailable, with fixed messages and no canary. No transport: a valid read exits 4 until US-003.",
       "dependsOn": [],
       "files": [
         ".agro/cli/",
         ".agro/skills/agro/",
         "docs/lifecycle-commands.md",
         "CHANGELOG.md"
-      ]
+      ],
+      "commit": "ee84ab3eebe13eaea574c71f78c44e4eca18a146"
     }
   ],
-  "pr": 1901
+  "pr": 1901,
+  "blocked": "Operator decision: approve one paid sandbox-routing replay (17 cases, cap 12 USD). US-001 must list the new command in .agro/skills/agro/SKILL.md, so the recorded replay is stale and CI stays red. Now, or once after US-003, which edits the same documents."
 }
