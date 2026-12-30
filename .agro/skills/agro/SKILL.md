@@ -112,6 +112,7 @@ This skill owns `agro node`. Its references own `tool`, `harness`, `gateway`, an
 | `auth` | [Console sign-in](../../../docs/lifecycle-commands.md#console-sign-in-agro-auth) |
 | `app` | [Apps and domains](../../../docs/lifecycle-commands.md#apps-and-domains-agro-app-and-agro-domain) |
 | `domain` | [Apps and domains](../../../docs/lifecycle-commands.md#apps-and-domains-agro-app-and-agro-domain) |
+| `access` | [Issue read](../../../docs/lifecycle-commands.md#issue-read-agro-access) |
 | `config` | [Configuration](../../../docs/configuration.md) |
 | `secret` | [Configuration § Secrets](../../../docs/configuration.md#secrets) |
 | `langfuse` | [Langfuse](../../../docs/integrations/langfuse.md) |
