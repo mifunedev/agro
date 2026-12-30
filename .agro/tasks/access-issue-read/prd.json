@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1900-access-issue-read",
+  "description": "One typed command that reads the number, title and state of one issue from a Hand without an access token.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Define one issue read",
+      "description": "As a Hand user I want one typed read command so I can get the title and state without supplying an access token.",
+      "acceptanceCriteria": [
+        "Test the schema against a fake service before wiring transport. Accept issue number 42 and reject URLs, arbitrary headers, alternate targets and methods.",
+        "Return number, title and state on stdout. Denial, transient failure and invalid input have distinct exits and no provider body."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/",
+        ".agro/skills/agro/",
+        "docs/lifecycle-commands.md",
+        "CHANGELOG.md"
+      ]
+    }
+  ]
+}
