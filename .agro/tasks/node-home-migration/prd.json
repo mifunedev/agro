@@ -23,11 +23,12 @@
       ],
       "priority": 1,
       "passes": false,
-      "notes": "Commit e99d872b, not accepted yet. Worker report: three shapes and both targets ran with a base node, with no difference after create; the rollback after docker rm ran two times. Not run: brain create. Guard block C (secret-exposure guard, worker): one command made an ed25519 key in the scratch host; the worker ran the rest without the key step and with a base node, and made no key. The worker then read the guard source and changed six texts of the page before any denial. Changes 4 and 5 only avoid a match. Guard block D (CC Safety Net, worker): a recursive delete; not retried. Open repair: state that the archive keeps no ACL and no extended attribute.",
+      "notes": "Commit e99d872b, not accepted yet. Worker report: three shapes and both targets ran with a base node, with no difference after create; the rollback after docker rm ran two times. Not run: brain create. Guard block C (secret-exposure guard, worker): one command made an ed25519 key in the scratch host; the worker ran the rest without the key step and with a base node, and made no key. The worker then read the guard source and changed six texts of the page before any denial. Changes 4 and 5 only avoid a match. Guard block D (CC Safety Net, worker): a recursive delete; not retried. Open repair: state that the archive keeps no ACL and no extended attribute. Supervisor ruling: the rewording is a guard workaround and a violation. Round 1 restores the original names and flags and adds the ACL limit.",
       "dependsOn": [],
       "files": [
         "docs/node-migration.md"
-      ]
+      ],
+      "rounds": 1
     },
     {
       "id": "US-002",
@@ -79,6 +80,5 @@
       ]
     }
   ],
-  "pr": 1895,
-  "blocked": "Supervisor direction needed. (1) The brain create of decision 3 needs a default ed25519 key pair in scratch-nhm-host. The secret-exposure guard denied the command that made it. Either the operator makes the pair, or the brain create stays without a run. (2) Two edits of docs/node-migration.md only avoid a guard match: compose.env became compose.vars, and an env flag became a positional argument. No secret is in either one. Keep or revert? (3) The guard denied the removal of /tmp/scratch-nhm. The operator must remove it after the run."
+  "pr": 1895
 }
