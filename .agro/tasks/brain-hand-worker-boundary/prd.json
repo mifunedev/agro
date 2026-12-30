@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "task/1898-brain-hand-worker-boundary",
+  "description": "Brain and hand coding-worker boundary: advisors and coding workers edit on the brain, and a hand only runs and verifies.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "State the boundary in the canonical skills",
+      "description": "As an advisor on a brain, I want one explicit rule for coding workers so that no coding agent starts on a hand.",
+      "acceptanceCriteria": [
+        "`.agro/skills/agro/SKILL.md` and `.agro/skills/agro/references/node.md` state that advisors and coding workers edit and commit on the brain. The commits go to `hand-<node>`.",
+        "Both files limit a hand to dev servers, builds, tests, and browser checks. Both files forbid a coding agent on a hand and state that a hand needs no coding-harness login.",
+        "`node.md` § Execute limits a commit on the node to files that a command generates there.",
+        "`.agro/skills/delegate/SKILL.md` documents the dispatch pattern: a native subagent edits on the brain, the advisor pushes to `hand-<node>`, and the advisor verifies with `agro node exec`. The file forbids a remote coding-agent worker on a hand.",
+        "`.agro/skills/supervisor/SKILL.md` § The brief template sets one requirement. A brief that names a hand states the brain edit checkout and the hand verification role separately.",
+        "New test cases for the four files fail before the skill edits and pass after the edits.",
+        "`CHANGELOG.md` has one entry of 250 characters or less under `## [Unreleased]`.",
+        "The `ste-check.sh` finding count of each file is not above the baseline: `node.md` 0, `supervisor` 0, `agro` 2, `delegate` 4.",
+        "`bash .agro/scripts/link-providers.sh --check` exits 0."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/skills/agro/SKILL.md",
+        ".agro/skills/agro/references/node.md",
+        ".agro/skills/delegate/SKILL.md",
+        ".agro/skills/supervisor/SKILL.md",
+        ".agro/scripts/__tests__/agro-skill.test.ts",
+        ".agro/scripts/__tests__/supervisor-skill.test.ts",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "Refresh the routing record",
+      "description": "As a maintainer, I want one replay of the routing cases on the final text so that `decisions.json` holds real decisions for the changed files.",
+      "acceptanceCriteria": [
+        "The operator approves the live spend before the replay starts.",
+        "17 of 17 cases match the oracles, and `pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0.",
+        "`evidence/replay.md` records the model, the text commit, and the cost."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json",
+        ".agro/tasks/brain-hand-worker-boundary/evidence/"
+      ]
+    }
+  ]
+}
