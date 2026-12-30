@@ -106,6 +106,11 @@ This step changes nothing. Run each block. Tell the operator to edit no file in 
 the checkout until step 7. The archive and the comparison do not cover ACLs and extended
 attributes. If the sandbox uses ACLs or extended attributes, stop.
 
+A file can have a hard link to a file outside the home and the checkout. Examples are a file
+from a pnpm store on the host and a git object from a local `git clone`. The archive has a
+different hard link count for such a file, so the last check in step 3 fails. The source loses
+no file. If that check fails, stop and report the failure to the operator.
+
 ### Host and tools
 
 ```bash
@@ -115,7 +120,8 @@ command -v jq docker agro
 agro node --help | grep -e --allow-host-home || echo "STOP: agro is too old for a host folder"
 ```
 
-**Check:** The block prints three paths, then a line with `--allow-host-home`, and no `STOP` line.
+**Check:** The block prints three paths, then one or more lines with `--allow-host-home`, and no
+`STOP` line.
 
 ```bash
 env | grep -E '^(SANDBOX_NAME|AGRO_SANDBOX_IMAGE|AGRO_HOME_MOUNT|AGRO_REPO_DIR|AGRO_NODE_HOME)=' || echo "no variable"
