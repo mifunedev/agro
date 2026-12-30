@@ -21,8 +21,8 @@
         "`bash .agro/scripts/link-providers.sh --check` exits 0."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed by the advisor at bae40c43 in the task worktree: typecheck 0; build 0; link-providers --check 0; git diff --check 0; ste-check counts equal the baseline (agro 2, node.md 0, delegate 4, supervisor 0); changelog entry 171 characters; agro/SKILL.md 140 lines. Full suite in 2 shards: 7 baseline zsh failures; 1 expected stale instructionSha256 (US-002); 1 slack-lock SIGINT timeout under parallel load, which passed in both earlier full runs and in 3 of 3 isolated runs. Red then green: executed by the worker, exit 1 then 0. Round 1 repaired the push path for a worktree, the branch switch on the node, and one node.md sentence.",
       "dependsOn": [],
       "files": [
         ".agro/skills/agro/SKILL.md",
@@ -32,7 +32,9 @@
         ".agro/scripts/__tests__/agro-skill.test.ts",
         ".agro/scripts/__tests__/supervisor-skill.test.ts",
         "CHANGELOG.md"
-      ]
+      ],
+      "commit": "bae40c43",
+      "rounds": 1
     },
     {
       "id": "US-002",
@@ -55,5 +57,6 @@
       ]
     }
   ],
-  "pr": 1899
+  "pr": 1899,
+  "blocked": "US-002 needs live spend. The edit of agro/SKILL.md and node.md makes the hashed routing record stale. Does the operator approve one paid replay of the 17 routing cases on claude-opus-5-5 with a cap of 15 USD? The last replay cost 13.63 USD. Without the replay, sandbox-routing.test.ts fails and CI stays red."
 }
