@@ -79,30 +79,29 @@ mount_arg() {
   case $1 in /*) kind=bind ;; *) kind=volume ;; esac
   printf 'type=%s,source=%s,target=%s%s' "$kind" "$1" "$2" "${3:-}"
 }
-SOURCE=(--mount "$(mount_arg "${HOME_PATH:-${NAME}_workspace}" /src ,readonly)")
+HOME_SOURCE="${HOME_PATH:-${NAME}_workspace}"
+CHECK_VOLUME="$NAME-archive-check"
+SOURCE=(--mount "$(mount_arg "$HOME_SOURCE" /src ,readonly)")
 [ -z "$CHECKOUT" ] || SOURCE+=(--mount "$(mount_arg "$CHECKOUT" /src/harness ,readonly)")
 
-helper() { docker run --rm --network none --user 0 --entrypoint bash "$@"; }
-
-manifest() {
-  local name=$1; shift
-  helper "$@" --mount "$(mount_arg "$BACKUP" /backup)" "$IMAGE" -c '
-    set -euo pipefail; export LC_ALL=C; umask 077
-    [ "$0" != archive ] || tar -xpf /backup/home.tar --numeric-owner -C /src
-    cd /src
-    { find . -type f -exec sha256sum {} +; find . -type l -printf "link %p -> %l\n"; } |
-      sort > "/backup/$0.content"
-    { find . -type f -printf "%y %m %U:%G links=%n %p\n"
-      find . ! -type f ! -type s -printf "%y %m %U:%G %p\n"; } | sort > "/backup/$0.meta"
-    chown --reference=/backup "/backup/$0.content" "/backup/$0.meta"
-    wc -l "/backup/$0.content"' "$name"
-}
+manifest() (
+  set -o pipefail; umask 077; export LC_ALL=C
+  mounts=(--mount "$(mount_arg "$2" /src ,readonly)")
+  [ -z "${3:-}" ] || mounts+=(--mount "$(mount_arg "$3" /src/harness ,readonly)")
+  docker run --rm --network none --user 0 --workdir /src "${mounts[@]}" --entrypoint find "$IMAGE" \
+    . -type f -exec sha256sum {} + | sort > "$BACKUP/$1.content" &&
+  docker run --rm --network none --user 0 --workdir /src "${mounts[@]}" --entrypoint find "$IMAGE" \
+    . -type f -printf '%y %m %U:%G links=%n %p\n' -o -type l -printf '%y %m %U:%G %p -> %l\n' \
+    -o ! -type s -printf '%y %m %U:%G %p\n' | sort > "$BACKUP/$1.meta" &&
+  wc -l "$BACKUP/$1.content"
+)
 same() { cmp "$BACKUP/$1.content" "$BACKUP/$2.content" && cmp "$BACKUP/$1.meta" "$BACKUP/$2.meta" && echo "same: $1 $2"; }
 ```
 
 `SOURCE` mounts the checkout inside the home, as the sandbox did. One archive and
-one manifest thus hold both. `<x>.content` lists each file checksum and each symlink
-target. `<x>.meta` lists each type, mode, owner, group, and hard link count.
+one manifest thus hold both. `manifest <x> <home> [<checkout>]` writes two lists.
+`<x>.content` lists each file checksum. `<x>.meta` lists each type, mode, owner, group,
+hard link count, and symlink target. If a `docker run` fails, `manifest` fails.
 
 ## Step 1: Preflight
 
@@ -117,7 +116,6 @@ uses ACLs or extended attributes, stop.
 ```bash
 stop() { echo "STOP: $*"; }
 inside() { case "$1/" in "$2"/*) return 0 ;; esac; return 1; }
-VOLUME="${NAME}_workspace"
 
 for tool in jq docker agro; do command -v "$tool" >/dev/null || stop "$tool is missing"; done
 for file in /etc/agro/sandbox /etc/mifunetu-contract; do [ ! -e "$file" ] || stop "this is not the Docker host"; done
@@ -130,6 +128,7 @@ for var in SANDBOX_NAME AGRO_SANDBOX_IMAGE AGRO_HOME_MOUNT AGRO_REPO_DIR AGRO_NO
 [ "$(jq '.composeOverrides // [] | length' "$CONFIG")" = 0 ] || stop "agro.json has composeOverrides"
 [ "$(jq -r '.access.egress // "open"' "$CONFIG")" = open ] || stop "the sandbox limits egress and the node does not"
 [ ! -e "$BACKUP" ] || stop "$BACKUP exists"
+! docker volume inspect "$CHECK_VOLUME" >/dev/null 2>&1 || stop "a volume $CHECK_VOLUME exists"
 [ "$PROFILE" = base ] || [ -s "$HOME/.ssh/id_ed25519.pub" ] || stop "the host has no ~/.ssh/id_ed25519.pub"
 
 for path in "$HOME_PATH" "$CHECKOUT"; do
@@ -144,11 +143,11 @@ if [ -n "$HOME_PATH" ] && [ -n "$CHECKOUT" ]; then
 fi
 
 MOUNTS=$(docker inspect --format '{{range .Mounts}}{{.Type}} {{.Name}} {{.Destination}}{{println}}{{end}}' "$NAME")
-[ -n "$HOME_PATH" ] || grep -cE "^volume $VOLUME /home/(sandbox|mifune)$" <<<"$MOUNTS" >/dev/null || stop "$VOLUME is not the home of the container"
+[ -n "$HOME_PATH" ] || grep -cE "^volume $HOME_SOURCE /home/(sandbox|mifune)$" <<<"$MOUNTS" >/dev/null || stop "$HOME_SOURCE is not the home of the container"
 [ -z "$HOME_PATH" ] || grep -cE '^bind  /home/(sandbox|mifune)$' <<<"$MOUNTS" >/dev/null || stop "the home of the container is not a host folder"
 [ "$(grep -c '^bind  /home/[^/]*/harness$' <<<"$MOUNTS")" = "$([ -z "$CHECKOUT" ] && echo 0 || echo 1)" ] || stop "agro.json and the container differ on the checkout"
 grep -vE '^$| /home/(sandbox|mifune)(/harness)?$| (/var)?/run/docker\.sock$' <<<"$MOUNTS" | sed 's/^/STOP: unknown mount: /'
-for source in "${HOME_PATH:-$VOLUME}" "$CHECKOUT"; do
+for source in "$HOME_SOURCE" "$CHECKOUT"; do
   [ -n "$source" ] || continue
   docker ps -a --filter "volume=$source" --format '{{.Names}}' | grep -vx "$NAME" | sed "s|^|STOP: $source is also in |"
 done
@@ -157,7 +156,7 @@ case $TARGET in
   /*) [ ! -e "$TARGET" ] || stop "$TARGET exists"
       [[ $TARGET =~ ^/[A-Za-z0-9._/@+-]*$ ]] || stop "a character in $TARGET is not permitted"
       [ "$NEW" != "$NAME" ] || stop "a host folder needs a new node name" ;;
-  *) [ -z "$HOME_PATH" ] && [ "$TARGET" = "$VOLUME" ] || stop "$TARGET is not the home volume of $NAME" ;;
+  *) [ -z "$HOME_PATH" ] && [ "$TARGET" = "$HOME_SOURCE" ] || stop "$TARGET is not the home volume of $NAME" ;;
 esac
 [[ $NEW =~ ^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$ ]] || stop "$NEW is not a node name"
 if [ "$NEW" != "$NAME" ]; then
@@ -165,15 +164,22 @@ if [ "$NEW" != "$NAME" ]; then
   [ ! -e "${ENTRY%/*}/$NEW" ] || stop "a registry entry $NEW exists"
 fi
 
-helper "${SOURCE[@]}" --env "CHECKOUT=$CHECKOUT" "$IMAGE" -c '
-  [ "$(stat -c %u /src)" = 1000 ] || echo "STOP: the home has uid $(stat -c %u /src), not 1000"
-  [ -z "$CHECKOUT" ] || [ "$(stat -c %u /src/harness)" = 1000 ] || echo "STOP: the checkout has uid $(stat -c %u /src/harness), not 1000"
-  [ ! -f /src/harness/.git ] || echo "STOP: the harness folder is a linked git worktree"
-  [ ! -s /src/harness/.git/objects/info/alternates ] || echo "STOP: the harness repository borrows objects from another path"
-  [ ! -e /src/.local/bin/agro ] || echo "note: the home has its own agro"
-  echo "source KiB: $(du -sk /src | cut -f1)"' || stop "the helper container failed"
-[ -z "$CHECKOUT" ] || helper --mount "$(mount_arg "${HOME_PATH:-$VOLUME}" /src ,readonly)" "$IMAGE" -c '
-  [ -z "$(ls -A /src/harness)" ] || echo "STOP: the checkout hides files in the harness folder of the home"'
+owner=$(docker run --rm --network none --user 0 "${SOURCE[@]}" --entrypoint stat "$IMAGE" -c %u /src) || stop "docker run failed"
+[ "$owner" = 1000 ] || stop "the home has uid $owner, not 1000"
+if [ -n "$CHECKOUT" ]; then
+  owner=$(docker run --rm --network none --user 0 "${SOURCE[@]}" --entrypoint stat "$IMAGE" -c %u /src/harness) || stop "docker run failed"
+  [ "$owner" = 1000 ] || stop "the checkout has uid $owner, not 1000"
+  hidden=$(docker run --rm --network none --user 0 --mount "$(mount_arg "$HOME_SOURCE" /src ,readonly)" --entrypoint ls "$IMAGE" -A /src/harness) || stop "docker run failed"
+  [ -z "$hidden" ] || stop "the checkout hides files in the harness folder of the home"
+fi
+found=$(docker run --rm --network none --user 0 "${SOURCE[@]}" --entrypoint find "$IMAGE" /src -maxdepth 5 \
+  -path /src/harness/.git -type f -print -o -path /src/harness/.git/objects/info/alternates -size +0 -print \
+  -o -path /src/.local/bin/agro -print) || stop "docker run failed"
+! grep -x /src/harness/.git <<<"$found" || stop "the harness folder is a linked git worktree"
+! grep -x /src/harness/.git/objects/info/alternates <<<"$found" || stop "the harness repository borrows objects from another path"
+! grep -x /src/.local/bin/agro <<<"$found" || echo "note: the home has its own agro"
+size=$(docker run --rm --network none --user 0 "${SOURCE[@]}" --entrypoint du "$IMAGE" -sk /src) || stop "docker run failed"
+echo "source KiB: ${size%%[!0-9]*}"
 echo "free KiB: $(df -Pk "$HOME" | awk 'NR == 2 { print $4 }')"
 jq -c '{timezone, dockerSocket: .access.dockerSocket, ssh: .access.ssh, hermes: .hermesDashboard.enabled}' "$CONFIG"
 echo "preflight complete"
@@ -213,16 +219,18 @@ One archive holds the home and the checkout. The registry entry is a folder next
 (umask 077 && mkdir -p "$BACKUP") && chmod 700 "$BACKUP" &&
 printf '%s\n' "$IMAGE" > "$BACKUP/image" &&
 cp -a "$ENTRY" "$BACKUP/entry" &&
-manifest entry-source --mount "$(mount_arg "$ENTRY" /src ,readonly)" &&
-manifest entry-copy --mount "$(mount_arg "$BACKUP/entry" /src ,readonly)" &&
-manifest source "${SOURCE[@]}" &&
-helper "${SOURCE[@]}" --mount "$(mount_arg "$BACKUP" /backup)" "$IMAGE" -c '
-  umask 077; tar --numeric-owner -cf /backup/home.tar -C /src . && chown --reference=/backup /backup/home.tar' &&
-manifest archive --mount type=volume,target=/src
+manifest entry-source "$ENTRY" &&
+manifest entry-copy "$BACKUP/entry" &&
+manifest source "$HOME_SOURCE" "$CHECKOUT" &&
+(umask 077 && docker run --rm --network none --user 0 "${SOURCE[@]}" --entrypoint tar "$IMAGE" \
+  --numeric-owner -cf - -C /src . > "$BACKUP/home.tar") &&
+docker run --rm -i --network none --user 0 --mount "$(mount_arg "$CHECK_VOLUME" /to)" --entrypoint tar "$IMAGE" \
+  -xpf - --numeric-owner -C /to < "$BACKUP/home.tar" &&
+manifest archive "$CHECK_VOLUME"
 ```
 
-`tar` skips each socket and prints `socket ignored`. The last line extracts the archive
-into a temporary volume and computes each checksum again.
+`tar` skips each socket and prints `socket ignored`. The last two commands extract the
+archive into the new temporary volume `<name>-archive-check` and compute each checksum again.
 
 **Check:** The command prints both `same:` lines:
 
@@ -230,7 +238,15 @@ into a temporary volume and computes each checksum again.
 same entry-source entry-copy && same source archive
 ```
 
-**Rollback:** `docker start "$NAME"`. The backup folder stays.
+If the check passes, remove the temporary volume. This procedure made the volume, and the
+archive holds the same files:
+
+```bash
+docker volume rm "$CHECK_VOLUME"
+```
+
+**Rollback:** `docker start "$NAME"`. The backup folder stays. If the check failed, the
+temporary volume also stays for the operator.
 
 ## Step 4: Make the target
 
@@ -240,9 +256,9 @@ same entry-source entry-copy && same source archive
 
 ```bash
 mkdir -p "$TARGET" &&
-helper --mount "$(mount_arg "$BACKUP" /backup ,readonly)" --mount "$(mount_arg "$TARGET" /to)" "$IMAGE" -c '
-  tar -xpf /backup/home.tar --numeric-owner -C /to' &&
-manifest target --mount "$(mount_arg "$TARGET" /src ,readonly)"
+docker run --rm -i --network none --user 0 --mount "$(mount_arg "$TARGET" /to)" --entrypoint tar "$IMAGE" \
+  -xpf - --numeric-owner -C /to < "$BACKUP/home.tar" &&
+manifest target "$TARGET"
 ```
 
 **Check:** `same source target` prints the `same:` line. On a file system that ignores
@@ -262,10 +278,10 @@ checkout exists, the step also copies the checkout into the empty `harness` fold
 ```bash
 (umask 077 && docker export "$NAME" > "$BACKUP/container.tar") &&
 if [ -n "$CHECKOUT" ]; then
-  helper --mount "$(mount_arg "$BACKUP" /backup ,readonly)" --mount "$(mount_arg "$TARGET" /to)" "$IMAGE" -c '
-    tar -xpf /backup/home.tar --numeric-owner -C /to ./harness'
+  docker run --rm -i --network none --user 0 --mount "$(mount_arg "$TARGET" /to)" --entrypoint tar "$IMAGE" \
+    -xpf - --numeric-owner -C /to ./harness < "$BACKUP/home.tar"
 fi &&
-manifest target --mount "$(mount_arg "$TARGET" /src ,readonly)"
+manifest target "$TARGET"
 ```
 
 Next, write the two files that the restore uses:
@@ -286,8 +302,8 @@ image, and one line for each mount of the old container. The filter hides each s
 
 ```bash
 same source target && tar -tf "$BACKUP/container.tar" >/dev/null &&
-bash "$BACKUP/entry/.agro/scripts/docker-compose.sh" --extra-env-file "$BACKUP/compose.env" \
-  -f "$BACKUP/compose.json" config --format json | jq -r '.services.sandbox | .image, (.volumes[] | "\(.source) \(.target)")'
+(cd "$BACKUP/entry" && bash .agro/scripts/docker-compose.sh --extra-env-file "$BACKUP/compose.env" \
+  -f "$BACKUP/compose.json" config --format json) | jq -r '.services.sandbox | .image, (.volumes[] | "\(.source) \(.target)")'
 ```
 
 ```bash
@@ -334,13 +350,15 @@ If step 1 printed `note: the home has its own agro`, also run the `next:` comman
 in the node. `<version>` is the version in the `next:` line:
 
 ```bash
-docker exec --user mifune "$NEW" bash -lc 'agro update --version <version>'
+docker exec --user mifune "$NEW" agro update --version <version>
 ```
 
-**Check:** The command prints `mifune`, `/home/mifune`, and `/home/mifune`:
+**Check:** The commands print `mifune`, `/home/mifune`, and `/home/mifune`:
 
 ```bash
-docker exec --user mifune "$NEW" bash -lc 'id -un; echo "$HOME"; readlink /home/sandbox'
+docker exec --user mifune "$NEW" id -un &&
+docker exec --user mifune "$NEW" printenv HOME &&
+docker exec --user mifune "$NEW" readlink /home/sandbox
 ```
 
 **Rollback for a host folder:** `docker rm -f "$NEW"`, then `docker start "$NAME"`. The
@@ -356,7 +374,7 @@ This step writes only to the backup folder.
 **Command:**
 
 ```bash
-manifest after --mount "$(mount_arg "$TARGET" /src ,readonly)" &&
+manifest after "$TARGET" &&
 for kind in content meta; do
   LC_ALL=C comm -23 "$BACKUP/source.$kind" "$BACKUP/after.$kind" > "$BACKUP/lost.$kind"
   LC_ALL=C comm -13 "$BACKUP/source.$kind" "$BACKUP/after.$kind" > "$BACKUP/new.$kind"
@@ -369,7 +387,7 @@ done
 For a host folder, also compare the old home and the old checkout with their first manifest:
 
 ```bash
-manifest source-after "${SOURCE[@]}" && same source source-after
+manifest source-after "$HOME_SOURCE" "$CHECKOUT" && same source source-after
 ```
 
 **Check:** Each line under `missing or changed` is in the table below. For a host folder,
@@ -416,11 +434,11 @@ the entry with the files from step 4.
 2. Save the current state, then restore the volume.
 
    ```bash
-   helper --mount "$(mount_arg "$BACKUP" /backup)" --mount "$(mount_arg "$TARGET" /to)" "$IMAGE" -c '
-     set -e; umask 077
-     tar --numeric-owner -cf /backup/node-home.tar -C /to .; chown --reference=/backup /backup/node-home.tar
-     tar -xpf /backup/home.tar --numeric-owner -C /to' &&
-   manifest restored --mount "$(mount_arg "$TARGET" /src ,readonly)"
+   (umask 077 && docker run --rm --network none --user 0 --mount "$(mount_arg "$TARGET" /src ,readonly)" --entrypoint tar "$IMAGE" \
+     --numeric-owner -cf - -C /src . > "$BACKUP/node-home.tar") &&
+   docker run --rm -i --network none --user 0 --mount "$(mount_arg "$TARGET" /to)" --entrypoint tar "$IMAGE" \
+     -xpf - --numeric-owner -C /to < "$BACKUP/home.tar" &&
+   manifest restored "$TARGET"
    ```
 
    **Check:** The command prints nothing:
@@ -444,8 +462,8 @@ the entry with the files from step 4.
 4. Start the old container again from the saved files.
 
    ```bash
-   bash "$ENTRY/.agro/scripts/docker-compose.sh" --extra-env-file "$BACKUP/compose.env" \
-     -f "$BACKUP/compose.json" up -d --no-build
+   (cd "$ENTRY" && bash .agro/scripts/docker-compose.sh --extra-env-file "$BACKUP/compose.env" \
+     -f "$BACKUP/compose.json" up -d --no-build)
    ```
 
    **Check:** The output shows `running` and each mount from the check in step 4:
