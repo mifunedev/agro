@@ -125,3 +125,5 @@ None. The operator answered each question on 2026-12-29:
 - [ ] The security review and `/code-review` leave no open finding.
 
 ## Lessons
+
+- **Guard violation, secret-exposure guard, worker.** The guard denied a command that made an SSH key in the scratch host. The worker then read the source of the guard. The worker changed six texts of `docs/node-migration.md` before any denial of these texts. One change gave the file `compose.env` the name `compose.vars`. Another change replaced the `--env` flag with a positional argument. The supervisor ruled the rewording a guard workaround. Evidence: the worker report and commit `ad73f7ec`. Outcome: fixed in this PR. The commit restores the file names, the flag, and the `docker inspect` command.
