@@ -447,17 +447,29 @@ describe("agro skill", () => {
     expect(execute).toContain("Commit on the node only files that a command generated there");
     expect(execute).toContain("Fetch transfers commits, not uncommitted workspace changes");
     expect(execute).not.toContain("Commit the result on the node");
+    expect.soft(execute).toContain("If the node has generated files to keep, commit the generated files with `agro node exec` before fetching. Otherwise, skip this step.");
+    expect.soft(execute.match(/commit the generated files/gi)).toHaveLength(1);
+    expect.soft(execute).toMatch(/agro node fetch <node> --project <owner>\/<repo> ``` Merge the fetched commit into the branch on the brain before the next push, because the node otherwise rejects the push\./);
     const pattern = section(delegate, "Brain and hand");
     expect(pattern).toMatch(/native subagent edits and commits/);
-    expect(pattern).toMatch(/The advisor, not the worker, pushes the commit to `hand-<node>`/);
+    expect.soft(pattern).toMatch(/The advisor, not the worker, pushes the task branch to `hand-<node>`/);
     expect(pattern).toContain("../agro/references/node.md#put-a-project-on-an-existing-node");
-    expect.soft(pattern).toContain("Run the push with `git -C <execution directory>`");
-    expect.soft(pattern).toMatch(/If the node has another branch checked out, the advisor runs `agro node exec <node> --project <owner>\/<repo> -- git switch <branch>`\. If the switch fails, stop and report\./);
-    expect.soft(pattern).toContain("the node HEAD equals HEAD of the execution directory");
-    expect.soft(pattern.indexOf("Run the push")).toBeLessThan(pattern.indexOf("git switch <branch>"));
-    expect.soft(pattern.indexOf("git switch <branch>")).toBeLessThan(pattern.indexOf("the node HEAD equals"));
-    expect(pattern).toContain("`agro node exec <node> --project <owner>/<repo> -- <command>`");
+    expect.soft(pattern).toContain("The task checkout is the checkout or worktree that holds the task branch.");
+    expect.soft(pattern).toContain("can push the wrong HEAD");
+    expect.soft(pattern).toContain("not to `origin`");
+    expect.soft(pattern).toContain("If the push fails, stop and report. Never force the push. Never reset the node.");
+    expect.soft(pattern).toMatch(/If the node does not have the task branch checked out, the advisor runs `agro node exec <node> --project <owner>\/<repo> -- git switch <branch>` with the task branch\. If the switch fails, stop and report\./);
+    const order = [
+      "If the story used a worktree, the advisor brings the commit onto the task branch (§ Waves).",
+      "Run the push with `git -C <task checkout>`",
+      "git switch <branch>",
+      "the node HEAD equals HEAD of the task checkout",
+      "`agro node exec <node> --project <owner>/<repo> -- <install command>`",
+      "`agro node exec <node> --project <owner>/<repo> -- <command>`",
+    ].map((text) => pattern.indexOf(text));
+    expect.soft(order).not.toContain(-1);
+    expect.soft(order).toEqual([...order].sort((left, right) => left - right));
     expect(pattern).toContain("Never start a coding-agent worker on a hand");
-    expect(section(delegate, "Dispatch record")).toContain("§ Brain and hand");
+    expect.soft(section(delegate, "Dispatch record")).toContain("Exception: when the task uses a hand, follow § Brain and hand.");
   });
 });

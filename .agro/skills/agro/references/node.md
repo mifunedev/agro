@@ -13,7 +13,6 @@
 
 A brain is an AGRO node that holds the operator's projects and history.
 A hand is a node that a brain creates and manages through the node verbs.
-The hand serves the dev environment and runs build and test. The brain keeps the history.
 Advisors and coding workers edit and commit in a checkout or worktree on the brain. The workers are native subagents. The advisor pushes the commits to `hand-<node>`.
 A hand runs only dev servers, builds, tests, and browser checks. Never start a coding agent on a hand. A hand needs no coding-harness login.
 For the dispatch pattern, see [`/delegate` § Brain and hand](../../delegate/SKILL.md#brain-and-hand).
@@ -149,13 +148,15 @@ Write a console node index without `#`; an unquoted `#7` starts a shell comment.
    Keep interactive processes in Herdr and headless gateways/tunnels in named tmux sessions.
 
 3. Commit on the node only files that a command generated there, for example a lockfile or a snapshot.
-   Make each other edit on the brain. If the node has no generated files to keep, skip this step.
-   Commit the generated files with `agro node exec` before fetching.
+   Make each other edit on the brain.
+   If the node has generated files to keep, commit the generated files with `agro node exec` before fetching. Otherwise, skip this step.
    Fetch transfers commits, not uncommitted workspace changes:
 
    ```bash
    agro node fetch <node> --project <owner>/<repo>
    ```
+
+   Merge the fetched commit into the branch on the brain before the next push, because the node otherwise rejects the push.
 
 ### Select the home of a docker node
 

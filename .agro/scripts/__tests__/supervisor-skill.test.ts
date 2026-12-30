@@ -188,8 +188,7 @@ describe("supervisor brief template", () => {
 
   it("separates the brain edit checkout from the hand verification role", () => {
     const flat = section.replace(/\s+/g, " ");
-    expect(flat).toMatch(/10\. If the brief names a hand, state the brain edit checkout and the hand verification role separately\./);
-    expect(flat).toContain("The hand checkout is never a host for coding workers.");
+    expect(flat).toContain("If the brief names a hand, include the role block below. The block states the brain edit checkout and the hand verification role separately.");
     const blocks = [...section.matchAll(/^```text\n([\s\S]*?)^```$/gm)].map((match) => match[1].replace(/\s+/g, " "));
     const block = blocks.find((text) => text.includes("Verification hand: <node>."));
     expect(block).toContain("Edit checkout (brain): <absolute path>.");

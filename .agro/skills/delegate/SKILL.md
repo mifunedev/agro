@@ -182,9 +182,8 @@ Write one record for each story before dispatch. Keep only these fields:
 | Model and reason | The requested model, or the provider default, and the reason |
 
 Run the baseline, the worker verification, and the acceptance commands directly
-in the execution directory. Exception: when the task uses a hand, the advisor
-runs the dev server, the build, the tests, and the browser checks on the hand
-(§ Brain and hand).
+in the execution directory. Exception: when the task uses a hand, follow
+§ Brain and hand.
 
 ## Brain and hand
 
@@ -192,23 +191,30 @@ When the task uses a hand, do these steps for each story:
 
 1. Set the execution directory to the checkout or worktree on the brain. A
    native subagent edits and commits there.
-2. The advisor, not the worker, pushes the commit to `hand-<node>`. Follow
+2. If the story used a worktree, the advisor brings the commit onto the task
+   branch (§ Waves).
+3. The advisor, not the worker, pushes the task branch to `hand-<node>`. Follow
    [Put a project on an existing node](../agro/references/node.md#put-a-project-on-an-existing-node).
-   Run the push with `git -C <execution directory>`. In a worktree, the project
-   path of that procedure pushes the wrong HEAD.
+   Run the push with `git -C <task checkout>`. The task checkout is the checkout
+   or worktree that holds the task branch. The project path of that procedure
+   can push the wrong HEAD.
    This push goes to the hand, not to `origin`, so the push rule of `next.sh`
    does not apply.
-3. If the node has another branch checked out, the advisor runs
-   `agro node exec <node> --project <owner>/<repo> -- git switch <branch>`.
-   If the switch fails, stop and report.
-4. The advisor confirms that the node HEAD equals HEAD of the execution
-   directory.
-5. The advisor runs the dev server, the build, the tests, and the browser checks
-   with `agro node exec <node> --project <owner>/<repo> -- <command>`.
-6. If a check fails, repair the story on the brain (§ Repair).
+   If the push fails, stop and report. Never force the push. Never reset the
+   node.
+4. If the node does not have the task branch checked out, the advisor runs
+   `agro node exec <node> --project <owner>/<repo> -- git switch <branch>` with
+   the task branch. If the switch fails, stop and report.
+5. The advisor confirms that the node HEAD equals HEAD of the task checkout.
+6. If the project needs dependencies, the advisor first installs them on the
+   node with
+   `agro node exec <node> --project <owner>/<repo> -- <install command>`.
+   Then the advisor runs the dev server, the build, the tests, and the browser
+   checks with `agro node exec <node> --project <owner>/<repo> -- <command>`.
+7. If a check fails, repair the story on the brain (§ Repair).
 
 Never start a coding-agent worker on a hand, for example `claude -p` or a tmux
-worker wrapper. A hand needs no coding-harness login.
+worker wrapper.
 
 ## Waves
 

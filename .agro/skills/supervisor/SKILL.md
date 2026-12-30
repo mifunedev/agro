@@ -333,9 +333,8 @@ protect.
    boundary to every worker.
 9. Include the guard rule below. Require the advisor to pass this rule to
    every worker.
-10. If the brief names a hand, state the brain edit checkout and the hand
-    verification role separately. Include the role block below. The hand
-    checkout is never a host for coding workers.
+10. If the brief names a hand, include the role block below. The block states
+    the brain edit checkout and the hand verification role separately.
 
 The guard rule for item 9:
 
