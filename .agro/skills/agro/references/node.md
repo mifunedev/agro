@@ -60,7 +60,7 @@ These operator requests select this route:
 - "Destroy hand sbx-dev-001 — it's task-owned and accepted."
 
 The node verbs own this route: node selection, SSH transport, and git movement between the brain and the node.
-The node is the isolation boundary. Application work runs directly in `projects/<owner>/<repo>` on the node.
+The node is the isolation boundary. Application commands run directly in `projects/<owner>/<repo>` on the node.
 
 The validation driver's `console` adapter also uses the node verbs, with `--provider console --operator` and the `agro auth login` credentials.
 The adapter calls `agro node check`, `agro node create --json`, `agro node list --json`, and `agro node destroy <id> --provider console --operator --yes`.

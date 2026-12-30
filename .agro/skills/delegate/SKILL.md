@@ -194,12 +194,18 @@ When the task uses a hand, do these steps for each story:
    native subagent edits and commits there.
 2. The advisor, not the worker, pushes the commit to `hand-<node>`. Follow
    [Put a project on an existing node](../agro/references/node.md#put-a-project-on-an-existing-node).
+   Run the push with `git -C <execution directory>`. In a worktree, the project
+   path of that procedure pushes the wrong HEAD.
    This push goes to the hand, not to `origin`, so the push rule of `next.sh`
    does not apply.
-3. The advisor confirms that the node HEAD equals the brain HEAD.
-4. The advisor runs the dev server, the build, the tests, and the browser checks
+3. If the node has another branch checked out, the advisor runs
+   `agro node exec <node> --project <owner>/<repo> -- git switch <branch>`.
+   If the switch fails, stop and report.
+4. The advisor confirms that the node HEAD equals HEAD of the execution
+   directory.
+5. The advisor runs the dev server, the build, the tests, and the browser checks
    with `agro node exec <node> --project <owner>/<repo> -- <command>`.
-5. If a check fails, repair the story on the brain (§ Repair).
+6. If a check fails, repair the story on the brain (§ Repair).
 
 Never start a coding-agent worker on a hand, for example `claude -p` or a tmux
 worker wrapper. A hand needs no coding-harness login.

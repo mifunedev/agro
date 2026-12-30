@@ -189,7 +189,7 @@ describe("agro skill", () => {
     expect(existing).toContain(`push hand-<vm> HEAD`);
     expect(existing.indexOf("If an existing remote differs, stop")).toBeLessThan(existing.indexOf("remote add"));
     expect(node).toContain("`agro node exec` is SSH transport");
-    expect(node).toContain("Application work runs directly in `projects/<owner>/<repo>` on the node");
+    expect(node).toContain("Application commands run directly in `projects/<owner>/<repo>` on the node");
     expect(node).toContain(`brain checkout is \`${brainPath}\``);
     expect(node).toContain(`node checkout is \`~/${handPath}\``);
     expect(node).toContain(`<user>@<alias>:${handPath}`);
@@ -451,6 +451,11 @@ describe("agro skill", () => {
     expect(pattern).toMatch(/native subagent edits and commits/);
     expect(pattern).toMatch(/The advisor, not the worker, pushes the commit to `hand-<node>`/);
     expect(pattern).toContain("../agro/references/node.md#put-a-project-on-an-existing-node");
+    expect.soft(pattern).toContain("Run the push with `git -C <execution directory>`");
+    expect.soft(pattern).toMatch(/If the node has another branch checked out, the advisor runs `agro node exec <node> --project <owner>\/<repo> -- git switch <branch>`\. If the switch fails, stop and report\./);
+    expect.soft(pattern).toContain("the node HEAD equals HEAD of the execution directory");
+    expect.soft(pattern.indexOf("Run the push")).toBeLessThan(pattern.indexOf("git switch <branch>"));
+    expect.soft(pattern.indexOf("git switch <branch>")).toBeLessThan(pattern.indexOf("the node HEAD equals"));
     expect(pattern).toContain("`agro node exec <node> --project <owner>/<repo> -- <command>`");
     expect(pattern).toContain("Never start a coding-agent worker on a hand");
     expect(section(delegate, "Dispatch record")).toContain("§ Brain and hand");
