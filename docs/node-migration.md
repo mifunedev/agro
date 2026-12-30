@@ -73,7 +73,7 @@ BACKUP="$HOME/agro-migration/$NAME"
 CONFIG="$ENTRY/agro.json"; [ -f "$CONFIG" ] || CONFIG="$BACKUP/entry/agro.json"
 HOME_PATH=$(jq -r '.storage.homePath // empty' "$CONFIG")
 CHECKOUT=$(jq -r '.checkout // .repo // empty' "$CONFIG")
-IMAGE=$(cat "$BACKUP/image" 2>/dev/null || docker ps -a --filter "name=^/$NAME\$" --format '{{.Image}}')
+IMAGE=$(cat "$BACKUP/image" 2>/dev/null || docker inspect --format '{{.Image}}' "$NAME")
 
 mount_arg() {
   case $1 in /*) kind=bind ;; *) kind=volume ;; esac
@@ -107,8 +107,10 @@ target. `<x>.meta` lists each type, mode, owner, group, and hard link count.
 ## Step 1: Preflight
 
 This step changes nothing. Ask the operator which target to use, and whether the work in
-the sandbox can stop. A `hand` or a `brain` also needs the SSH public key of the host, so ask the
-operator to confirm that the default ed25519 key pair exists. Tell the operator to edit no file in the home or the checkout until step 7.
+the sandbox can stop. A `hand` or a `brain` needs the SSH public key of the host.
+Tell the operator to edit no file in the home or the checkout until step 7.
+The archive and the comparison do not cover ACLs and extended attributes. If the sandbox
+uses ACLs or extended attributes, stop.
 
 **Command:**
 
@@ -128,6 +130,7 @@ for var in SANDBOX_NAME AGRO_SANDBOX_IMAGE AGRO_HOME_MOUNT AGRO_REPO_DIR AGRO_NO
 [ "$(jq '.composeOverrides // [] | length' "$CONFIG")" = 0 ] || stop "agro.json has composeOverrides"
 [ "$(jq -r '.access.egress // "open"' "$CONFIG")" = open ] || stop "the sandbox limits egress and the node does not"
 [ ! -e "$BACKUP" ] || stop "$BACKUP exists"
+[ "$PROFILE" = base ] || [ -s "$HOME/.ssh/id_ed25519.pub" ] || stop "the host has no ~/.ssh/id_ed25519.pub"
 
 for path in "$HOME_PATH" "$CHECKOUT"; do
   [ -n "$path" ] || continue
@@ -162,13 +165,13 @@ if [ "$NEW" != "$NAME" ]; then
   [ ! -e "${ENTRY%/*}/$NEW" ] || stop "a registry entry $NEW exists"
 fi
 
-helper "${SOURCE[@]}" "$IMAGE" -c '
+helper "${SOURCE[@]}" --env "CHECKOUT=$CHECKOUT" "$IMAGE" -c '
   [ "$(stat -c %u /src)" = 1000 ] || echo "STOP: the home has uid $(stat -c %u /src), not 1000"
-  [ -z "$0" ] || [ "$(stat -c %u /src/harness)" = 1000 ] || echo "STOP: the checkout has uid $(stat -c %u /src/harness), not 1000"
+  [ -z "$CHECKOUT" ] || [ "$(stat -c %u /src/harness)" = 1000 ] || echo "STOP: the checkout has uid $(stat -c %u /src/harness), not 1000"
   [ ! -f /src/harness/.git ] || echo "STOP: the harness folder is a linked git worktree"
   [ ! -s /src/harness/.git/objects/info/alternates ] || echo "STOP: the harness repository borrows objects from another path"
   [ ! -e /src/.local/bin/agro ] || echo "note: the home has its own agro"
-  echo "source KiB: $(du -sk /src | cut -f1)"' "$CHECKOUT" || stop "the helper container failed"
+  echo "source KiB: $(du -sk /src | cut -f1)"' || stop "the helper container failed"
 [ -z "$CHECKOUT" ] || helper --mount "$(mount_arg "${HOME_PATH:-$VOLUME}" /src ,readonly)" "$IMAGE" -c '
   [ -z "$(ls -A /src/harness)" ] || echo "STOP: the checkout hides files in the harness folder of the home"'
 echo "free KiB: $(df -Pk "$HOME" | awk 'NR == 2 { print $4 }')"
@@ -273,7 +276,7 @@ jq -r --arg image "$IMAGE" --arg home "$OLD_HOME" '{SANDBOX_NAME: .name, TZ: .ti
   AGRO_REPO_DIR: (.checkout // .repo), GIT_USER_NAME: .git.userName, GIT_USER_EMAIL: .git.userEmail,
   DOCKER_SOCKET: .access.dockerSocket, SANDBOX_SSH: .access.ssh, SANDBOX_SSH_PORT: .access.sshPort,
   AGRO_SANDBOX_IMAGE: $image, AGRO_PULL_POLICY: "never", AGRO_NODE_HOME: $home}
-  | to_entries[] | select(.value != null) | "\(.key)=\(.value)"' "$CONFIG" > "$BACKUP/compose.vars" &&
+  | to_entries[] | select(.value != null) | "\(.key)=\(.value)"' "$CONFIG" > "$BACKUP/compose.env" &&
 jq -n --arg source "$CHECKOUT" --arg target "$OLD_HOME/harness" '{services: {sandbox:
   (if $source == "" then {} else {volumes: [{type: "bind", source: $source, target: $target}]} end)}}' > "$BACKUP/compose.json"
 ```
@@ -283,7 +286,7 @@ image, and one line for each mount of the old container. The filter hides each s
 
 ```bash
 same source target && tar -tf "$BACKUP/container.tar" >/dev/null &&
-bash "$BACKUP/entry/.agro/scripts/docker-compose.sh" --extra-env-file "$BACKUP/compose.vars" \
+bash "$BACKUP/entry/.agro/scripts/docker-compose.sh" --extra-env-file "$BACKUP/compose.env" \
   -f "$BACKUP/compose.json" config --format json | jq -r '.services.sandbox | .image, (.volumes[] | "\(.source) \(.target)")'
 ```
 
@@ -441,7 +444,7 @@ the entry with the files from step 4.
 4. Start the old container again from the saved files.
 
    ```bash
-   bash "$ENTRY/.agro/scripts/docker-compose.sh" --extra-env-file "$BACKUP/compose.vars" \
+   bash "$ENTRY/.agro/scripts/docker-compose.sh" --extra-env-file "$BACKUP/compose.env" \
      -f "$BACKUP/compose.json" up -d --no-build
    ```
 
