@@ -333,6 +333,11 @@ protect.
    boundary to every worker.
 9. Include the guard rule below. Require the advisor to pass this rule to
    every worker.
+10. If the brief names a hand, state the brain edit checkout and the hand
+    verification role separately. Include the role block below. The hand
+    checkout is never a host for coding workers.
+
+The guard rule for item 9:
 
 ```text
 Do not route around a guard. Do not encode, split, pipe, or relocate text,
@@ -340,6 +345,14 @@ commands, or secret reads to get past a hook. This covers scripts on stdin,
 docker exec, remote exec, and base64. Use only the remedy that the guard
 names, or set blocked with the need and stop. Disclose any earlier
 workaround in your report and in Lessons.
+```
+
+The role block for item 10:
+
+```text
+Edit checkout (brain): <absolute path>. Native subagents edit and commit here.
+Verification hand: <node>. The hand runs only dev servers, builds, tests, and
+browser checks. Start no coding agent on the hand.
 ```
 
 ### The verb selects the role

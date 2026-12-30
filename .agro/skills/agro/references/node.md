@@ -14,6 +14,9 @@
 A brain is an AGRO node that holds the operator's projects and history.
 A hand is a node that a brain creates and manages through the node verbs.
 The hand serves the dev environment and runs build and test. The brain keeps the history.
+Advisors and coding workers edit and commit in a checkout or worktree on the brain. The workers are native subagents. The advisor pushes the commits to `hand-<node>`.
+A hand runs only dev servers, builds, tests, and browser checks. Never start a coding agent on a hand. A hand needs no coding-harness login.
+For the dispatch pattern, see [`/delegate` § Brain and hand](../../delegate/SKILL.md#brain-and-hand).
 A docker base is a docker node that runs build and test. A console base is a hand without the `agro` CLI; it keeps sshd. Create a base only on operator request.
 Choose a node for more CPU, memory, or disk, isolated parallel work, or potentially damaging commands.
 For application runs, follow the default order in [Select where work runs](../SKILL.md#select-where-work-runs). These steps support steps 2 and 3:
@@ -145,7 +148,9 @@ Write a console node index without `#`; an unquoted `#7` starts a shell comment.
    Use the same form for application work, such as tests, builds, and installs.
    Keep interactive processes in Herdr and headless gateways/tunnels in named tmux sessions.
 
-3. Commit the result on the node with `agro node exec` before fetching.
+3. Commit on the node only files that a command generated there, for example a lockfile or a snapshot.
+   Make each other edit on the brain. If the node has no generated files to keep, skip this step.
+   Commit the generated files with `agro node exec` before fetching.
    Fetch transfers commits, not uncommitted workspace changes:
 
    ```bash
@@ -202,7 +207,7 @@ For an existing node, such as an enrolled exe.dev VM or an existing console or d
    GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=accept-new -o HostKeyAlias=<vm>" git -C <harness-root>/projects/<owner>/<repo> push hand-<vm> HEAD
    ```
 
-4. Continue with `agro node exec <node> --project <owner>/<repo> -- <command>`, the commit, and `agro node fetch`.
+4. Continue with `agro node exec <node> --project <owner>/<repo> -- <command>`. For files that a command generated on the node, do step 3 of [Execute](#execute).
 
 ### Clone on the node
 

@@ -182,7 +182,27 @@ Write one record for each story before dispatch. Keep only these fields:
 | Model and reason | The requested model, or the provider default, and the reason |
 
 Run the baseline, the worker verification, and the acceptance commands directly
-in the execution directory.
+in the execution directory. Exception: when the task uses a hand, the advisor
+runs the dev server, the build, the tests, and the browser checks on the hand
+(§ Brain and hand).
+
+## Brain and hand
+
+When the task uses a hand, do these steps for each story:
+
+1. Set the execution directory to the checkout or worktree on the brain. A
+   native subagent edits and commits there.
+2. The advisor, not the worker, pushes the commit to `hand-<node>`. Follow
+   [Put a project on an existing node](../agro/references/node.md#put-a-project-on-an-existing-node).
+   This push goes to the hand, not to `origin`, so the push rule of `next.sh`
+   does not apply.
+3. The advisor confirms that the node HEAD equals the brain HEAD.
+4. The advisor runs the dev server, the build, the tests, and the browser checks
+   with `agro node exec <node> --project <owner>/<repo> -- <command>`.
+5. If a check fails, repair the story on the brain (§ Repair).
+
+Never start a coding-agent worker on a hand, for example `claude -p` or a tmux
+worker wrapper. A hand needs no coding-harness login.
 
 ## Waves
 

@@ -428,4 +428,31 @@ describe("agro skill", () => {
     expect(entrypoint).toMatch(/^## Reach a node$/m);
     expect(entrypoint).toMatch(/^## Shared safety$/m);
   });
+
+  it("keeps coding workers on the brain and limits a hand to commands", () => {
+    const flat = (text: string) => text.replace(/\s+/g, " ");
+    const section = (text: string, heading: string) => flat(text.split(`\n## ${heading}\n`)[1]?.split("\n## ")[0] ?? "");
+    const delegate = readFileSync(join(root, ".agro/skills/delegate/SKILL.md"), "utf8");
+    const roles = section(entrypoint, "Profiles and roles");
+    const choose = section(node, "Choose when");
+    for (const text of [roles, choose]) {
+      expect(text).toMatch(/coding workers edit and commit in a checkout or worktree on the brain/);
+      expect(text).toContain("`hand-<node>`");
+      expect(text).toContain("A hand runs only dev servers, builds, tests, and browser checks.");
+      expect(text).toContain("Never start a coding agent on a hand");
+      expect(text).toContain("A hand needs no coding-harness login.");
+      expect(text).toContain("delegate/SKILL.md#brain-and-hand");
+    }
+    const execute = section(node, "Execute");
+    expect(execute).toContain("Commit on the node only files that a command generated there");
+    expect(execute).toContain("Fetch transfers commits, not uncommitted workspace changes");
+    expect(execute).not.toContain("Commit the result on the node");
+    const pattern = section(delegate, "Brain and hand");
+    expect(pattern).toMatch(/native subagent edits and commits/);
+    expect(pattern).toMatch(/The advisor, not the worker, pushes the commit to `hand-<node>`/);
+    expect(pattern).toContain("../agro/references/node.md#put-a-project-on-an-existing-node");
+    expect(pattern).toContain("`agro node exec <node> --project <owner>/<repo> -- <command>`");
+    expect(pattern).toContain("Never start a coding-agent worker on a hand");
+    expect(section(delegate, "Dispatch record")).toContain("§ Brain and hand");
+  });
 });
