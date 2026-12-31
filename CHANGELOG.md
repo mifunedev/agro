@@ -13,9 +13,11 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 - Accept an absolute host path in `agro node create --provider docker --volume` to use an existing host folder as the home of the node ([#1893](https://github.com/mifunedev/agro/pull/1893)).
 - Add `--allow-host-home` to `agro node create --provider docker` to permit a whole host home in `--volume` ([#1893](https://github.com/mifunedev/agro/pull/1893)).
 - Add `agro access issue <number>` to read the number, state, and title of one issue without an access token; the access channel is not available yet, so each valid read exits 4 ([#1901](https://github.com/mifunedev/agro/pull/1901)).
+- Add `pnpm run eval:routing` to check the routing replay record against the current instruction files on request; `pnpm test` now skips only that check ([#1903](https://github.com/mifunedev/agro/pull/1903)).
 
 ### Changed
 
+- Define live spend in `/delegate` as billed external spend, and exclude the tokens of subscription subagents ([#1903](https://github.com/mifunedev/agro/pull/1903)).
 - **BREAKING:** Put the home of a new docker node on the host in `~/.agro/nodes/<name>`; `destroy` keeps the folder; existing nodes keep their volumes ([#1893](https://github.com/mifunedev/agro/pull/1893)).
 - **BREAKING:** Rename the `/builder` skill to `/skill-builder`; `agro update` removes the old `skills/builder/` folder ([#1878](https://github.com/mifunedev/agro/pull/1878)).
 - Add specification limits, a pinned validator, trigger tests, output tests, script rules, and instruction patterns to `/skill-builder` ([#1876](https://github.com/mifunedev/agro/pull/1876)).
@@ -25,6 +27,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 - Execute a `/recover` recovery in Herdr only on an explicit operator request, never when the old session runs or two sessions match ([#1889](https://github.com/mifunedev/agro/pull/1889)).
 - Run `/state-machines` before `/delegate` in the default advisor workflow when a plan changes a risky lifecycle ([#1891](https://github.com/mifunedev/agro/pull/1891)).
 - Read the operator statement for a dedicated VM from `/etc/agro/dedicated-vm` in `/supervisor`, so the operator records it one time per machine; on an existing dedicated VM, create the file before the next supervised launch or restart of an advisor ([#1896](https://github.com/mifunedev/agro/issues/1896)).
+- Keep advisors and coding workers on the brain, and limit a hand to dev servers, builds, tests, and browser checks ([#1899](https://github.com/mifunedev/agro/pull/1899)).
 
 ### Removed
 

@@ -13,6 +13,7 @@
     "test": "vitest run",
     "test:scripts": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "eval:routing": "AGRO_ROUTING_REPLAY=1 vitest run .agro/scripts/__tests__/sandbox-routing.test.ts",
     "lint": "echo \"No root lint configured\"",
     "format:check": "echo \"No root format check configured\"",
     "typecheck": "(test -d .agro/cli/node_modules || npm --prefix .agro/cli ci --ignore-scripts) && npm --prefix .agro/cli run typecheck",
