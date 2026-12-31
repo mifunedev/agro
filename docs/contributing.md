@@ -64,8 +64,8 @@ as the generator library. Run the full suite, including property tests, with
 The routing replay starts 17 fresh agents, one for each case from R1 to R17. Each
 agent reads the instruction files and makes one routing decision. The agent does
 not execute the decision. The replay measures whether the instructions lead to the
-correct route, and the cost of that route in steps, tokens, and dollars. Use the
-replay to keep the correct path cheap.
+correct route. Each `R<n>.json` evidence file records the turns, tokens, and USD cost
+of the decision. Use these values to keep the correct decision cheap.
 
 `pnpm test` and CI run the grader and schema tests and skip the observed replay.
 An edit to an instruction file thus does not require a replay.
@@ -75,6 +75,18 @@ Run a new replay only in these cases:
 - A change is meant to alter a route, an owner, or the instructions that select them.
 - A change edits `.agro/scripts/__tests__/fixtures/sandbox-routing/cases.json`.
 - You compare the cost of two instruction versions.
+
+The driver needs Node 24 (`.nvmrc`), the `claude` CLI, and `timeout`.
+
+The driver starts `claude -p`. An API key or a cloud provider credential overrides a
+subscription login. Before the `run` step, find the credential in use with
+`claude auth status`:
+
+- If the provider bills the credential, the replay is
+  [live spend](../.agro/skills/delegate/SKILL.md#task-lifecycle). Get operator approval
+  before the `run` step.
+- If the subscription login is in use, the replay needs no USD approval. The reported
+  USD value is an estimate.
 
 Do these steps from the repository root:
 
@@ -104,15 +116,22 @@ Do these steps from the repository root:
    node .agro/tasks/<slug>/evidence/replay/replay.mts freeze
    ```
 
-7. Run the cases in ranges until R17. If the evidence file of a case exists, the driver
-   refuses to rerun the case:
+7. Run the cases. The driver runs four agents at a time and starts no new case after a
+   failure:
 
    ```bash
-   node .agro/tasks/<slug>/evidence/replay/replay.mts run 1 4
-   node .agro/tasks/<slug>/evidence/replay/replay.mts run 5 8
-   node .agro/tasks/<slug>/evidence/replay/replay.mts run 9 12
-   node .agro/tasks/<slug>/evidence/replay/replay.mts run 13 17
+   node .agro/tasks/<slug>/evidence/replay/replay.mts run 1 17
    ```
+
+   To rerun case `R<n>` after a failure:
+
+   1. Move `R<n>.json` to `failed/` in the evidence directory.
+   2. Delete `R<n>.stderr.txt` from the scratch directory.
+   3. Run the driver with `run <n> <n>`.
+
+   Run each case without an evidence file in the same `run <n> <n>` form. If an instruction
+   file or `cases.json` changes, start again from step 2 with a new evidence directory
+   and a new scratch directory.
 
 8. Build the record. The driver grades the decisions, then rewrites `decisions.json`:
 
@@ -122,11 +141,6 @@ Do these steps from the repository root:
 
 9. Run `pnpm run eval:routing` again. The command exits with code 0.
 10. Commit `decisions.json` and the evidence directory.
-
-With a subscription login, the replay is not live spend and needs no USD approval.
-The reported USD value is then an estimate. With a billed API key, the replay is
-live spend. [`/delegate`](../.agro/skills/delegate/SKILL.md#task-lifecycle) defines
-live spend.
 
 ## Branch names
 
