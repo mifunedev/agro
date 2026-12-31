@@ -1,8 +1,10 @@
 # Round 3: real run of the migration page on scratch-r1
 
-Result: BLOCKED in step 4. A guard denied lines 444-450.
+Result: BLOCKED in step 6. The `agro` CLI refused to create the node, because the host has no
+memory budget for another node. Steps 1 to 5 are complete.
 
-The line ranges refer to `docs/node-migration.md` at commit `b7c682c8`.
+The line ranges refer to `docs/node-migration.md` at commit `b7c682c8`, unless a row names commit
+`950ff095`.
 
 ## Setup
 
@@ -60,13 +62,42 @@ The worker ran one page block in each command, with the setup block in front. Th
 | 4, Target content | 476-480 | worker | pass |
 | 4, Target meta | 482-486 | worker | pass |
 | 4, Target check | 490-493 | worker | pass, `target verified` |
-| 4, First restore file | 444-450 | worker | DENIED, not run |
-| 4, Second restore file | 452-455 | nobody | not run |
-| 4, Restore file check | 460-464 and 466-468 | nobody | not run |
-| 5, all blocks | 508-510 and 514-516 | nobody | not run |
-| 6, Command | 527-529 | nobody | not run |
-| 6, Update | 534-536 | nobody | not run. Step 1 found no `agro` in the home, so the block does not apply. |
-| 6, Check | 540-544 | nobody | not run, reserved for the operator |
+| 4, First restore file | 444-450 | operator | A guard denied the block for the worker. Then run by the operator, interactive bash shell in scratch-nhm-host: no output, exit status 0. |
+| 4, Second restore file | 452-455 | operator | run by the operator, interactive bash shell in scratch-nhm-host: no output |
+| 4, Restore file check | 460-464 | operator | run by the operator, interactive bash shell in scratch-nhm-host: three lines, see below. The advisor accepts the output. |
+| 4, Mount list | 465-467 at `950ff095` | worker | pass, `/home/sandbox` and `/home/sandbox/harness` match the operator output |
+| 5, Command | 507-509 at `950ff095` | worker | pass, printed `scratch-r1` |
+| 5, Check | 513-515 at `950ff095` | worker | pass, printed `scratch-r1_workspace`, exit status 0 |
+| 6, Command | 526-528 at `950ff095` | worker | FAIL, exit status 1. The worker added `--cpus 1 --memory 1g`, which the page permits. |
+| 6, Update | 533-535 at `950ff095` | nobody | not run. Step 1 found no `agro` in the home, so the block does not apply. |
+| 6, Check | 539-543 at `950ff095` | nobody | not run, reserved for the operator |
+
+The operator output of lines 460-464:
+
+```text
+sha256:58f624e9cc3d067d14ffc09a23e8c95086c1dceda68d7ee27c3b5739a2f64fed
+workspace /home/sandbox
+/tmp/scratch-nhm/run2/src/r1-checkout /home/sandbox/harness
+```
+
+`workspace` is the Compose key of the volume `scratch-r1_workspace`.
+
+Commit `950ff095` replaced lines 212-214 with a confirmation from the operator that no other
+container uses the checkout. No such confirmation exists yet for `scratch-r1`. The worker made that
+checkout for `scratch-r1` only.
+
+## CLI refusal
+
+The create command in step 6 printed this line and made no container:
+
+```text
+agro node create: refusing n4: hand memory caps would total 29.0 GiB, above the 75% limit of 17.6 GiB of host memory
+```
+
+`agro` adds the memory limits of all containers with the label `agro.hand=1`, also of stopped
+containers. `agro-sbx-local` has 24 GiB and `agro-hand-mifune` has 4 GiB. The two containers
+exceed the limit without the new node, so no `--memory` value passes. The worker
+made no second attempt.
 
 ## Denial
 
@@ -107,17 +138,25 @@ The symlinks before the move are `abs-link -> /home/sandbox/hl-a`,
 2. Before step 2, `docker exec` in `scratch-r1` ran `sha256sum`, `find`, and `git log` on the markers.
    The first call listed more files than the markers, because the checkout holds the harness files.
 3. After the archive check, `grep` read the marker lines from the list of the archive.
-4. After the denial, `docker ps` and `docker volume ls` read the state.
+4. After the denial, and again before and after the create command, `docker ps` and
+   `docker volume ls` read the state.
+5. After the refusal, `docker network ls`, `docker info`, and `docker inspect --format` read the
+   networks, the host memory, and the memory limits. `grep` and `sed` read the source of the CLI check.
 
 ## Findings
 
 - Lines 212-214 printed no name, although `scratch-r1` mounts the checkout. The check passes as
   written. On this Docker host, the filter thus cannot find another container that uses the checkout.
 - The legacy sandbox wrote the harness files into the small checkout at its first start.
+- Step 1 does not check the memory budget. For the kept volume, the refusal thus occurs after
+  step 5 removed the old container.
 
 ## State after the stop
 
-- The container `scratch-r1` still exists, with the status `exited`. The rollback of step 4 is available.
-- The volume `scratch-r1_workspace` holds the old home and a verified copy of the checkout.
-- The backup folder holds the verified archive, the registry entry, and the container file system.
+- Step 5 removed the container `scratch-r1`. The rollback is the restore section of the page.
+- The volume `scratch-r1_workspace` holds the old home and a verified copy of the checkout. The
+  network `scratch-r1_default` also stays.
+- The backup folder holds the verified archive, two copies of the registry entry, the container file
+  system, and the two restore files.
+- The checkout folder on the host stays.
 - The node `scratch-r1-n` does not exist.
