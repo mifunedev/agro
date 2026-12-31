@@ -1,4 +1,4 @@
-import { chmodSync, lstatSync, mkdirSync, rmSync } from "node:fs";
+import { chmodSync, lstatSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { createConnection, createServer, type ListenOptions, type Server, type Socket } from "node:net";
 import { dirname, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
@@ -15,7 +15,8 @@ import {
 import { resolveUserStateHome } from "./layout.js";
 
 export const ACCESS_PORT = 17893;
-export const MAX_WAITING_REQUESTS = 16;
+const ACCESS_USER = "agroaccess";
+const MAX_WAITING_REQUESTS = 16;
 
 const MAX_REQUEST_LINE_BYTES = 512;
 const MAX_ANSWER_LINE_BYTES = 8192;
@@ -38,7 +39,10 @@ export interface AccessHelperOptions {
   socketPath?: string;
   port?: number;
   waitMs?: number;
+  acceptsPeer?: (socket: Socket) => boolean;
 }
+
+type ConnectionEnds = Pick<Socket, "remoteAddress" | "remotePort" | "localAddress" | "localPort">;
 
 interface WaitingRead {
   number: number;
@@ -50,7 +54,7 @@ interface Connector {
   waiting: Map<number, WaitingRead>;
 }
 
-export function accessSocketPath(): string {
+function accessSocketPath(): string {
   return join(resolveUserStateHome(), "run", "access.sock");
 }
 
@@ -87,7 +91,37 @@ function readJsonLines(socket: Socket, maxBytes: number, onLine: (value: unknown
   });
 }
 
-function connectorLink(log: (line: string) => void, waitMs: number) {
+function procAddress(address: string, port: number): string {
+  const octets = address.split(".").reverse().map(Number);
+  return `${Buffer.from(octets).toString("hex")}:${port.toString(16).padStart(4, "0")}`.toUpperCase();
+}
+
+function socketOwner(tcpTable: string, local: string, remote: string): string | undefined {
+  const rows = tcpTable.split("\n").slice(1).map((line) => line.trim().split(/\s+/));
+  return rows.find((fields) => fields[1] === local && fields[2] === remote)?.[7];
+}
+
+function accountUid(passwd: string, name: string): string | undefined {
+  return passwd.split("\n").map((line) => line.split(":")).find((fields) => fields[0] === name)?.[2];
+}
+
+export function isConsoleConnector(
+  { remoteAddress, remotePort, localAddress, localPort }: ConnectionEnds,
+  readText: (path: string) => string = (path) => readFileSync(path, "utf8"),
+): boolean {
+  if (!remoteAddress || !remotePort || !localAddress || !localPort) return false;
+  try {
+    const uid = accountUid(readText("/etc/passwd"), ACCESS_USER);
+    if (uid === undefined || !/^[1-9]\d*$/.test(uid)) return false;
+    const peer = procAddress(remoteAddress, remotePort);
+    const listener = procAddress(localAddress, localPort);
+    return socketOwner(readText("/proc/net/tcp"), peer, listener) === uid;
+  } catch {
+    return false;
+  }
+}
+
+function connectorLink(log: (line: string) => void, waitMs: number, acceptsPeer: (socket: Socket) => boolean) {
   let current: Connector | undefined;
   let lastId = 0;
 
@@ -113,11 +147,16 @@ function connectorLink(log: (line: string) => void, waitMs: number) {
 
   return {
     accept(socket: Socket): void {
+      socket.on("error", () => socket.destroy());
+      if (!acceptsPeer(socket)) {
+        socket.destroy();
+        log("connection refused");
+        return;
+      }
       const replaced = current !== undefined && release(current);
       const connector: Connector = { socket, waiting: new Map() };
       current = connector;
       log(replaced ? "connector replaced" : "connector connected");
-      socket.on("error", () => socket.destroy());
       socket.on("close", () => {
         if (release(connector)) log("connector disconnected");
       });
@@ -198,8 +237,14 @@ function prepareSocketFolder(socketPath: string): void {
 }
 
 export async function startAccessHelper(options: AccessHelperOptions): Promise<AccessHelper> {
-  const { log, socketPath = accessSocketPath(), port = ACCESS_PORT, waitMs = ANSWER_WAIT_MS } = options;
-  const link = connectorLink(log, waitMs);
+  const {
+    log,
+    socketPath = accessSocketPath(),
+    port = ACCESS_PORT,
+    waitMs = ANSWER_WAIT_MS,
+    acceptsPeer = isConsoleConnector,
+  } = options;
+  const link = connectorLink(log, waitMs, acceptsPeer);
   const clients = new Set<Socket>();
 
   const connectorServer = createServer((socket) => link.accept(socket));

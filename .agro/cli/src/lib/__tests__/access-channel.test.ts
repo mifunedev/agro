@@ -1,12 +1,12 @@
 import { EventEmitter, once } from "node:events";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createConnection, createServer, type AddressInfo, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { runAccess } from "../../commands/access.js";
-import { localAccessChannel, startAccessHelper, type AccessHelper, type AccessHelperOptions } from "../access-channel.js";
+import { isConsoleConnector, localAccessChannel, startAccessHelper, type AccessHelper, type AccessHelperOptions } from "../access-channel.js";
 
 const TITLE = "canary-7f3a";
 const UNAVAILABLE = { ok: false, error: "unavailable" };
@@ -44,7 +44,7 @@ async function freePort(): Promise<number> {
 
 async function startHelper(options: Partial<AccessHelperOptions> = {}): Promise<AccessHelper & { port: number }> {
   const port = options.port ?? (await freePort());
-  const helper = await startAccessHelper({ log: (line) => logs.push(line), socketPath, port, ...options });
+  const helper = await startAccessHelper({ log: (line) => logs.push(line), socketPath, port, acceptsPeer: () => true, ...options });
   closers.push(() => helper.close());
   return { ...helper, port };
 }
@@ -267,6 +267,89 @@ describe("access helper connections", () => {
   });
 });
 
+describe("access helper peer check", () => {
+  const header = "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode";
+  const row = (local: string, remote: string, uid: number, state = "01") =>
+    `   0: ${local} ${remote} ${state} 00000000:00000000 00:00000000 00000000 ${String(uid).padStart(5)}        0 115774903 1 0000000000000000 20 4 30 10 -1`;
+  const table = (...rows: string[]) => `${[header, ...rows].map((line) => line.padEnd(149)).join("\n")}\n`;
+  const listening = row("0100007F:45E5", "00000000:0000", 1000, "0A");
+  const accepted = (uid: number) => row("0100007F:45E5", "0100007F:9C4B", uid);
+  const peer = (uid: number) => row("0100007F:9C4B", "0100007F:45E5", uid);
+  const passwd = (uid: string) => `root:x:0:0:root:/root:/bin/bash\nnotagroaccess:x:1000:1000::/:/bin/sh\nagroaccess:x:${uid}:998::/nonexistent:/usr/sbin/nologin\n`;
+  const ends = { remoteAddress: "127.0.0.1", remotePort: 40011, localAddress: "127.0.0.1", localPort: 17893 };
+  const check = (files: Record<string, string>, socket: Parameters<typeof isConsoleConnector>[0] = ends) =>
+    isConsoleConnector(socket, (path) => {
+      if (files[path] === undefined) throw new Error("ENOENT");
+      return files[path];
+    });
+  const files = (tcp: string, accounts = passwd("997")) => ({ "/proc/net/tcp": tcp, "/etc/passwd": accounts });
+
+  it("accepts the connection of the access account", () => {
+    expect(check(files(table(listening, accepted(1000), peer(997))))).toBe(true);
+  });
+
+  it.each<[string, string]>([
+    ["another user", table(listening, accepted(997), peer(1000))],
+    ["root", table(listening, accepted(997), peer(0))],
+    ["another peer port", table(listening, row("0100007F:9C4C", "0100007F:45E5", 997))],
+    ["another listener port", table(listening, row("0100007F:9C4B", "0100007F:45E6", 997))],
+    ["another peer address", table(listening, row("0200007F:9C4B", "0100007F:45E5", 997))],
+    ["only the accepted end", table(listening, accepted(997))],
+    ["no row of the peer", table(listening)],
+    ["only a header", table()],
+    ["an empty table", ""],
+    ["a cut row", `${table(listening)}   1: 0100007F:9C4B 0100007F:45E5 01`],
+  ])("refuses %s", (_name, tcp) => {
+    expect(check(files(tcp))).toBe(false);
+  });
+
+  it.each<[string, Record<string, string>]>([
+    ["a missing account", files(table(peer(1000)), "root:x:0:0::/root:/bin/sh\nnotagroaccess:x:1000:1000::/:/bin/sh\n")],
+    ["an account with the user ID of root", files(table(peer(0)), passwd("0"))],
+    ["an account without a user ID", files(table(peer(997)), "agroaccess\n")],
+    ["a missing account file", { "/proc/net/tcp": table(peer(997)) }],
+    ["a missing connection table", { "/etc/passwd": passwd("997") }],
+  ])("refuses each connection with %s", (_name, available) => {
+    expect(check(available)).toBe(false);
+  });
+
+  it("refuses a connection that is already closed", () => {
+    expect(check(files(table(peer(997))), { ...ends, remoteAddress: undefined })).toBe(false);
+  });
+
+  const ownUid = process.getuid?.() ?? 0;
+  it.runIf(process.platform === "linux" && ownUid !== 0).each([
+    ["accepts", ownUid, "connector connected"],
+    ["refuses", ownUid + 1, "connection refused"],
+  ])("%s a real connection when the access account has user ID %i", async (_name, uid, line) => {
+    const readText = (path: string) => (path === "/etc/passwd" ? passwd(String(uid)) : readFileSync(path, "utf8"));
+    const { port } = await startHelper({ acceptsPeer: (socket) => isConsoleConnector(socket, readText) });
+    await connect(port);
+    expect(logs.at(-1)).toBe(line);
+  });
+
+  it("keeps the connector and its waiting read when it refuses a connection", async () => {
+    let genuine = true;
+    const { port } = await startHelper({ acceptsPeer: () => genuine });
+    const connector = await connect(port);
+    const result = read(42);
+    const [{ id }] = await connector.requests(1);
+    genuine = false;
+    const forged = createConnection({ host: "127.0.0.1", port });
+    forged.on("error", () => {});
+    forged.resume();
+    forged.write(`${JSON.stringify({ id, answer: issue(42, "forged") })}\n`);
+    await closeOf(forged);
+    expect(logs.slice(1)).toEqual(["connector connected", "connection refused"]);
+    connector.send({ id, answer: issue(42) });
+    expect(await result).toEqual(issue(42));
+    const next = read(43);
+    const [, request] = await connector.requests(2);
+    connector.send({ id: request.id, answer: issue(43) });
+    expect(await next).toEqual(issue(43));
+  });
+});
+
 describe("access helper start and stop", () => {
   it("limits the socket to its user and removes it on close", async () => {
     mkdirSync(join(root, "run"), { mode: 0o755 });
@@ -342,6 +425,21 @@ describe("agro access listen", () => {
     });
     expect(existsSync(socketPath)).toBe(false);
     expect(signals.eventNames()).toEqual([]);
+  });
+
+  it.runIf(process.platform === "linux")("refuses a connection of the user that runs the tests", async () => {
+    const port = await freePort();
+    const { signals, output, code } = listen([], port);
+    await until(() => output.stdout.includes("listening"));
+    const socket = createConnection({ host: "127.0.0.1", port });
+    closers.push(() => socket.destroy());
+    socket.on("error", () => {});
+    socket.resume();
+    await until(() => output.stdout.split("\n").length > 2);
+    expect(output.stdout.split("\n")[1]).toBe("agro access listen: connection refused");
+    expect(await command(["issue", "42"])).toEqual(NO_CHANNEL);
+    signals.emit("SIGTERM");
+    expect(await code).toBe(0);
   });
 
   it("exits 1 when the port is in use", async () => {

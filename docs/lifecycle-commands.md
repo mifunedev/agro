@@ -1782,6 +1782,13 @@ the helper on a node. SIGTERM or SIGINT stops it.
 
 - The helper listens on `127.0.0.1:17893` for the connection from Console. It
   opens no outbound connection and holds no token.
+- The helper accepts only a connection that the local account `agroaccess`
+  opened. It refuses each other connection, also from root, and keeps the
+  current connection. If the helper cannot find the owner, it refuses the
+  connection.
+- The helper cannot protect a port that it does not hold. A local program that
+  takes port 17893 before the helper starts can send reads as this computer
+  until the operator frees the port. Give local accounts only to trusted users.
 - The helper sends only a request number, the operation, and the issue number.
 - `agro access issue` reaches the helper through the socket
   `${AGRO_HOME:-~/.agro}/run/access.sock`. Only the user of the helper and root
