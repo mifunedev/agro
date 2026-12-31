@@ -43,8 +43,8 @@
         "Typecheck passes."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Executed on the task branch: vitest sandbox-routing exit 0, 33 passed and 1 skipped; pnpm run eval:routing exit 0, 34 passed; with an added newline in docs/lifecycle-commands.md the default run exit 0 and eval:routing exit 1 with stale source: instructionSha256, then restored; no diff in fixtures, helper, or hashed files; typecheck exit 0; ste-check on contributing.md and scripts README exit 0. Worker-executed: the new unit test failed before the script existed. Reasoned from the diff: docs section content, README pointer, 2 changelog lines. The docs steps for freeze, run, and build match the driver source; no replay ran. Round 1 repair (simplify and security pass): the docs section now gates the run on the credential in use, names Node 24, uses one run command, and gives the recovery steps. Executed: ste-check exit 0; eval:routing 34 passed; docs and sandbox-routing tests exit 0.",
+      "passes": true,
+      "notes": "Executed on the task branch: vitest sandbox-routing exit 0, 33 passed and 1 skipped; pnpm run eval:routing exit 0, 34 passed; with an added newline in docs/lifecycle-commands.md the default run exit 0 and eval:routing exit 1 with stale source: instructionSha256, then restored; no diff in fixtures, helper, or hashed files; typecheck exit 0; ste-check on contributing.md and scripts README exit 0. Worker-executed: the new unit test failed before the script existed. Reasoned from the diff: docs section content, README pointer, 2 changelog lines. The docs steps for freeze, run, and build match the driver source; no replay ran. Round 1 repair (simplify and security pass): the docs section now gates the run on the credential in use, names Node 24, uses one run command, and gives the recovery steps. Executed: ste-check exit 0; eval:routing 34 passed; docs and sandbox-routing tests exit 0. Round 2 repair (code review): the default run grades decisions.json against cases.json, and only instruction freshness is opt-in. Executed: default 34 passed and 1 skipped; eval:routing 35 passed; changed cases.json and a wrong recorded route each fail the default run; a changed instruction file fails only eval:routing; typecheck exit 0.",
       "dependsOn": [],
       "files": [
         ".agro/scripts/__tests__/sandbox-routing.test.ts",
@@ -53,7 +53,7 @@
         ".agro/scripts/README.md",
         "CHANGELOG.md"
       ],
-      "commit": "f2bbf15f422a27b75a4768c4ece6666e19ffa861",
+      "commit": "51eb4e746621b8abc780938af7da625734e45ae3",
       "rounds": 2
     },
     {
@@ -66,8 +66,8 @@
         "`git status --porcelain docs/lifecycle-commands.md` prints nothing after the story."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "Executed: the advisor ran the same clean and changed-file runs for US-002, and the results match the transcript (exit 0, 0, 0, 1, then a clean status); ste-check exit 0; git status --porcelain docs/lifecycle-commands.md prints nothing.",
+      "passes": true,
+      "notes": "Executed: the advisor ran the same clean and changed-file runs for US-002, and the results match the transcript (exit 0, 0, 0, 1, then a clean status); ste-check exit 0; git status --porcelain docs/lifecycle-commands.md prints nothing. Round 1: the transcript has the new counts (34 and 1 skipped; 35), and the advisor observed the same results.",
       "dependsOn": [
         "US-001",
         "US-002"
@@ -75,7 +75,7 @@
       "files": [
         ".agro/tasks/routing-replay-opt-in/evidence/manual-review.md"
       ],
-      "commit": "57a6ea071044533a40f542afb24b5e22916de7f9",
+      "commit": "1c22d82cdc50a229908a6d18fe076f2fc3b3bc18",
       "rounds": 1
     }
   ],
