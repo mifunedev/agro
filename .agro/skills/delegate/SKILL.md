@@ -32,8 +32,13 @@ ownership and resets the block counter.
 Run `bash .agro/skills/delegate/scripts/next.sh` to print the current state.
 Do the next action of that state, then run the script again. The run stops
 only at `done`, `blocked`, or `none`. If an action needs live spend, set
-`blocked` in `prd.json` and ask the operator. To ask the operator a question
-during the run, set `blocked` in `prd.json` with the question as the reason.
+`blocked` in `prd.json` and ask the operator. Live spend means billed external
+node, infrastructure, or API spend, for example a cloud VM, a paid provider
+resource, or a billed external API. Tokens of native subagents on a
+subscription are not live spend. A USD estimate of those tokens is not live
+spend. Never set `blocked` to get USD approval for a replay on subscription
+subagents. To ask the operator a question during the run, set `blocked` in
+`prd.json` with the question as the reason.
 The Stop hook allows the stop at `blocked`.
 
 The tracker conversion turns the review step on by default: it writes
