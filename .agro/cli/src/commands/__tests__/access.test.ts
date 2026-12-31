@@ -8,6 +8,8 @@ import { runAccess } from "../access.js";
 const CANARY = "canary-7f3a";
 const ISSUE = { number: 42, title: "Fix the login page", state: "open" };
 const UNAVAILABLE = "agro access issue: the access service is unavailable\n";
+const NUMBER_ERROR = "<number> must be an integer from 1 to 2147483647";
+const FLAG_ERROR = "unknown flag; only --json is valid";
 
 function fakeService(answer: () => unknown) {
   const requests: unknown[] = [];
@@ -56,45 +58,50 @@ describe("agro access issue", () => {
   });
 
   it.each([
-    ["no operand", []],
-    ["a URL", ["https://github.com/owner/repo/issues/42"]],
-    ["a hash", ["#42"]],
-    ["a leading zero", ["042"]],
-    ["a plus sign", ["+42"]],
-    ["an exponent", ["4e1"]],
-    ["a fraction", ["4.2"]],
-    ["hexadecimal", ["0x2a"]],
-    ["zero", ["0"]],
-    ["a negative number", ["-42"]],
-    ["one above the maximum", ["2147483648"]],
-    ["a huge number", ["9".repeat(400)]],
-    ["an empty operand", [""]],
-    ["a space", [" 42"]],
-    ["a newline", ["42\n"]],
-    ["full-width digits", ["\uff14\uff12"]],
-    ["a repository target", ["owner/repo#42"]],
-    ["--header", ["42", "--header", `X-Test: ${CANARY}`]],
-    ["--method", ["42", "--method", "DELETE"]],
-    ["--repo", ["42", "--repo", "owner/repo"]],
-    ["--url", ["42", `--url=https://${CANARY}.example`]],
-    ["--token", ["42", `--token=${CANARY}`]],
-    ["--node", ["42", "--node", "otter"]],
-    ["--operator", ["42", "--operator"]],
-    ["an option terminator", ["--", "42"]],
-    ["a second --json", ["42", "--json", "--json"]],
-    ["a --json value", ["42", "--json=true"]],
-    ["a second operand", ["42", CANARY]],
-  ])("rejects %s before a request", async (_name, operands) => {
+    ["no operand", [], "<number> is required"],
+    ["a URL", ["https://github.com/owner/repo/issues/42"], NUMBER_ERROR],
+    ["a hash", ["#42"], NUMBER_ERROR],
+    ["a leading zero", ["042"], NUMBER_ERROR],
+    ["a plus sign", ["+42"], NUMBER_ERROR],
+    ["an exponent", ["4e1"], NUMBER_ERROR],
+    ["a fraction", ["4.2"], NUMBER_ERROR],
+    ["hexadecimal", ["0x2a"], NUMBER_ERROR],
+    ["zero", ["0"], NUMBER_ERROR],
+    ["a negative number", ["-42"], FLAG_ERROR],
+    ["one above the maximum", ["2147483648"], NUMBER_ERROR],
+    ["a huge number", ["9".repeat(400)], NUMBER_ERROR],
+    ["an empty operand", [""], NUMBER_ERROR],
+    ["a space", [" 42"], NUMBER_ERROR],
+    ["a newline", ["42\n"], NUMBER_ERROR],
+    ["full-width digits", ["\uff14\uff12"], NUMBER_ERROR],
+    ["a repository target", ["owner/repo#42"], NUMBER_ERROR],
+    ["--header", ["42", "--header", `X-Test: ${CANARY}`], FLAG_ERROR],
+    ["--method", ["42", "--method", "DELETE"], FLAG_ERROR],
+    ["--repo", ["42", "--repo", "owner/repo"], FLAG_ERROR],
+    ["--url", ["42", `--url=https://${CANARY}.example`], FLAG_ERROR],
+    ["--token", ["42", `--token=${CANARY}`], FLAG_ERROR],
+    ["--node", ["42", "--node", "otter"], FLAG_ERROR],
+    ["--operator", ["42", "--operator"], FLAG_ERROR],
+    ["an option terminator", ["--", "42"], FLAG_ERROR],
+    ["a second --json", ["42", "--json", "--json"], "--json given twice"],
+    ["a --json value", ["42", "--json=true"], FLAG_ERROR],
+    ["a second operand", ["42", CANARY], "unexpected argument; give one issue number"],
+  ])("rejects %s before a request", async (_name, operands, error) => {
     const result = await run(["issue", ...operands]);
     expect(result).toMatchObject({ code: 2, stdout: "", requests: [] });
-    expect(result.stderr).toMatch(/^agro access issue: [^\n]+\n$/);
+    expect(result.stderr).toBe(`agro access issue: ${error}\n`);
     expect(result.stderr).not.toContain(CANARY);
   });
 
-  it.each([[[]], [[CANARY]], [["42"]], [["--json"]]])("rejects the verb in %j before a request", async (args) => {
+  it.each([
+    [[], "a subcommand is required"],
+    [[CANARY], "unknown subcommand"],
+    [["42"], "unknown subcommand"],
+    [["--json"], "unknown subcommand"],
+  ])("rejects the verb in %j before a request", async (args, problem) => {
     const result = await run(args);
     expect(result).toMatchObject({ code: 2, stdout: "", requests: [] });
-    expect(result.stderr).toMatch(/^agro access: [^\n]+; expected issue\n$/);
+    expect(result.stderr).toBe(`agro access: ${problem}; expected issue\n`);
     expect(result.stderr).not.toContain(CANARY);
   });
 

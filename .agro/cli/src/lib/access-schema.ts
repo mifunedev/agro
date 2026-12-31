@@ -47,7 +47,7 @@ function isTitle(value: unknown): value is string {
 
 const UNAVAILABLE: IssueReadAnswer = { ok: false, error: "unavailable" };
 
-export function parseIssueReadAnswer(answer: unknown, request: IssueReadRequest): IssueReadAnswer {
+export function parseIssueReadAnswer(answer: unknown, expectedNumber: number): IssueReadAnswer {
   if (hasExactFields(answer, ["ok", "error"])) {
     const error = ACCESS_ERRORS.find((each) => each === answer.error);
     return answer.ok === false && error !== undefined ? { ok: false, error } : UNAVAILABLE;
@@ -56,6 +56,6 @@ export function parseIssueReadAnswer(answer: unknown, request: IssueReadRequest)
   const { issue } = answer;
   if (!hasExactFields(issue, ["number", "title", "state"])) return UNAVAILABLE;
   const state = ISSUE_STATES.find((each) => each === issue.state);
-  if (issue.number !== request.number || !isTitle(issue.title) || state === undefined) return UNAVAILABLE;
-  return { ok: true, issue: { number: request.number, title: issue.title, state } };
+  if (issue.number !== expectedNumber || !isTitle(issue.title) || state === undefined) return UNAVAILABLE;
+  return { ok: true, issue: { number: expectedNumber, title: issue.title, state } };
 }

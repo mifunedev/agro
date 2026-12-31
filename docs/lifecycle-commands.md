@@ -1776,10 +1776,12 @@ selects the repository. The command takes no repository, URL, or access token.
 The access channel is not available yet. Until a release adds the channel, each
 valid read exits `4` and prints `this node has no access channel`.
 
-`<number>` is a decimal number from 1 to 2147483647, without a sign or a leading
+`<number>` is an integer from 1 to 2147483647, without a sign or a leading
 zero. The output is one line with the number, the state, and the title.
-`--json` prints one JSON object with `number`, `title`, and `state`. The command
-escapes control characters in the title.
+`--json` prints one JSON object with `number`, `title`, and `state`. In the
+one-line output, the command prints control, line-separator, and bidirectional
+characters in the title as `\uXXXX`. To get the exact title, parse the `--json`
+output.
 
 | Exit | Meaning |
 |---|---|

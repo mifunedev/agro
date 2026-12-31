@@ -30,7 +30,7 @@ function accessHelp(bin: string): string {
   ${bin} access issue <number> [--json]
 
 \`issue\` reads the number, the state, and the title of one issue. <number> is
-a decimal number from 1 to ${MAX_ISSUE_NUMBER}. The access service selects the
+an integer from 1 to ${MAX_ISSUE_NUMBER}. The access service selects the
 repository. The command takes no repository, URL, or access token.
 \`--json\` prints one JSON object with number, title, and state.
 
@@ -55,7 +55,7 @@ function parseIssueArgs(tokens: string[]): Parsed {
   if (operands.length > 1) return { ok: false, error: "unexpected argument; give one issue number" };
   const number = parseIssueNumber(operands[0]);
   if (number === undefined) {
-    return { ok: false, error: `<number> must be a decimal number from 1 to ${MAX_ISSUE_NUMBER}` };
+    return { ok: false, error: `<number> must be an integer from 1 to ${MAX_ISSUE_NUMBER}` };
   }
   return { ok: true, number, json: flags.length === 1 };
 }
@@ -108,7 +108,7 @@ export async function runAccess(
     const problem = error instanceof NoAccessChannelError ? "this node has no access channel" : "the access service is unavailable";
     return fail(prefix, problem, EXIT_UNAVAILABLE);
   }
-  const result = parseIssueReadAnswer(answer, issueReadRequest(parsed.number));
+  const result = parseIssueReadAnswer(answer, parsed.number);
   if (!result.ok) {
     return result.error === "denied"
       ? fail(prefix, "the access service denied the read", EXIT_DENIED)
