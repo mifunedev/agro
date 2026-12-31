@@ -16,8 +16,10 @@ Status: APPROVED
 - [ ] `deny-env-dump.sh` denies a command that names a template and a real secret path: `cat .example.env .env`, `cp .example.env .env`, `cat .example.env ~/.aws/credentials`, `cat .env>.example.env`, `cat {.example,}.env`, and `cat .example.env,.env`.
 - [ ] The search filters `*.example.env` and `.example.*.env` are allowed. The filters `*.env`, `.example*.env`, and `{.example.env,.env}` are denied.
 - [ ] A test proves that both hooks hold the same template pattern.
-- [ ] A test proves that no `permissions.deny` rule for `Read`, `Edit`, or `Write` in `.claude/settings.json` matches a template name.
-- [ ] The new deny cases fail on `90fc54fc` and pass after the change. Each existing case of `hooks.test.ts` and `agy-hooks.test.ts` keeps its result.
+- [ ] A test proves that no `permissions.deny` rule for `Read`, `Edit`, or `Write` in `.claude/settings.json` matches a template name that does not start with `.env`.
+- [ ] `deny-secret-paths.sh` allows a source or doc file such as `jest.env.js` and `src/vite.env.d.ts`, and denies `prod.env.bak`.
+- [ ] `deny-env-dump.sh` denies a real secret path in the directory part of a template path, such as `cat ".env"$IFS/x/.example.env`.
+- [ ] Each deny case for a gap that this task closes fails on `90fc54fc` and passes after the change. The other deny cases pass on both. Each existing case of `hooks.test.ts` and `agy-hooks.test.ts` keeps its result.
 - [ ] `docs/security-considerations.md` states the exact template names. `CHANGELOG.md` has one entry under `## [Unreleased]` › `### Fixed`.
 - [ ] Typecheck passes.
 
