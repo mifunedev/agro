@@ -4,6 +4,7 @@
   "branchName": "feat/1904-access-channel",
   "description": "The Hand side of the access connection: a helper and the channel of agro access issue.",
   "review": true,
+  "pr": 1905,
   "userStories": [
     {
       "id": "US-003",
