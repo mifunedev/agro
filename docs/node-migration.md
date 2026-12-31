@@ -292,6 +292,32 @@ df -Pk "$HOME"
 times that size, stop. The archive, the temporary extraction in step 3, and the host folder
 each need the size of the source.
 
+Read the memory that a new node can get, in MiB:
+
+```bash
+limit=$(docker info --format '{{.MemTotal}}') || echo "STOP: docker info failed"
+nodes=$(docker ps -aq --filter label=agro.hand=1) || echo "STOP: docker ps failed"
+used=0
+for id in $nodes; do
+  cap=$(docker inspect --format '{{.HostConfig.Memory}}' "$id") || echo "STOP: docker inspect failed"
+  used=$((used + cap))
+done
+free=$((limit * 3 / 4 - used))
+echo $((free / 1048576))
+```
+
+**Check:** The block prints one number and no `STOP` line. The number is at least the memory of
+the new node:
+
+- Without `--memory` and `--spec`, the node gets the 4 GiB of the default spec `n4`. If the number is
+  4096 or more, run the step 6 command without a change.
+- If the number is less than 4096, ask the operator for a smaller size of `<N>` GiB. If the number is
+  at least `<N>` times 1024, add `--memory <N>g` to the step 6 command.
+- If no approved size fits, stop. For the kept volume, a refusal in step 6 comes after step 5
+  removes the old container.
+
+The rule is in [Docker hands](lifecycle-commands.md#docker-hands), under "Admission".
+
 ```bash
 jq -c '{timezone, dockerSocket: .access.dockerSocket, ssh: .access.ssh, hermes: .hermesDashboard.enabled}' "$ENTRY/agro.json"
 ```
