@@ -15,15 +15,16 @@
         "Block the release if a narrow dialer cannot work without granting shell, remote forwarding or general tunneling to the broker."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Both criteria executed on two real Console Hands (evidence/access-tests.md). The owner check of 8aa958917 is newer than that test; it was executed with a real sshd in a container.",
       "dependsOn": [],
       "files": [
         ".agro/cli/",
         ".agro/skills/agro/",
         "docs/lifecycle-commands.md",
         "CHANGELOG.md"
-      ]
+      ],
+      "commit": "2108bf04a"
     },
     {
       "id": "US-004",
@@ -34,8 +35,8 @@
         "Stop if verification depends on a guest claim, a guest bearer token, or a shared transport key inside the broker."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Both criteria executed: the test ran on day one of the two-day timebox; identities and traces are in the Console evidence file. No guest claim, guest token or shared transport key is used.",
       "dependsOn": [
         "US-003"
       ],
@@ -44,7 +45,9 @@
         ".agro/skills/agro/",
         "docs/lifecycle-commands.md",
         "CHANGELOG.md"
-      ]
+      ],
+      "commit": "2108bf04a"
     }
-  ]
+  ],
+  "reviewed": "2108bf044aa183207be4e787adb835d55f868c7b"
 }
