@@ -1,10 +1,10 @@
 # Round 3: real run of the migration page on scratch-r1
 
-Result: BLOCKED in step 6. The `agro` CLI refused to create the node, because the host has no
-memory budget for another node. Steps 1 to 5 are complete.
+Result: the step 6 command made the node `scratch-r1-n`. The operator has not yet run the step 6
+check. Step 7 and the restore have no run yet.
 
-The line ranges refer to `docs/node-migration.md` at commit `b7c682c8`, unless a row names commit
-`950ff095`.
+The line ranges refer to `docs/node-migration.md` at commit `b7c682c8`, unless a row names another
+commit.
 
 ## Setup
 
@@ -68,9 +68,11 @@ The worker ran one page block in each command, with the setup block in front. Th
 | 4, Mount list | 465-467 at `950ff095` | worker | pass, `/home/sandbox` and `/home/sandbox/harness` match the operator output |
 | 5, Command | 507-509 at `950ff095` | worker | pass, printed `scratch-r1` |
 | 5, Check | 513-515 at `950ff095` | worker | pass, printed `scratch-r1_workspace`, exit status 0 |
-| 6, Command | 526-528 at `950ff095` | worker | FAIL, exit status 1. The worker added `--cpus 1 --memory 1g`, which the page permits. |
-| 6, Update | 533-535 at `950ff095` | nobody | not run. Step 1 found no `agro` in the home, so the block does not apply. |
-| 6, Check | 539-543 at `950ff095` | nobody | not run, reserved for the operator |
+| 6, Command, first attempt | 526-528 at `950ff095` | worker | FAIL, exit status 1. The worker added `--cpus 1 --memory 1g`, which the page permits. |
+| 1, Memory budget | 297-307 at `37775735` | worker | pass, 2661 MiB. The block ran late, see below. |
+| 6, Command, second attempt | 552-554 at `37775735` | worker | pass, exit status 0, with `--cpus 1 --memory 1g` |
+| 6, Update | 559-561 at `37775735` | nobody | not run. Step 1 found no `agro` in the home, so the block does not apply. |
+| 6, Check | 565-569 at `37775735` | nobody | not run, reserved for the operator |
 
 The operator output of lines 460-464:
 
@@ -83,21 +85,49 @@ workspace /home/sandbox
 `workspace` is the Compose key of the volume `scratch-r1_workspace`.
 
 Commit `950ff095` replaced lines 212-214 with a confirmation from the operator that no other
-container uses the checkout. No such confirmation exists yet for `scratch-r1`. The worker made that
-checkout for `scratch-r1` only.
+container uses the checkout. The operator later confirmed that no other container uses
+`/tmp/scratch-nhm/run2/src/r1-checkout`. The confirmation came after step 5, not in step 1.
 
-## CLI refusal
+## First attempt of step 6: CLI refusal
 
-The create command in step 6 printed this line and made no container:
+The first create command printed this line and made no container:
 
 ```text
 agro node create: refusing n4: hand memory caps would total 29.0 GiB, above the 75% limit of 17.6 GiB of host memory
 ```
 
 `agro` adds the memory limits of all containers with the label `agro.hand=1`, also of stopped
-containers. `agro-sbx-local` has 24 GiB and `agro-hand-mifune` has 4 GiB. The two containers
-exceed the limit without the new node, so no `--memory` value passes. The worker
-made no second attempt.
+containers. `agro-sbx-local` had 24 GiB and `agro-hand-mifune` had 4 GiB. The two containers
+exceeded the limit without the new node, so no `--memory` value passed. The worker
+stopped and reported the refusal.
+
+## Second attempt of step 6
+
+The operator then set the memory limit of `agro-sbx-local` to 11 GiB (11811160064 bytes). The
+advisor permitted one new attempt.
+
+Commit `37775735` added the memory budget block to step 1, because the first refusal came after step 5
+removed the old container. The block did not exist when the worker ran step 1. The worker thus ran the
+block late, after step 5 and before the second attempt.
+
+The worker compared the output with the `docker inspect` values:
+
+| Value | Bytes |
+|---|---|
+| 75% of `MemTotal` 25196396544 | 18897297408 |
+| `agro-sbx-local` | 11811160064 |
+| `agro-hand-mifune` | 4294967296 |
+| free | 2791170048, which is 2661 MiB |
+
+The second create command printed:
+
+```text
+name: scratch-r1-n
+status: running
+size: 1c/1g
+ssh host: -
+home volume: scratch-r1_workspace
+```
 
 ## Denial
 
@@ -142,14 +172,18 @@ The symlinks before the move are `abs-link -> /home/sandbox/hl-a`,
    `docker volume ls` read the state.
 5. After the refusal, `docker network ls`, `docker info`, and `docker inspect --format` read the
    networks, the host memory, and the memory limits. `grep` and `sed` read the source of the CLI check.
+6. After the memory budget block, `docker info` and `docker inspect --format` read the values for the
+   arithmetic check. After the second create command, `docker ps` read the state.
 
 ## Findings
 
 - Lines 212-214 printed no name, although `scratch-r1` mounts the checkout. The check passes as
   written. On this Docker host, the filter thus cannot find another container that uses the checkout.
 - The legacy sandbox wrote the harness files into the small checkout at its first start.
-- Step 1 does not check the memory budget. For the kept volume, the refusal thus occurs after
+- Step 1 did not check the memory budget before commit `37775735`. The first refusal thus came after
   step 5 removed the old container.
+- If the old sandbox has the label `agro.hand=1`, the memory budget block counts its limit. For the kept
+  volume, step 5 removes that container, so step 6 has more memory than the block prints.
 
 ## State after the stop
 
@@ -159,4 +193,5 @@ The symlinks before the move are `abs-link -> /home/sandbox/hl-a`,
 - The backup folder holds the verified archive, two copies of the registry entry, the container file
   system, and the two restore files.
 - The checkout folder on the host stays.
-- The node `scratch-r1-n` does not exist.
+- The node `scratch-r1-n` runs with the image `ghcr.io/mifunedev/mifunetu:0.58.0` and uses the volume
+  `scratch-r1_workspace`.
