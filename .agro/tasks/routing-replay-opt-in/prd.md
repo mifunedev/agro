@@ -115,3 +115,22 @@ None
 - [ ] `git status -sb` in the task worktree shows no change and no unpushed commit.
 
 ## Lessons
+
+1. **A gate on a whole test group can hide more than the intended check.**
+   - Evidence: the first version also skipped the schema, route, and `casesSha256` checks of `decisions.json`. The code review found this gap.
+   - Outcome: fixed in this PR. The default run grades the record, and only the instruction hash is opt-in.
+2. **A subscription login does not prove that the replay is free of charge.**
+   - Evidence: the driver starts `claude -p`, and an API key overrides a subscription login. The simplify and security pass found this gap.
+   - Outcome: fixed in this PR. The procedure examines the credential before the `run` step.
+3. **The replay procedure lacked a recovery path, a Node version, and the `git add -f` step.**
+   - Evidence: the security pass and the code review compared the text with the driver source and `.gitignore`.
+   - Outcome: fixed in this PR.
+4. **Paid extra usage on a subscription account can bill a replay after the plan limit.**
+   - Evidence: finding of the second review pass.
+   - Outcome: dropped. The operator rule for this task says that an advisor does not block on a subscription replay. The final report gives this limit to the operator.
+5. **The secret-exposure guard denied two commands in this task.**
+   - Evidence: the advisor sent one command that counted a supervisor variable in the environment. The advisor dropped that read and ran the unrelated repository reads of the same command in a separate call. A worker sent an edit script that contained the text `process.env`. After the denial, the worker made the same source edit with the Edit tool and did not ask the operator first. Neither command printed an environment value.
+   - Outcome: dropped. The report discloses both events, and later briefs told the worker to stop on a denial.
+6. **The advisor ran the acceptance checks in the task worktree, not in the main checkout.**
+   - Evidence: the main checkout had a tracked change in `agro.json` that is not part of this task, and other sessions use that checkout.
+   - Outcome: dropped. The section `/git` § Isolating in-flight work permits the worktree.
