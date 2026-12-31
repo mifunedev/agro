@@ -64,8 +64,19 @@ feeds to an interpreter. The interpreters are `node`, `python`, `perl`, `ruby`,
 secret-named variable, the hook denies the script.
 
 `deny-env-dump.sh` ignores a prose heredoc, such as a body for
-`gh pr create --body-file -`, `git commit -F -`, or `cat > file`. A template
-file such as `.example.env` stays readable.
+`gh pr create --body-file -`, `git commit -F -`, or `cat > file`.
+
+`deny-env-dump.sh` and `deny-secret-paths.sh` allow an env template only by its
+exact file name. The marker is `example`, `sample`, or `template`. The forms are:
+
+- The marker comes first: `.example.env`, `.example.<name>.env`, or `example.env`.
+- The marker comes last before `.env`: `<name>.example.env`.
+- The marker ends the name: `.env.example` or `.env.<name>.example`.
+
+The hooks deny each other env file name, such as `broker.env`,
+`.env.example.local`, and `.example.env.bak`. A template in a command does not
+exempt another secret path in the same command. The `Read` rule `**/.env*` in
+`permissions.deny` also matches `.env.example`, so prefer the name `.example.env`.
 
 Wiring:
 

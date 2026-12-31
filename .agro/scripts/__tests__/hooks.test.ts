@@ -218,6 +218,110 @@ describe.concurrent("secret-exposure guard (deny-env-dump.sh)", () => {
   });
 });
 
+const TEMPLATE = `.example${ENV_FILE}`;
+const TEMPLATE_NAMES = [
+  TEMPLATE,
+  `deploy/vps/infra/${TEMPLATE}`,
+  `deploy/.example.broker${ENV_FILE}`,
+  `deploy/.example.connector${ENV_FILE}`,
+  `example${ENV_FILE}`,
+  `broker.example${ENV_FILE}`,
+];
+const DOTENV_TEMPLATE_NAMES = [
+  `${ENV_FILE}.example`,
+  `${ENV_FILE}.local.example`,
+  `${ENV_FILE}.sample`,
+  `${ENV_FILE}.template`,
+];
+const REAL_ENV_NAMES = [
+  ENV_FILE,
+  ...["local", "production", "example.local", "example.bak", "template-prod", "sampled"].map((s) => `${ENV_FILE}.${s}`),
+  ...[".broker", ".connector", "broker", "prod", ".local", ".myexample", ".example.", ".example/"].map((p) => `${p}${ENV_FILE}`),
+  `${TEMPLATE}.local`,
+  `${TEMPLATE}.bak`,
+];
+
+describe.concurrent("env template names", () => {
+  const names: [Decision, string][] = [
+    ...[...TEMPLATE_NAMES, ...DOTENV_TEMPLATE_NAMES].map((name): [Decision, string] => ["allow", name]),
+    ...REAL_ENV_NAMES.map((name): [Decision, string] => ["deny", name]),
+  ];
+
+  it.each(names)("both hooks %s %s", async (want, name) => {
+    expect(await decision(FILE_HOOK, { file_path: name })).toBe(want);
+    expect(await commandDecision(`cat ${name}`)).toBe(want);
+  });
+
+  const commands: [Decision, string][] = [
+    ["allow", `grep KEY deploy/.example.broker${ENV_FILE}`],
+    ["allow", `sed -i s/a/b/ "${TEMPLATE}"`],
+    ["allow", `cp ${TEMPLATE} /tmp/x`],
+    ["allow", `git diff -- ${TEMPLATE}`],
+    ["allow", `git add deploy/.example.broker${ENV_FILE}`],
+    ["allow", `git show HEAD:deploy/${TEMPLATE}`],
+    ["allow", `git show HEAD:deploy/${TEMPLATE} > /tmp/x && cat HEAD:deploy/${TEMPLATE}`],
+    ["allow", `cat '/srv/app/${TEMPLATE}'`],
+    ["allow", `cat "$ROOT/deploy/.example.broker${ENV_FILE}"`],
+    ["allow", `cat "$D"/${TEMPLATE}`],
+    ["allow", `cat "$D"/"${TEMPLATE}"`],
+    ["allow", `cat \${D}/${TEMPLATE}`],
+    ["allow", `bash -c "cat ${TEMPLATE}"`],
+    ["allow", `bash -c "cat '${TEMPLATE}'"`],
+    ["allow", `cat ${TEMPLATE} > /tmp/x`],
+    ["allow", `cat ${TEMPLATE}>/tmp/x`],
+    ["allow", `echo "$(cat ${TEMPLATE})"`],
+    ["allow", `cat ${TEMPLATE} ${ENV_FILE}.example`],
+
+    ["deny", `cat ${TEMPLATE} ${ENV_FILE}`],
+    ["deny", `cp ${TEMPLATE} ${ENV_FILE}`],
+    ["deny", `cat ${TEMPLATE} ~/.aws/credentials`],
+    ["deny", `cat ${ENV_FILE}>${TEMPLATE}`],
+    ["deny", `cat {.example,}${ENV_FILE}`],
+    ["deny", `cat ${TEMPLATE},${ENV_FILE}`],
+    ["deny", `cat ${TEMPLATE}:${ENV_FILE}`],
+    ["deny", `cat ${TEMPLATE}*`],
+    ["deny", `cat .example.?${ENV_FILE}`],
+    ["deny", `cat ${TEMPLATE}/../${ENV_FILE}`],
+    ["deny", `cat ${TEMPLATE}'.local'`],
+    ["deny", `cat ${TEMPLATE}$X`],
+    ["deny", `cat $X${TEMPLATE}`],
+    ["deny", `cat ${ENV_FILE}#${TEMPLATE}`],
+    ["deny", `cat ${TEMPLATE}\\ ${ENV_FILE}`],
+    ["deny", `bash -c "cat ${TEMPLATE} ${ENV_FILE}"`],
+  ];
+
+  it.each(commands)("command guard %s: %s", async (want, command) => {
+    expect(await commandDecision(command)).toBe(want);
+  });
+
+  it("holds the same template pattern in both hooks", () => {
+    const [file, command] = [FILE_HOOK, CMD_HOOK].map((hook) =>
+      readFileSync(hook, "utf8").match(/^ENV_(SEG|MARK|TEMPLATE)\+?=.*$/gm) ?? [],
+    );
+    expect(file).toHaveLength(5);
+    expect(command).toEqual(file);
+  });
+
+  const fileRules = (settings(SETTINGS_JSON).permissions?.deny ?? []).flatMap((rule) => {
+    const glob = rule.match(/^(?:Read|Edit|Write)\((?:file_path=)?(.*)\)$/)?.[1];
+    return glob === undefined ? [] : [glob];
+  });
+  const globRegex = (glob: string) =>
+    new RegExp(
+      `^${glob.replace(/\*\*\/|\*\*|\*|[^*]/g, (part) =>
+        part === "**/" ? "(?:.*/)?" : part === "**" ? ".*" : part === "*" ? "[^/]*" : part.replace(/[\\^$.|?+()[\]{}]/, "\\$&"),
+      )}$`,
+    );
+
+  it("matches real env files with the permissions.deny file rules", () => {
+    expect(fileRules.some((glob) => globRegex(glob).test(`deploy/${ENV_FILE}.local`))).toBe(true);
+  });
+
+  it.each(TEMPLATE_NAMES)("matches no permissions.deny file rule: %s", (name) => {
+    expect(fileRules.filter((glob) => globRegex(glob).test(name))).toEqual([]);
+  });
+});
+
 const heredoc = (head: string, ...body: string[]) => [`${head} <<'EOF'`, ...body, "EOF"].join("\n");
 const DB_READ = "console.log(process.env.DATABASE_URL)";
 const PIPE_READ = "throw process.env.DATABASE_URL";

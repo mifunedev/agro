@@ -12,7 +12,13 @@ mapfile -t paths < <(jq -r '
 
 OPERATOR_PATH='(^|/)\.config(/|$)|(^|/)settings\.local\.json$'
 
-DENY_PATH='(^|/)\.env([^/]*)?$|[*?{,]\.env([^/[:alnum:]][^/]*)?$'
+ENV_SEG='([A-Za-z0-9_-]+|[*])'
+ENV_MARK='(example|sample|template)'
+ENV_TEMPLATE="[.]?${ENV_MARK}([.]${ENV_SEG})*[.]env"
+ENV_TEMPLATE+="|[.]?${ENV_SEG}([.]${ENV_SEG})*[.]${ENV_MARK}[.]env"
+ENV_TEMPLATE+="|([.]?${ENV_SEG}([.]${ENV_SEG})*)?[.]env([.]${ENV_SEG})*[.]${ENV_MARK}"
+
+DENY_PATH='(^|/)\.env([^/]*)?$|\.env([^/[:alnum:]][^/]*)?$'
 DENY_PATH+='|\.pem$'
 DENY_PATH+='|\.key$'
 DENY_PATH+='|\.cert$'
@@ -64,7 +70,7 @@ done
 for path in "${paths[@]}"; do
   if grep -qEi -- "$DENY_PATH" <<<"$path"; then
     base=$(basename -- "$path")
-    if grep -qiE '\.env' <<<"$base" && grep -qiE '(example|sample|template)' <<<"$base"; then
+    if grep -qEi -- "^(${ENV_TEMPLATE})\$" <<<"$base"; then
       continue
     fi
     emit deny "Secret-exposure guard (deny): refusing to access $path — matches a credential / secret file pattern (env file, private key, cert, cloud credentials, shell history, or similar). This mirrors the permissions.deny list in .claude/settings.json; it's enforced as a hook so it still blocks under bypassPermissions mode. If you genuinely need a specific non-secret value from this file, ask the user to paste only that value into the chat."
