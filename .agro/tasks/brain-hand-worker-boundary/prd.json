@@ -46,15 +46,17 @@
         "`evidence/replay.md` records the model, the text commit, and the cost."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed by the advisor at 84e75846: the operator approved the replay before it started, and the supervisor relayed the approval. 17 of 17 responses in decisions.json equal the raw records and match the oracles. sandbox-routing.test.ts passes in the full suite. Full suite in 2 shards: only the 7 baseline zsh failures. typecheck 0; build 0; link-providers --check 0; git diff --check 0. evidence/replay.md records the model, the text commit, and the CLI-reported cost of 13.8105 USD under a subscription login.",
       "dependsOn": [
         "US-001"
       ],
       "files": [
         ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json",
         ".agro/tasks/brain-hand-worker-boundary/evidence/"
-      ]
+      ],
+      "commit": "84e75846",
+      "rounds": 0
     }
   ],
   "pr": 1899
