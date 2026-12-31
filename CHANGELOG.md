@@ -47,6 +47,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 - Leave the worker view with `Down` and `Enter` in `/supervisor`, because `Left` can open a dialog that puts the session in the background ([#1885](https://github.com/mifunedev/agro/pull/1885)).
 - Stop the leaked log watcher processes of the Slack gateway, and restart the bridge on the first stale extension context error ([#1884](https://github.com/mifunedev/agro/pull/1884)).
+- Allow env templates such as `.example.env` by exact name in the secret guard, and deny each other env file, such as `broker.env` and `.env.example.local` ([#1907](https://github.com/mifunedev/agro/pull/1907)).
 - State the retarget step for stacked PRs in `/git`, and point the `/delegate` worker brief to the guard rule in `AGENTS.md` ([#1880](https://github.com/mifunedev/agro/pull/1880)).
 
 ## [0.58.0] - 2026-12-27

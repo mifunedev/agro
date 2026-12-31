@@ -12,8 +12,16 @@ mapfile -t paths < <(jq -r '
 
 OPERATOR_PATH='(^|/)\.config(/|$)|(^|/)settings\.local\.json$'
 
-DENY_PATH='(^|/)\.env([^/]*)?$|[*?{,]\.env([^/[:alnum:]][^/]*)?$'
-DENY_PATH+='|\.pem$'
+ENV_SEG='([A-Za-z0-9_-]+|[*])'
+ENV_MARK='(example|sample|template)'
+ENV_TEMPLATE="([.]?${ENV_MARK}|[.]${ENV_MARK}([.]${ENV_SEG})+)[.]env"
+ENV_TEMPLATE+="|[.]?${ENV_SEG}([.]${ENV_SEG})*[.]${ENV_MARK}[.]env"
+ENV_TEMPLATE+="|([.]?${ENV_SEG}([.]${ENV_SEG})*)?[.]env([.]${ENV_SEG})*[.]${ENV_MARK}"
+
+ENV_SOURCE='[A-Za-z0-9_*-][A-Za-z0-9_.*-]*[.](ts|tsx|mts|cts|js|jsx|mjs|cjs|go|py|rb|rs|java|php|md|mdx)'
+ENV_PATH='(^|/)\.env([^/]*)?$|\.env([^/[:alnum:]][^/]*)?$'
+
+DENY_PATH='\.pem$'
 DENY_PATH+='|\.key$'
 DENY_PATH+='|\.cert$'
 DENY_PATH+='|\.p12$'
@@ -56,18 +64,18 @@ emit() {
 
 for path in "${paths[@]}"; do
   if grep -qEi -- "$OPERATOR_PATH" <<<"$path"; then
-    emit deny "Operator-only path guard (deny): refusing to access $path — .config/ and settings.local.json hold operator-managed configuration and are off-limits to agents for both read and write. This is a deliberate policy, not a misconfiguration: do not retry via Bash, a subshell, a symlink, or a relative path. If you need a value from it, ask the operator to paste only that value into the chat."
+    emit deny "Operator-only path guard (deny): refusing to access ${path:0:500} — .config/ and settings.local.json hold operator-managed configuration and are off-limits to agents for both read and write. This is a deliberate policy, not a misconfiguration: do not retry via Bash, a subshell, a symlink, or a relative path. If you need a value from it, ask the operator to paste only that value into the chat."
     exit 0
   fi
 done
 
 for path in "${paths[@]}"; do
-  if grep -qEi -- "$DENY_PATH" <<<"$path"; then
-    base=$(basename -- "$path")
-    if grep -qiE '\.env' <<<"$base" && grep -qiE '(example|sample|template)' <<<"$base"; then
-      continue
-    fi
-    emit deny "Secret-exposure guard (deny): refusing to access $path — matches a credential / secret file pattern (env file, private key, cert, cloud credentials, shell history, or similar). This mirrors the permissions.deny list in .claude/settings.json; it's enforced as a hook so it still blocks under bypassPermissions mode. If you genuinely need a specific non-secret value from this file, ask the user to paste only that value into the chat."
+  if grep -qEi -- "(^|/)(${ENV_TEMPLATE})\$" <<<"$path"; then
+    continue
+  fi
+  if grep -qEi -- "$DENY_PATH" <<<"$path" ||
+    { grep -qEi -- "$ENV_PATH" <<<"$path" && ! grep -qEi -- "(^|/)${ENV_SOURCE}\$" <<<"$path"; }; then
+    emit deny "Secret-exposure guard (deny): refusing to access ${path:0:500} — matches a credential / secret file pattern (env file, private key, cert, cloud credentials, shell history, or similar). This mirrors the permissions.deny list in .claude/settings.json; it's enforced as a hook so it still blocks under bypassPermissions mode. If you genuinely need a specific non-secret value from this file, ask the user to paste only that value into the chat."
     exit 0
   fi
 done
