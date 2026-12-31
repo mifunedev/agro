@@ -37,6 +37,7 @@ import {
 } from "./commands/lifecycle.js";
 import { isRetiredVerb, retiredVerbRefusal } from "./retired-verbs.js";
 import { EGRESS_LOG_LINES, EGRESS_LOG_PATH, runEgress } from "./commands/egress.js";
+import { runAccess } from "./commands/access.js";
 import { runApp } from "./commands/app.js";
 import { runAuth } from "./commands/auth.js";
 import { runDomain } from "./commands/domain.js";
@@ -75,6 +76,7 @@ import {
 import { AGRO_VERSION as VERSION } from "./lib/version.js";
 import {
   AGRO_COMMANDS,
+  ACCESS_VERBS,
   APP_VERBS,
   CONFIG_VERBS,
   DOMAIN_VERBS,
@@ -147,6 +149,7 @@ Usage:
   ${bin} auth <args...>         Sign in to agro-console (login|status|logout|token)
   ${bin} app <args...>          Manage the apps of a console node (${APP_VERBS.join("|")})
   ${bin} domain <args...>       Manage the custom domains of a console app (${DOMAIN_VERBS.join("|")})
+  ${bin} access <args...>       Read one issue through the access service (${ACCESS_VERBS.join("|")})
   ${bin} harness <args...>      Install and inspect agent CLI harnesses
   ${bin} tool <args...>         Install and inspect sandbox tooling
   ${bin} gateway <args...>      Manage a messaging client session (pi [--headless]|hermes|openclaw|status)
@@ -1379,6 +1382,8 @@ async function main(argv: string[]): Promise<number> {
   if (first === "app") return await runApp(argv.slice(1), stdio(), {}, bin);
 
   if (first === "domain") return await runDomain(argv.slice(1), stdio(), {}, bin);
+
+  if (first === "access") return await runAccess(argv.slice(1), stdio(), {}, bin);
 
   if (first === "workspace") {
     const a = parsedArgs(parseWorkspaceArgs(argv.slice(1), bin), () => printWorkspaceHelp(bin));

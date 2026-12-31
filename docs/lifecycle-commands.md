@@ -102,6 +102,7 @@ default.
 | `agro node list [--provider console\|exedev\|docker] [--all] [--json]` · `agro node create [--name <name>] [--spec <spec>] [--profile base\|hand\|brain] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes\|off\|default>] [--json] [--project <owner>/<repo> \| --clone <owner>/<repo>] [--desc "<text>"]` · `agro node create --provider docker [--name <name>] [--spec <spec>] [--profile base\|hand\|brain] [--cpus <n>] [--memory <size>] [--project <owner>/<repo> \| --clone <owner>/<repo>] [--desc "<text>"] [--volume <volume\|absolute path>] [--allow-host-home] [--harness <id>]` · `agro node describe <hand> "<text>"` · `agro node exec <hand> [--project <owner>/<repo>] -- <command...>` · `agro node fetch <hand> --project <owner>/<repo>` · `agro node fork <hand> [--spec <spec>] [--name <name>]` · `agro node fork <hand> --provider docker [--spec <spec>] [--cpus <n>] [--memory <size>] [--name <name>]` · `agro node recreate <hand> [--discard-container-changes] [--profile brain]` · `agro node update <hand> [--json]` · `agro node pause\|resume <hand>` · `agro node check [--ssh-key <uuid>]...` · `agro node lifecycle <hand> [--idle-timeout <minutes\|off\|default>] [--json]` · `--provider console\|exedev\|docker` · `--operator` | create and manage docker nodes, hands, and console VMs, and move projects to them over SSH — see below |
 | `agro app create [<app>] --node <node> --port <port>` · `agro app list --node <node>` · `agro app publish\|unpublish\|delete [<app>] --node <node>` · `agro app promote [<app>] --node <node> --to <fork>` · `--operator` · `--json` | manage the apps of a console node — see below |
 | `agro domain add <domain> --node <node> [--app <app>]` · `agro domain list --node <node>` · `agro domain verify\|remove <domain> --node <node>` · `--operator` · `--json` | manage the custom domains of a console app — see below |
+| `agro access issue <number> [--json]` | read one issue through the access service — see below |
 | `agro --help` · `agro --version` | usage and version |
 
 `agro <verb> -- <args>` forwards extra arguments to `docker compose`, e.g.
@@ -1765,6 +1766,32 @@ agro app promote web --node 4 --to 7 --operator
   `promote` prints the URL that it read before the promotion.
 - If a write has a network failure, the result is unknown. Run the `list` verb
   to read the state.
+
+## Issue read: `agro access`
+
+`agro access issue <number>` reads one issue through the access service. The
+command sends only the operation and the issue number. The access service
+selects the repository. The command takes no repository, URL, or access token.
+
+The access channel is not available yet. Until a release adds the channel, each
+valid read exits `4` and prints `this node has no access channel`.
+
+`<number>` is an integer from 1 to 2147483647, without a sign or a leading
+zero. The output is one line with the number, the state, and the title.
+`--json` prints one JSON object with `number`, `title`, and `state`. In the
+one-line output, the command prints control, line-separator, and bidirectional
+characters in the title as `\uXXXX`. To get the exact title, parse the `--json`
+output.
+
+| Exit | Meaning |
+|---|---|
+| `0` | The issue is on stdout. |
+| `2` | The input is invalid. The command sent no request. |
+| `3` | The access service denied the read. |
+| `4` | The access service is unavailable, or its answer is invalid. |
+
+A failure prints one fixed message on stderr and nothing on stdout. The message
+contains no text from the access service.
 
 ## Langfuse tracing: `agro config langfuse` and `agro langfuse`
 
