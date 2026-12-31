@@ -75,12 +75,13 @@ exact file name. The marker is `example`, `sample`, or `template`. The forms are
   `<name>.env.example`.
 
 The hooks deny each other env file name, such as `broker.env`,
-`.env.example.local`, and `.example.env.bak`. The hooks also deny a brace list.
-Write each template name in full. A template in a command does not exempt
-another secret path in the same command. `deny-env-dump.sh` needs `perl` to
-recognize a template. Without `perl`, the hook denies template reads.
-`deny-secret-paths.sh` allows a source or doc file such as `jest.env.js`. The `Read` rule `**/.env*` in
-`permissions.deny` also matches `.env.example`, so prefer the name `.example.env`.
+`.env.example.local`, and `.example.env.bak`. The hooks also deny a brace list
+in the file name. Write each template name in full. A template in a command does
+not exempt another secret path in the same command. `deny-env-dump.sh` needs
+`perl` to recognize a template. Without `perl`, the hook denies template reads.
+`deny-secret-paths.sh` allows a source or doc file such as `jest.env.js`. The
+`Read` rule `**/.env*` in `permissions.deny` also matches `.env.example`, so
+prefer the name `.example.env`.
 
 Wiring:
 
