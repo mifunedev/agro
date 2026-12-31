@@ -19,7 +19,7 @@ Use `agro` for lifecycle operations; each script's callers determine its executi
 | `registry-portability.sh`, `registry-portability.md` | Portable-skill lint and its exception list. |
 | `cli-first-install-smoke.sh`, `hermes-install-smoke.sh` | Installer smoke checks. |
 | `migrate-harness-yaml.sh` | Legacy configuration migration. |
-| `__tests__/` | Script tests. |
+| `__tests__/` | Script tests. `pnpm run eval:routing` grades the [routing replay](https://github.com/mifunedev/agro/blob/main/docs/contributing.md#routing-replay). |
 
 Source references:
 [Python provisioning](https://github.com/mifunedev/agro/blob/main/docs/sandbox-python.md),

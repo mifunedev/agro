@@ -47,7 +47,7 @@ status.
 | Escalate | Do not escalate |
 |---|---|
 | A guard, cap, or permission refuses and only the operator can lift it | A task finished, or the task makes normal progress |
-| An action needs consent the session cannot give — restart infrastructure, spend budget, publish externally, change identity | A problem the session can fix, retry, or route around itself |
+| An action needs consent the session cannot give — restart infrastructure, incur [live spend](../delegate/SKILL.md#task-lifecycle), publish externally, change identity | A problem the session can fix, retry, or route around itself |
 | A finding will rot unseen before the next run | A finding already sits where the operator will see it |
 
 The script requires `--needs` because an escalation must name a human decision.
