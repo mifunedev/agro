@@ -1,7 +1,7 @@
 # Round 3: real run of the migration page on scratch-r1
 
-Result: the step 6 command made the node `scratch-r1-n`. The operator has not yet run the step 6
-check. Step 7 and the restore have no run yet.
+Result: steps 1 to 7 are complete for the kept volume. Step 7 found no missing, changed, or added
+line. The restore has no run yet, because the operator has not approved it.
 
 The line ranges refer to `docs/node-migration.md` at commit `b7c682c8`, unless a row names another
 commit.
@@ -72,7 +72,12 @@ The worker ran one page block in each command, with the setup block in front. Th
 | 1, Memory budget | 297-307 at `37775735` | worker | pass, 2661 MiB. The block ran late, see below. |
 | 6, Command, second attempt | 552-554 at `37775735` | worker | pass, exit status 0, with `--cpus 1 --memory 1g` |
 | 6, Update | 559-561 at `37775735` | nobody | not run. Step 1 found no `agro` in the home, so the block does not apply. |
-| 6, Check | 565-569 at `37775735` | nobody | not run, reserved for the operator |
+| 6, Check | 565-569 at `37775735` | operator | pass. Run by the operator on the Docker host against the same Docker daemon, not in scratch-nhm-host. Output: `mifune`, `/home/mifune`, `/home/mifune`. |
+| 7, Content list | 584-588 at `37775735` | worker | pass, exit status 0, first run |
+| 7, Meta list | 590-594 at `37775735` | worker | pass, exit status 0, first run |
+| 7, Missing or changed | 598-602 at `37775735` | worker | pass, 0 content lines and 0 meta lines |
+| 7, Added or changed | 606-610 at `37775735` | worker | pass, no output, thus 0 lines in each folder |
+| 7, Old home, two lists and the check | 626-630, 632-637, and 641-644 at `37775735` | nobody | skipped: the blocks apply only to a host folder |
 
 The operator output of lines 460-464:
 
@@ -161,6 +166,9 @@ extends the result to the volume.
 The symlinks before the move are `abs-link -> /home/sandbox/hl-a`,
 `rel-link -> marker dir/with space.txt`, `dangling -> nowhere`, and `harness/link -> README.md`.
 
+After the move, the step 7 lists show the same SHA-256 for each of the 13 marker files and the same
+target for each of the four symlinks.
+
 ## Commands outside the page
 
 1. In an earlier session part, the worker made the checkout with its markers, installed
@@ -174,6 +182,8 @@ The symlinks before the move are `abs-link -> /home/sandbox/hl-a`,
    networks, the host memory, and the memory limits. `grep` and `sed` read the source of the CLI check.
 6. After the memory budget block, `docker info` and `docker inspect --format` read the values for the
    arithmetic check. After the second create command, `docker ps` read the state.
+7. After step 7, `grep` read the 13 marker lines from `after.content` and the four symlink lines from
+   `after.meta`. `docker inspect --format` and `docker ps` read the state and the mount of `scratch-r1-n`.
 
 ## Findings
 
@@ -184,6 +194,7 @@ The symlinks before the move are `abs-link -> /home/sandbox/hl-a`,
   step 5 removed the old container.
 - If the old sandbox has the label `agro.hand=1`, the memory budget block counts its limit. For the kept
   volume, step 5 removes that container, so step 6 has more memory than the block prints.
+- Step 7 found no difference. This run thus used no row of the table of permitted differences.
 
 ## State after the stop
 
@@ -191,7 +202,7 @@ The symlinks before the move are `abs-link -> /home/sandbox/hl-a`,
 - The volume `scratch-r1_workspace` holds the old home and a verified copy of the checkout. The
   network `scratch-r1_default` also stays.
 - The backup folder holds the verified archive, two copies of the registry entry, the container file
-  system, and the two restore files.
+  system, the two restore files, and the lists of step 7.
 - The checkout folder on the host stays.
-- The node `scratch-r1-n` runs with the image `ghcr.io/mifunedev/mifunetu:0.58.0` and uses the volume
-  `scratch-r1_workspace`.
+- The node `scratch-r1-n` runs with the image `ghcr.io/mifunedev/mifunetu:0.58.0` and mounts the volume
+  `scratch-r1_workspace` at `/home/mifune`.
