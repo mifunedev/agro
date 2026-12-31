@@ -13,7 +13,9 @@
 
 A brain is an AGRO node that holds the operator's projects and history.
 A hand is a node that a brain creates and manages through the node verbs.
-The hand serves the dev environment and runs build and test. The brain keeps the history.
+Advisors and coding workers edit and commit in a checkout or worktree on the brain. The workers are native subagents. The advisor pushes the commits to `hand-<node>`.
+A hand runs only dev servers, builds, tests, and browser checks. Never start a coding agent on a hand. A hand needs no coding-harness login.
+For the dispatch pattern, see [`/delegate` § Brain and hand](../../delegate/SKILL.md#brain-and-hand).
 A docker base is a docker node that runs build and test. A console base is a hand without the `agro` CLI; it keeps sshd. Create a base only on operator request.
 Choose a node for more CPU, memory, or disk, isolated parallel work, or potentially damaging commands.
 For application runs, follow the default order in [Select where work runs](../SKILL.md#select-where-work-runs). These steps support steps 2 and 3:
@@ -57,7 +59,7 @@ These operator requests select this route:
 - "Destroy hand sbx-dev-001 — it's task-owned and accepted."
 
 The node verbs own this route: node selection, SSH transport, and git movement between the brain and the node.
-The node is the isolation boundary. Application work runs directly in `projects/<owner>/<repo>` on the node.
+The node is the isolation boundary. Application commands run directly in `projects/<owner>/<repo>` on the node.
 
 The validation driver's `console` adapter also uses the node verbs, with `--provider console --operator` and the `agro auth login` credentials.
 The adapter calls `agro node check`, `agro node create --json`, `agro node list --json`, and `agro node destroy <id> --provider console --operator --yes`.
@@ -145,12 +147,16 @@ Write a console node index without `#`; an unquoted `#7` starts a shell comment.
    Use the same form for application work, such as tests, builds, and installs.
    Keep interactive processes in Herdr and headless gateways/tunnels in named tmux sessions.
 
-3. Commit the result on the node with `agro node exec` before fetching.
+3. Commit on the node only files that a command generated there, for example a lockfile or a snapshot.
+   Make each other edit on the brain.
+   If the node has generated files to keep, commit the generated files with `agro node exec` before fetching. Otherwise, skip this step.
    Fetch transfers commits, not uncommitted workspace changes:
 
    ```bash
    agro node fetch <node> --project <owner>/<repo>
    ```
+
+   Merge the fetched commit into the branch on the brain before the next push, because the node otherwise rejects the push.
 
 ### Select the home of a docker node
 
@@ -202,7 +208,7 @@ For an existing node, such as an enrolled exe.dev VM or an existing console or d
    GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=accept-new -o HostKeyAlias=<vm>" git -C <harness-root>/projects/<owner>/<repo> push hand-<vm> HEAD
    ```
 
-4. Continue with `agro node exec <node> --project <owner>/<repo> -- <command>`, the commit, and `agro node fetch`.
+4. Continue with `agro node exec <node> --project <owner>/<repo> -- <command>`. For files that a command generated on the node, do step 3 of [Execute](#execute).
 
 ### Clone on the node
 

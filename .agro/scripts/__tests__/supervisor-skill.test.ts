@@ -183,6 +183,20 @@ function subsection(parentHeading: string, childHeading: string): string {
   return new RegExp(`^### ${escapedChild}\\n([\\s\\S]*?)(?=^### |$(?![\\s\\S]))`, "m").exec(parent)?.[1] ?? "";
 }
 
+describe("supervisor brief template", () => {
+  const section = subsection("Duty 2 — brief the advisor", "The brief template");
+
+  it("separates the brain edit checkout from the hand verification role", () => {
+    const flat = section.replace(/\s+/g, " ");
+    expect(flat).toContain("If the brief names a hand, include the role block below. The block states the brain edit checkout and the hand verification role separately.");
+    const blocks = [...section.matchAll(/^```text\n([\s\S]*?)^```$/gm)].map((match) => match[1].replace(/\s+/g, " "));
+    const block = blocks.find((text) => text.includes("Verification hand: <node>."));
+    expect(block).toContain("Edit checkout (brain): <absolute path>.");
+    expect(block).toContain("The hand runs only dev servers, builds, tests, and browser checks.");
+    expect(block).toContain("Start no coding agent on the hand.");
+  });
+});
+
 describe("supervisor default advisor workflow", () => {
   const section = subsection("Duty 2 — brief the advisor", "Default advisor workflow");
 

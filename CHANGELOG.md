@@ -26,6 +26,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 - Execute a `/recover` recovery in Herdr only on an explicit operator request, never when the old session runs or two sessions match ([#1889](https://github.com/mifunedev/agro/pull/1889)).
 - Run `/state-machines` before `/delegate` in the default advisor workflow when a plan changes a risky lifecycle ([#1891](https://github.com/mifunedev/agro/pull/1891)).
 - Read the operator statement for a dedicated VM from `/etc/agro/dedicated-vm` in `/supervisor`, so the operator records it one time per machine; on an existing dedicated VM, create the file before the next supervised launch or restart of an advisor ([#1896](https://github.com/mifunedev/agro/issues/1896)).
+- Keep advisors and coding workers on the brain, and limit a hand to dev servers, builds, tests, and browser checks ([#1899](https://github.com/mifunedev/agro/pull/1899)).
 
 ### Removed
 

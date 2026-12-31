@@ -51,6 +51,7 @@ A node has one profile. `base`, `hand`, and `brain` are the docker and console p
 | `hand` | Serves the dev environment, for example `pnpm dev`. Runs build and test. | Yes |
 | `brain` | Holds the Docker socket, the projects, and the history. Creates and manages the other nodes. | Yes |
 
+- Advisors and coding workers edit and commit in a checkout or worktree on the brain. The advisor pushes the commits to `hand-<node>`. A hand runs only dev servers, builds, tests, and browser checks. Never start a coding agent on a hand, for example `claude -p` or a tmux worker wrapper. A hand needs no coding-harness login. For the dispatch pattern, see [`/delegate` § Brain and hand](../delegate/SKILL.md#brain-and-hand).
 - Destroy a hand with `agro node destroy <name> --provider <provider> --yes`.
   An agent never passes `--yes` for a brain: `--yes` skips the typed brain name, and the destroy deletes the brain home volume.
 - Only the host creates, recreates, or destroys a brain. To destroy a brain, the operator runs `agro node destroy <brain> --provider docker` on the host and types the brain name.
