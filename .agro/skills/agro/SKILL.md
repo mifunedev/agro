@@ -23,8 +23,7 @@ license: MIT
 ## Shared safety
 
 - Use `agro` as the control interface, not as a provider name.
-- Keep provider, runtime, and profile separate. A node is a resource,
-  not another provider. The `hands` route serves console, exe.dev, and docker nodes.
+- Keep provider, runtime, and profile separate. A node is a resource, not another provider. The `hands` route serves console, exe.dev, and docker nodes.
 - The host is the machine that runs `agro`, even on a remote VM.
   The host is the default place for work in `projects/<owner>/<repo>`. A build or a test of a project that a running hand holds runs on that hand.
 - Never build nested isolation inside the brain. Do not start an extra container or microVM on the brain to isolate one command.
