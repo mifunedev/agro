@@ -207,13 +207,11 @@ condition:
 docker ps -a --filter "volume=$HOME_SOURCE" --format '{{.Names}}'
 ```
 
-If `CHECKOUT` is not empty, also list the containers that use the checkout:
+**Check:** The block prints no name other than the name of the sandbox.
 
-```bash
-docker ps -a --filter "volume=$CHECKOUT" --format '{{.Names}}'
-```
-
-**Check:** Each block prints no name other than the name of the sandbox.
+If `CHECKOUT` is not empty, ask the operator to confirm that no other container uses the checkout.
+On Docker Desktop, the `volume` filter of `docker ps` does not find a bind mount by its host path.
+Continue only after the operator confirms.
 
 ### Target and node name
 
@@ -455,7 +453,8 @@ jq -n --arg source "$CHECKOUT" --arg target "$OLD_HOME/harness" '{services: {san
 ```
 
 **Check:** The first block prints the image, and one line for each mount in the output of the second
-block. The filter hides each secret:
+block. For a home in a volume, the source in the home line is `workspace`, the Compose key of the
+volume `<sandbox>_workspace`. The filter hides each secret:
 
 ```bash
 (cd "$BACKUP/entry" && bash .agro/scripts/docker-compose.sh --extra-env-file "$BACKUP/compose.env" \
@@ -713,10 +712,12 @@ Use the setup block with the values from step 1. `$BACKUP/image` holds the image
      -f "$BACKUP/compose.json" up -d --no-build)
    ```
 
-   **Check:** The output shows `running` and each mount from the check in step 4:
+   **Check:** The output shows `running` and each mount from the check in step 4. For a home in a
+   volume, the home line is `volume <sandbox>_workspace <OLD_HOME>`. Another volume name is a stop
+   condition, because a new empty volume has the same destination:
 
    ```bash
-   docker inspect --format '{{.State.Status}}{{range .Mounts}}{{println}}{{.Destination}}{{end}}' "$NAME"
+   docker inspect --format '{{.State.Status}}{{range .Mounts}}{{println}}{{.Type}} {{.Name}} {{.Destination}}{{end}}' "$NAME"
    ```
 
    **Rollback:** `docker rm -f "$NAME"`. The command keeps the volume.
