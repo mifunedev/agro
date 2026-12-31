@@ -1,8 +1,8 @@
 # Manual review: opt-in routing replay
 
-Each output block shows the relevant lines of an observed run at commit `36dfcd39`.
-No step runs a replay agent. `pnpm run eval:routing` grades the recorded
-decisions in `decisions.json`.
+Each output block shows the relevant lines of an observed run at commit `51eb4e74`.
+No step runs a replay agent. `pnpm run eval:routing` also compares the record in
+`decisions.json` with the current instruction files.
 
 ## A. Clean tree
 
@@ -20,10 +20,11 @@ Location: the host, local, in the repository root.
 
    ```text
     Test Files  1 passed (1)
-         Tests  33 passed | 1 skipped (34)
+         Tests  34 passed | 1 skipped (35)
    ```
 
-   Exit status: 0. The skipped test is the observed replay.
+   Exit status: 0. The skipped test compares the record with the current instruction
+   files. The default run grades the recorded decisions against `cases.json`.
 
 2. Run the opt-in check:
 
@@ -37,7 +38,7 @@ Location: the host, local, in the repository root.
    > AGRO_ROUTING_REPLAY=1 vitest run .agro/scripts/__tests__/sandbox-routing.test.ts
 
     Test Files  1 passed (1)
-         Tests  34 passed (34)
+         Tests  35 passed (35)
    ```
 
    Exit status: 0.
@@ -72,7 +73,7 @@ Location: the host, local, in the repository root.
 
    ```text
     Test Files  1 passed (1)
-         Tests  33 passed | 1 skipped (34)
+         Tests  34 passed | 1 skipped (35)
    ```
 
    Exit status: 0.
@@ -90,7 +91,7 @@ Location: the host, local, in the repository root.
    Error: stale source: instructionSha256
 
     Test Files  1 failed (1)
-         Tests  1 failed | 33 passed (34)
+         Tests  1 failed | 34 passed (35)
 
     ELIFECYCLE  Command failed with exit code 1.
    ```
