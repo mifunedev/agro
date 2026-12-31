@@ -271,7 +271,11 @@ describe.concurrent("env template names", () => {
     ["allow", `cat ${TEMPLATE}>/tmp/x`],
     ["allow", `echo "$(cat ${TEMPLATE})"`],
     ["allow", `cat ${TEMPLATE} ${ENV_FILE}.example`],
+    ["allow", `cat ${TEMPLATE} | head -5`],
 
+    ["deny", `cat ${TEMPLATE} | sh ${ENV_FILE}`],
+    ["deny", `cat @(${TEMPLATE}|${ENV_FILE})`],
+    ["deny", `cat ${TEMPLATE} # ${ENV_FILE}`],
     ["deny", `cat ${TEMPLATE} ${ENV_FILE}`],
     ["deny", `cp ${TEMPLATE} ${ENV_FILE}`],
     ["deny", `cat ${TEMPLATE} ~/.aws/credentials`],

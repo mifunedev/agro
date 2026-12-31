@@ -339,14 +339,14 @@ exec_segment_cmd=$(mask_quoted_separators "$literal_cmd") || exec_segment_cmd=$l
 
 dump_cmd=$literal_cmd
 secret_path_cmd=$path_cmd
+untemplated_cmd=$path_cmd
 if command -v perl >/dev/null 2>&1; then
   unquoted_cmd=$(perl -pe 's{(\\.)|("(?:[^"\\]|\\.)*")|(\x27[^\x27]*\x27)}{my ($e, $d) = ($1, $2); defined $e ? $e : !defined $d ? "\x27\x27" : index($d, "\$(") >= 0 || index($d, "`") >= 0 ? $d : "\"\""}ge' <<<"$literal_cmd") || unquoted_cmd=$literal_cmd
   if ! grep -qE -- "$SHELL_RUNNER" <<<"$unquoted_cmd"; then
     dump_cmd=$unquoted_cmd
     secret_path_cmd=$(READ_WORDS=$READ_WORDS perl -pe 's{(\\.)|("(?:[^"\\]|\\.)*"|\x27[^\x27]*\x27)}{my ($e, $q) = ($1, $2); defined $e || index($q, "\$(") >= 0 || index($q, "`") >= 0 ? $e // $q : $q =~ s/\b(?:$ENV{READ_WORDS})\b/QUOTED_WORD/gir}ge' <<<"$path_cmd") || secret_path_cmd=$path_cmd
   fi
-  untemplated_cmd=$(ENV_TEMPLATE=$ENV_TEMPLATE perl -pe 's{(?<![^\s;&|<>()=:!`])(?:[^\s;&|<>()=:,\\#`]*/)?["\x27]?(?:$ENV{ENV_TEMPLATE})["\x27]*(?=[\s;&|<>():`]|$)}{ENV_TEMPLATE_FILE}gi' <<<"$secret_path_cmd") || untemplated_cmd=$secret_path_cmd
-  secret_path_cmd=$untemplated_cmd
+  untemplated_cmd=$(ENV_TEMPLATE=$ENV_TEMPLATE perl -pe 's{(?<![^\s;&|<>()=:!`])(?:[^\s;&|<>()=:,\\#`]*/)?["\x27]?(?:$ENV{ENV_TEMPLATE})["\x27]*(?=[\s;&|<>():`]|$)}{ENV_TEMPLATE_FILE}gi' <<<"$path_cmd") || untemplated_cmd=$path_cmd
 fi
 
 emit() {
@@ -383,7 +383,9 @@ elif grep -qEi -- "$DOCKER_INSPECT" <<<"$cmd"; then
 elif grep -qEi -- "$OPERATOR_PATH" <<<"$cmd"; then
   emit deny 'Operator-only path guard (deny): command references .config/ or settings.local.json, which hold operator-managed configuration and are off-limits to agents for both read and write. This is a deliberate policy, not a misconfiguration — do not retry a variant that spells the path differently, resolves it through a variable or symlink, or reaches it from a subshell. If you need a value from it, ask the operator to paste only that value into the chat. If you only need to mention the path in prose (commit message, PR body), pass it via a file (`git commit -F msg.txt`, `gh pr create --body-file body.md`) or a HEREDOC, which this guard strips.'
 elif grep -qEi -- "$SECRET_PATH_DENY" <<<"$secret_path_cmd"; then
-  emit deny 'Secret-exposure guard (deny): command reads a secret-laden file path (env file, private key, cert, cloud credentials, shell history, or similar). Mirrors the Read(...) deny list in .claude/settings.json so it still blocks under bypassPermissions. If you need a specific non-secret value from this file, ask the user to paste only that value into the chat.'
+  if grep -qEi -- "$SECRET_PATH" <<<"$untemplated_cmd"; then
+    emit deny 'Secret-exposure guard (deny): command reads a secret-laden file path (env file, private key, cert, cloud credentials, shell history, or similar). Mirrors the Read(...) deny list in .claude/settings.json so it still blocks under bypassPermissions. If you need a specific non-secret value from this file, ask the user to paste only that value into the chat.'
+  fi
 elif grep -qE -- "$ASK" <<<"$cmd"; then
   emit ask 'Secret-exposure guard (ask): command reads or echoes a specific variable / single env value whose contents may include a secret. Requires explicit user approval before running.'
 fi
