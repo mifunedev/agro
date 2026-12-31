@@ -59,6 +59,75 @@ assert an invariant over generated inputs, with [fast-check](https://fast-check.
 as the generator library. Run the full suite, including property tests, with
 `pnpm test` from the repo root.
 
+## Routing replay
+
+The routing replay starts 17 fresh agents, one for each case from R1 to R17. Each
+agent reads the instruction files and makes one routing decision. The agent does
+not execute the decision. The replay measures whether the instructions lead to the
+correct route, and the cost of that route in steps, tokens, and dollars. Use the
+replay to keep the correct path cheap.
+
+`pnpm test` and CI run the grader and schema tests and skip the observed replay.
+An edit to an instruction file thus does not require a replay.
+
+Run a new replay only in these cases:
+
+- A change is meant to alter a route, an owner, or the instructions that select them.
+- A change edits `.agro/scripts/__tests__/fixtures/sandbox-routing/cases.json`.
+- You compare the cost of two instruction versions.
+
+Do these steps from the repository root:
+
+1. Grade the recorded decisions. The command starts no agent:
+
+   ```bash
+   pnpm run eval:routing
+   ```
+
+   Exit code 0 means that the record matches the current files. The error
+   `stale source` means that the files changed after the record. If you do not need
+   a new record, stop here.
+2. Commit the instruction files and `cases.json`.
+3. Copy the driver `.agro/tasks/node-home-bind-mount/evidence/replay/replay.mts` to
+   `.agro/tasks/<slug>/evidence/replay/`.
+4. In the copy, change the `evidence` path and the `agentHandle` prefix to match the
+   new task.
+5. Set `REPLAY_SCRATCH` to an empty scratch directory:
+
+   ```bash
+   export REPLAY_SCRATCH=<scratch-directory>
+   ```
+
+6. Record the source hashes:
+
+   ```bash
+   node .agro/tasks/<slug>/evidence/replay/replay.mts freeze
+   ```
+
+7. Run the cases in ranges until R17. If the evidence file of a case exists, the driver
+   refuses to rerun the case:
+
+   ```bash
+   node .agro/tasks/<slug>/evidence/replay/replay.mts run 1 4
+   node .agro/tasks/<slug>/evidence/replay/replay.mts run 5 8
+   node .agro/tasks/<slug>/evidence/replay/replay.mts run 9 12
+   node .agro/tasks/<slug>/evidence/replay/replay.mts run 13 17
+   ```
+
+8. Build the record. The driver grades the decisions, then rewrites `decisions.json`:
+
+   ```bash
+   node .agro/tasks/<slug>/evidence/replay/replay.mts build
+   ```
+
+9. Run `pnpm run eval:routing` again. The command exits with code 0.
+10. Commit `decisions.json` and the evidence directory.
+
+With a subscription login, the replay is not live spend and needs no USD approval.
+The reported USD value is then an estimate. With a billed API key, the replay is
+live spend. [`/delegate`](../.agro/skills/delegate/SKILL.md#task-lifecycle) defines
+live spend.
+
 ## Branch names
 
 Name a branch `<prefix>/<issue#>-<short-desc>`. The prefix is `feat`, `bug`, or
