@@ -30,3 +30,15 @@ The transport, the Hand assignment and the pinned key (US-003). Grants, the repo
 ## Acceptance Criteria
 
 A fake service answers for issue 42 and the command prints number, title and state. Each invalid input stops before the service gets a request.
+
+## Lessons
+
+- **"Decimal number" did not explain the refusal of `4.2`.** An independent review of `a928c5931..654981f8` found no required fix and five optional ones. The help, the error and the docs now say "integer". Outcome: fixed in this PR.
+- **The docs did not say how the title is escaped.** The one-line output uses `\uXXXX`, and `--json` keeps the exact title. Outcome: fixed in this PR.
+- **The tests for invalid input did not check the reason.** A wrong message could pass. Each case now asserts its exact message. Outcome: fixed in this PR.
+- **The request was built two times.** The parser now takes the expected number. Outcome: fixed in this PR.
+- **Tag characters (U+E0000 to U+E007F) and zero-width characters in a title reach stdout.** They cannot control a terminal. The PRD does not require a filter, and an escape of all format characters breaks joined emoji. Outcome: dropped for this reason; US-006 selects the title that leaves the broker.
+- **`runAccess` has no time limit.** A channel that never settles would let Node exit 0 with no output. No channel exists today. Outcome: dropped here; the transport of US-003 must bound its own wait.
+- **A change of `SKILL.md` or `docs/lifecycle-commands.md` makes the routing replay stale.** The review ran before the replay, so one replay was enough. US-003 edits the same documents and needs one more replay. Outcome: dropped, a fact for the plan of US-003.
+- **The replay used native subagents.** `evidence/replay.md` gives the method and its limits. Outcome: dropped, recorded as a limit.
+- **The worker wrote the tests together with the code, not before it.** Outcome: dropped, a process observation.

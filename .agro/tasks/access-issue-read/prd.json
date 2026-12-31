@@ -23,9 +23,8 @@
         "docs/lifecycle-commands.md",
         "CHANGELOG.md"
       ],
-      "commit": "ee84ab3eebe13eaea574c71f78c44e4eca18a146"
+      "commit": "c98086c2fb5fb50783e09cdbf9a5cf83ebf4ce60"
     }
   ],
-  "pr": 1901,
-  "blocked": "Operator decision: approve one paid sandbox-routing replay (17 cases, cap 12 USD). US-001 must list the new command in .agro/skills/agro/SKILL.md, so the recorded replay is stale and CI stays red. Now, or once after US-003, which edits the same documents."
+  "pr": 1901
 }
