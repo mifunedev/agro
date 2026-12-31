@@ -1,7 +1,7 @@
 # Round 3: real run of the migration page on scratch-r1
 
 Result: steps 1 to 7 are complete for the kept volume. Step 7 found no missing, changed, or added
-line. The restore has no run yet, because the operator has not approved it.
+line. The operator approved the restore. Restore steps 1 to 4 are complete. Restore step 5 has no run yet.
 
 The line ranges refer to `docs/node-migration.md` at commit `b7c682c8`, unless a row names another
 commit.
@@ -78,6 +78,17 @@ The worker ran one page block in each command, with the setup block in front. Th
 | 7, Missing or changed | 598-602 at `37775735` | worker | pass, 0 content lines and 0 meta lines |
 | 7, Added or changed | 606-610 at `37775735` | worker | pass, no output, thus 0 lines in each folder |
 | 7, Old home, two lists and the check | 626-630, 632-637, and 641-644 at `37775735` | nobody | skipped: the blocks apply only to a host folder |
+| Restore 1, Command | 667-669 at `37775735` | worker | pass, removed `scratch-r1-n` |
+| Restore 1, Check | 673-675 at `37775735` | worker | pass, no output |
+| Restore 2, Command | 681-684 at `37775735` | worker | pass, exit status 0 |
+| Restore 2, Check | 688-690 at `37775735` | worker | pass, `state saved` |
+| Restore 3, Command | 696-699 at `37775735` | worker | pass, exit status 0 |
+| Restore 3, Content list | 703-707 at `37775735` | worker | pass, exit status 0 |
+| Restore 3, Meta list | 709-713 at `37775735` | worker | pass, exit status 0 |
+| Restore 3, Check | 717-720 at `37775735` | worker | pass, only `comparison complete` |
+| Restore 4, Command | 726-728 at `37775735` | worker | pass, exit status 0 |
+| Restore 4, Check | 730 at `37775735` | worker | pass, exit status 0 |
+| Restore 5, Command and Check | 736-739 and 745-747 at `37775735` | nobody | not run |
 
 The operator output of lines 460-464:
 
@@ -169,6 +180,28 @@ The symlinks before the move are `abs-link -> /home/sandbox/hl-a`,
 After the move, the step 7 lists show the same SHA-256 for each of the 13 marker files and the same
 target for each of the four symlinks.
 
+## Restore test
+
+The operator approved the restore of `scratch-r1`. Before restore step 1, the worker made three changes in
+`scratch-r1-n`, in `/home/mifune`:
+
+```bash
+printf 'changed in the node\n' | docker exec -i --user mifune --workdir /home/mifune scratch-r1-n tee "marker dir/with space.txt"
+docker exec --user mifune --workdir /home/mifune scratch-r1-n rm harness/run-me
+printf 'added in the node\n' | docker exec -i --user mifune --workdir /home/mifune scratch-r1-n tee "marker dir/added-in-node.txt"
+```
+
+| File | In the node, before the restore | After restore step 3 |
+|---|---|---|
+| `marker dir/with space.txt` | changed, `38c993060a9128094098ff5009146d29b51fbf135464db1c8d4220dbf6dff314` | original, `87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7` |
+| `harness/run-me` | absent | original, `299001868fb8c02fd431c336c6d058f5558c5dff5b5af5e6fe04b870a6a9cbba`, mode 755 |
+| `marker dir/added-in-node.txt` | `3ce400c3a400a6dda50d6f334688a40e234f46ca89ca52e353f353b35ef0f6eb` | still there, same SHA-256 |
+
+The other 11 marker files have the same SHA-256 as in the table of markers. The four symlinks have the
+same targets, and each file of the two hard link pairs has the link count 2. The listing of `node-home.tar`
+contains `marker dir/added-in-node.txt` and does not contain `harness/run-me`. The archive thus holds the
+state of the node before the restore.
+
 ## Commands outside the page
 
 1. In an earlier session part, the worker made the checkout with its markers, installed
@@ -184,6 +217,11 @@ target for each of the four symlinks.
    arithmetic check. After the second create command, `docker ps` read the state.
 7. After step 7, `grep` read the 13 marker lines from `after.content` and the four symlink lines from
    `after.meta`. `docker inspect --format` and `docker ps` read the state and the mount of `scratch-r1-n`.
+8. Before restore step 1, the three changes of the restore test ran. `sha256sum` and `ls` in the node then
+   read the three files.
+9. After restore step 4, `grep` read the marker lines from `restored.content` and `restored.meta`, and
+   from the `tar -tf` listing of `node-home.tar`. `docker ps`, `docker volume ls`, `docker network ls`, and
+   `ls` read the state.
 
 ## Findings
 
@@ -198,11 +236,10 @@ target for each of the four symlinks.
 
 ## State after the stop
 
-- Step 5 removed the container `scratch-r1`. The rollback is the restore section of the page.
-- The volume `scratch-r1_workspace` holds the old home and a verified copy of the checkout. The
-  network `scratch-r1_default` also stays.
-- The backup folder holds the verified archive, two copies of the registry entry, the container file
-  system, the two restore files, and the lists of step 7.
+- Neither the container `scratch-r1` nor the node `scratch-r1-n` exists. Restore step 5 starts `scratch-r1`.
+- The volume `scratch-r1_workspace` holds each old file, the copy of the checkout, and the added test
+  file. The network `scratch-r1_default` also stays.
+- The registry entry of `scratch-r1` is in its old place again.
+- The backup folder holds the verified archive, one copy of the registry entry, the container file
+  system, the two restore files, `node-home.tar`, and the lists of step 7 and restore step 3.
 - The checkout folder on the host stays.
-- The node `scratch-r1-n` runs with the image `ghcr.io/mifunedev/mifunetu:0.58.0` and mounts the volume
-  `scratch-r1_workspace` at `/home/mifune`.
