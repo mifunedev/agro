@@ -99,3 +99,17 @@ N/A. The change holds no state.
 - [ ] CI is green, and the PR is ready for review.
 
 ## Lessons
+
+- **A push recipe for the main checkout fails for a worktree.** The advisor review reproduced two gaps in scratch repositories. The linked recipe pushed the HEAD of the main checkout. A push of a new branch did not change the HEAD of the node. Outcome: fixed in this PR, in `bae40c43`.
+- **A hand must verify the integrated task branch.** The code review reproduced the gap with two parallel stories. Each story passed alone, and the hand never had both stories. Outcome: fixed in this PR, in `90a2d329`.
+- **The pattern had no rule for a rejected push and no install step.** The code review found both gaps. Outcome: fixed in this PR, in `90a2d329`.
+- **`/improve` § Where to run starts an agent session on a hand.** The code review found the conflict with the new rule. The advisor asked the operator for the edit, and the approval covered only US-002. Outcome: dropped, because the file is outside the contract. The final report repeats the question.
+- **`docs/lifecycle-commands.md` tells the reader to commit the result on the hand before a fetch.** The code review found the conflict with `node.md`. The advisor asked the operator for the edit, and the approval covered only US-002. Outcome: dropped, because the file is outside the contract. A later edit makes the routing record stale again.
+- **Simplify found repeated rule text and brittle assertions.** Outcome: fixed in this PR, in `90a2d329`. Dropped: a move of the worktree push rule into `node.md`, because existing tests pin the paths there.
+- **The security check has no finding.** The change adds no secret, no permission, and no executable code outside the tests. Outcome: dropped, because no change is necessary.
+- **An edit of the two `/agro` files needs a routing replay.** The brief did not name the replay. The plan found it. Outcome: fixed in this PR. The operator approved one replay, and 17 of 17 cases match.
+- **The replay ran through `claude -p` on the brain.** The approval named native subagents. The existing driver gives each case a fresh, read-only context and checks the model. The CLI used the subscription login. Outcome: dropped, because no change is necessary.
+- **Acceptance ran in the task worktree, not in the main checkout.** This task does not own the tracked `agro.json` change in the main checkout. Outcome: dropped, because CI also checks the branch in a clean checkout.
+- **`slack-lock.test.ts` failed two times under two parallel shards.** One case had a timeout on SIGINT. One case read the PID file before the write on SIGTERM. The file passed 3 of 3 runs alone after each failure, and the last full run passed. Outcome: dropped, because the failure is a test flake.
+- **Seven `herdr-default.test.ts` cases fail on this VM.** The VM has no `zsh`. The baseline has the same failures, and CI installs `zsh`. Outcome: dropped, because the cause is the VM.
+- **Guard block, secret-exposure guard, advisor.** The guard denied a setup script that read an issue number from the environment. Nothing ran. The advisor wrote the step again with `jq` arguments and no environment read. No session read a secret. Outcome: dropped, because no change is necessary.
