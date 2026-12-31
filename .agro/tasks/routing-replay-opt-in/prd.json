@@ -43,7 +43,7 @@
         "Typecheck passes."
       ],
       "priority": 2,
-      "passes": true,
+      "passes": false,
       "notes": "Executed on the task branch: vitest sandbox-routing exit 0, 33 passed and 1 skipped; pnpm run eval:routing exit 0, 34 passed; with an added newline in docs/lifecycle-commands.md the default run exit 0 and eval:routing exit 1 with stale source: instructionSha256, then restored; no diff in fixtures, helper, or hashed files; typecheck exit 0; ste-check on contributing.md and scripts README exit 0. Worker-executed: the new unit test failed before the script existed. Reasoned from the diff: docs section content, README pointer, 2 changelog lines. The docs steps for freeze, run, and build match the driver source; no replay ran. Round 1 repair (simplify and security pass): the docs section now gates the run on the credential in use, names Node 24, uses one run command, and gives the recovery steps. Executed: ste-check exit 0; eval:routing 34 passed; docs and sandbox-routing tests exit 0.",
       "dependsOn": [],
       "files": [
@@ -54,7 +54,7 @@
         "CHANGELOG.md"
       ],
       "commit": "f2bbf15f422a27b75a4768c4ece6666e19ffa861",
-      "rounds": 1
+      "rounds": 2
     },
     {
       "id": "US-003",
@@ -66,7 +66,7 @@
         "`git status --porcelain docs/lifecycle-commands.md` prints nothing after the story."
       ],
       "priority": 3,
-      "passes": true,
+      "passes": false,
       "notes": "Executed: the advisor ran the same clean and changed-file runs for US-002, and the results match the transcript (exit 0, 0, 0, 1, then a clean status); ste-check exit 0; git status --porcelain docs/lifecycle-commands.md prints nothing.",
       "dependsOn": [
         "US-001",
@@ -75,7 +75,8 @@
       "files": [
         ".agro/tasks/routing-replay-opt-in/evidence/manual-review.md"
       ],
-      "commit": "57a6ea071044533a40f542afb24b5e22916de7f9"
+      "commit": "57a6ea071044533a40f542afb24b5e22916de7f9",
+      "rounds": 1
     }
   ],
   "pr": 1903

@@ -3,7 +3,7 @@
 The advisor ran the baseline in the task worktree at the plan commit, on top of `87f3c325`.
 
 - `pnpm run typecheck`: exit 0.
-- `pnpm test`: exit 1. 7 tests failed, 5575 passed, and 13 were skipped.
+- `pnpm test`: exit 1. The run had 7 failures, 5575 passes, and 13 skips.
 
 The 7 failures are all in `.agro/scripts/__tests__/herdr-default.test.ts`, in the group `Pi clipboard defaults in the canonical zshrc`:
 
