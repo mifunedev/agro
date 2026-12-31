@@ -4,6 +4,7 @@
   "branchName": "bug/1906-secret-guard-templates",
   "description": "The secret guard allows only exact env template names and denies each real env file.",
   "review": true,
+  "pr": 1907,
   "userStories": [
     {
       "id": "US-001",
