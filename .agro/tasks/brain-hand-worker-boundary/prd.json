@@ -57,6 +57,5 @@
       ]
     }
   ],
-  "pr": 1899,
-  "blocked": "US-002 needs operator decisions before one paid replay. (1) Approve one replay of the 17 routing cases on claude-opus-5-5 with a cap of 15 USD? The last replay cost 13.63 USD. Without it, sandbox-routing.test.ts fails and CI stays red. (2) docs/lifecycle-commands.md line 918 says to commit the result on the hand before a fetch, which conflicts with the new rule. The file is hashed, so a later edit needs another replay. Approve this one-line edit before the replay? (3) .agro/skills/improve/SKILL.md section Where to run starts an agent session on a hand, which conflicts with the new rule. Approve the limit of /improve to the brain or the local harness? The file is not hashed."
+  "pr": 1899
 }
