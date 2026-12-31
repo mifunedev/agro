@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "bug/1906-secret-guard-templates",
+  "description": "The secret guard allows only exact env template names and denies each real env file.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Allow env templates by exact name and deny each real env file",
+      "description": "As an operator, I want the secret guard to recognize an env template by its exact name so that agents can edit the tracked templates and can never open a real env file.",
+      "acceptanceCriteria": [
+        "`deny-secret-paths.sh` allows Read, Edit, and Write of `.example.env`, `deploy/vps/infra/.example.env`, `deploy/.example.broker.env`, `deploy/.example.connector.env`, `.env.example`, and `.env.local.example`.",
+        "`deny-env-dump.sh` allows `cat`, `grep`, `sed -i`, `cp` to a non-env path, `git diff`, `git add`, and `git show` of the same names, with quotes, an absolute path, a `$VAR/` directory, a `<rev>:` prefix, or a redirect after the name.",
+        "Both hooks deny `.env`, `.env.local`, `.env.production`, `.broker.env`, `.connector.env`, `broker.env`, `prod.env`, `.local.env`, `.env.example.local`, `.env.example.bak`, `.example.env.local`, `.example.env.bak`, `.env.template-prod`, `.myexample.env`, and `.example/.env`.",
+        "`deny-env-dump.sh` denies a command that names a template and a real secret path: `cat .example.env .env`, `cp .example.env .env`, `cat .example.env ~/.aws/credentials`, `cat .env>.example.env`, `cat {.example,}.env`, and `cat .example.env,.env`.",
+        "The search filters `*.example.env` and `.example.*.env` are allowed. The filters `*.env`, `.example*.env`, and `{.example.env,.env}` are denied.",
+        "A test proves that both hooks hold the same template pattern.",
+        "A test proves that no `permissions.deny` rule for `Read`, `Edit`, or `Write` in `.claude/settings.json` matches a template name.",
+        "The new deny cases fail on `90fc54fc` and pass after the change. Each existing case of `hooks.test.ts` and `agy-hooks.test.ts` keeps its result.",
+        "`docs/security-considerations.md` states the exact template names. `CHANGELOG.md` has one entry under `## [Unreleased]` › `### Fixed`.",
+        "Typecheck passes."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/hooks/deny-secret-paths.sh",
+        ".agro/hooks/deny-env-dump.sh",
+        ".agro/scripts/__tests__/hooks.test.ts",
+        ".agro/scripts/__tests__/agy-hooks.test.ts",
+        "docs/security-considerations.md",
+        "CHANGELOG.md"
+      ]
+    }
+  ]
+}
