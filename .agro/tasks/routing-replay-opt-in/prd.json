@@ -65,15 +65,16 @@
         "`git status --porcelain docs/lifecycle-commands.md` prints nothing after the story."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed: the advisor ran the same clean and changed-file runs for US-002, and the results match the transcript (exit 0, 0, 0, 1, then a clean status); ste-check exit 0; git status --porcelain docs/lifecycle-commands.md prints nothing.",
       "dependsOn": [
         "US-001",
         "US-002"
       ],
       "files": [
         ".agro/tasks/routing-replay-opt-in/evidence/manual-review.md"
-      ]
+      ],
+      "commit": "57a6ea071044533a40f542afb24b5e22916de7f9"
     }
   ],
   "pr": 1903
