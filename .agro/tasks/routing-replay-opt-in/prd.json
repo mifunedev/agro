@@ -18,13 +18,14 @@
         "`bash .agro/scripts/link-providers.sh --check` exits 0."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed on the task branch: delegate diff has 1 hunk; link-providers --check exit 0; vitest agro-skill + skill-shell-portability + prompt-miner-retirement 39/39 exit 0; ste-check on delegate shows the same 4 findings as before, escalate exit 0. Reasoned from the diff: definition, subscription exclusion, and blocked rule are in one paragraph; escalate frontmatter unchanged; link target heading exists.",
       "dependsOn": [],
       "files": [
         ".agro/skills/delegate/SKILL.md",
         ".agro/skills/escalate/SKILL.md"
-      ]
+      ],
+      "commit": "2751b40da7fd5b11b3842c823f84e8f978f4f094"
     },
     {
       "id": "US-002",
