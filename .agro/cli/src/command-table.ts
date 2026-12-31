@@ -12,7 +12,7 @@ export const NODE_VERBS = [...HANDS_VERBS, "shell"] as const;
 export const AUTH_VERBS = ["login", "status", "logout", "token"] as const;
 export const APP_VERBS = ["create", "list", "publish", "unpublish", "delete", "promote"] as const;
 export const DOMAIN_VERBS = ["add", "list", "verify", "remove"] as const;
-export const ACCESS_VERBS = ["issue"] as const;
+export const ACCESS_VERBS = ["issue", "listen"] as const;
 
 export type ConfigVerb = (typeof CONFIG_VERBS)[number];
 export type ConfigIntegration = (typeof CONFIG_INTEGRATIONS)[number];

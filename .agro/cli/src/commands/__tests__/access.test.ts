@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -101,7 +102,7 @@ describe("agro access issue", () => {
   ])("rejects the verb in %j before a request", async (args, problem) => {
     const result = await run(args);
     expect(result).toMatchObject({ code: 2, stdout: "", requests: [] });
-    expect(result.stderr).toBe(`agro access: ${problem}; expected issue\n`);
+    expect(result.stderr).toBe(`agro access: ${problem}; expected issue, listen\n`);
     expect(result.stderr).not.toContain(CANARY);
   });
 
@@ -109,6 +110,7 @@ describe("agro access issue", () => {
     const result = await run(args);
     expect(result).toMatchObject({ code: 0, stderr: "", requests: [] });
     expect(result.stdout).toContain("agro access issue <number> [--json]");
+    expect(result.stdout).toContain("agro access listen\n");
   });
 });
 
@@ -191,7 +193,7 @@ describe("agro access issue output safety", () => {
 describe("agro access in the built CLI", { timeout: 60_000 }, () => {
   const bundle = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "dist", "agro.js");
   const runBundle = (args: string[]) => {
-    const env = { ...process.env, AGRO_EXECUTION_TARGET: "docker-compose" };
+    const env = { ...process.env, AGRO_EXECUTION_TARGET: "docker-compose", AGRO_HOME: join(tmpdir(), "agro-no-access-helper") };
     const { status, stdout, stderr } = spawnSync(process.execPath, [bundle, "access", ...args], { encoding: "utf8", env });
     return { status, stdout, stderr };
   };
@@ -200,6 +202,7 @@ describe("agro access in the built CLI", { timeout: 60_000 }, () => {
     const result = runBundle(["--help"]);
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("agro access issue <number> [--json]");
+    expect(result.stdout).toContain("agro access listen\n");
   });
 
   it("exits 2 for invalid input", () => {

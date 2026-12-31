@@ -1,5 +1,13 @@
 import { ACCESS_VERBS, isHelpFlag, isOneOf } from "../command-table.js";
 import {
+  ACCESS_PORT,
+  AccessHelperError,
+  localAccessChannel,
+  startAccessHelper,
+  type AccessHelper,
+  type AccessHelperOptions,
+} from "../lib/access-channel.js";
+import {
   issueReadRequest,
   MAX_ISSUE_NUMBER,
   NoAccessChannelError,
@@ -13,34 +21,47 @@ import { PROCESS_IO } from "../lib/console-noun-args.js";
 
 export interface AccessDeps {
   channel: AccessChannel;
+  startHelper: (options: AccessHelperOptions) => Promise<AccessHelper>;
+  signals: Pick<NodeJS.EventEmitter, "on" | "off">;
 }
 
+const EXIT_NOT_STARTED = 1;
 const EXIT_INVALID = 2;
 const EXIT_DENIED = 3;
 const EXIT_UNAVAILABLE = 4;
+const STOP_SIGNALS = ["SIGTERM", "SIGINT"] as const;
 
 const DEFAULT_DEPS: AccessDeps = {
-  channel: async () => {
-    throw new NoAccessChannelError();
-  },
+  channel: localAccessChannel(),
+  startHelper: startAccessHelper,
+  signals: process,
 };
 
 function accessHelp(bin: string): string {
   return `Usage:
   ${bin} access issue <number> [--json]
+  ${bin} access listen
 
 \`issue\` reads the number, the state, and the title of one issue. <number> is
 an integer from 1 to ${MAX_ISSUE_NUMBER}. The access service selects the
 repository. The command takes no repository, URL, or access token.
 \`--json\` prints one JSON object with number, title, and state.
 
-This node has no access channel yet, so each valid read exits ${EXIT_UNAVAILABLE}.
+\`listen\` runs the access helper in the foreground until SIGTERM or SIGINT.
+Console starts the helper on a node and connects to 127.0.0.1:${ACCESS_PORT}.
+\`issue\` reaches the helper through \${AGRO_HOME:-~/.agro}/run/access.sock.
 
-Exit status:
+Exit status of \`issue\`:
   0  the issue is on stdout
   ${EXIT_INVALID}  the input is invalid, and no request was sent
   ${EXIT_DENIED}  the access service denied the read
-  ${EXIT_UNAVAILABLE}  the access service is unavailable, or its answer is invalid
+  ${EXIT_UNAVAILABLE}  the node has no access channel, the access service is unavailable,
+     or its answer is invalid
+
+Exit status of \`listen\`:
+  0  a signal stopped the helper
+  ${EXIT_NOT_STARTED}  the helper did not start
+  ${EXIT_INVALID}  the input is invalid
 `;
 }
 
@@ -71,13 +92,28 @@ function render({ number, title, state }: AccessIssue, json: boolean): string {
   return escapeControls(json ? JSON.stringify({ number, title, state }) : `${number} ${state} ${title}`);
 }
 
+async function runHelper({ startHelper, signals }: AccessDeps, log: (line: string) => void): Promise<void> {
+  let stop = (): void => {};
+  const stopped = new Promise<void>((resolve) => {
+    stop = resolve;
+  });
+  for (const signal of STOP_SIGNALS) signals.on(signal, stop);
+  try {
+    const helper = await startHelper({ log });
+    await stopped;
+    await helper.close();
+  } finally {
+    for (const signal of STOP_SIGNALS) signals.off(signal, stop);
+  }
+}
+
 export async function runAccess(
   args: string[],
   io: ConsoleIO = PROCESS_IO,
   overrides: Partial<AccessDeps> = {},
   bin = "agro",
 ): Promise<number> {
-  const { channel } = { ...DEFAULT_DEPS, ...overrides };
+  const deps: AccessDeps = { ...DEFAULT_DEPS, ...overrides };
   const [verb, ...rest] = args;
   const fail = (prefix: string, error: string, code: number): number => {
     io.stderr(`${prefix}: ${error}\n`);
@@ -97,13 +133,24 @@ export async function runAccess(
   }
 
   const prefix = `${bin} access ${verb}`;
+  if (verb === "listen") {
+    if (rest.length > 0) return fail(prefix, "the command takes no argument", EXIT_INVALID);
+    try {
+      await runHelper(deps, (line) => io.stdout(`${prefix}: ${line}\n`));
+      return 0;
+    } catch (error) {
+      if (error instanceof AccessHelperError) return fail(prefix, error.message, EXIT_NOT_STARTED);
+      throw error;
+    }
+  }
+
   const parsed = parseIssueArgs(rest);
   if (!parsed.ok) return fail(prefix, parsed.error, EXIT_INVALID);
 
   const request = issueReadRequest(parsed.number);
   let answer: unknown;
   try {
-    answer = await channel(request);
+    answer = await deps.channel(request);
   } catch (error) {
     const problem = error instanceof NoAccessChannelError ? "this node has no access channel" : "the access service is unavailable";
     return fail(prefix, problem, EXIT_UNAVAILABLE);

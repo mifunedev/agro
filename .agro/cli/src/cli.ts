@@ -149,7 +149,7 @@ Usage:
   ${bin} auth <args...>         Sign in to agro-console (login|status|logout|token)
   ${bin} app <args...>          Manage the apps of a console node (${APP_VERBS.join("|")})
   ${bin} domain <args...>       Manage the custom domains of a console app (${DOMAIN_VERBS.join("|")})
-  ${bin} access <args...>       Read one issue through the access service (${ACCESS_VERBS.join("|")})
+  ${bin} access <args...>       Read one issue or run the access helper (${ACCESS_VERBS.join("|")})
   ${bin} harness <args...>      Install and inspect agent CLI harnesses
   ${bin} tool <args...>         Install and inspect sandbox tooling
   ${bin} gateway <args...>      Manage a messaging client session (pi [--headless]|hermes|openclaw|status)

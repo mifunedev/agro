@@ -34,9 +34,15 @@ export function issueReadRequest(number: number): IssueReadRequest {
   return { operation: "issue.read", number };
 }
 
-function hasExactFields<K extends string>(value: unknown, fields: readonly K[]): value is Record<K, unknown> {
+export function hasExactFields<K extends string>(value: unknown, fields: readonly K[]): value is Record<K, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   return Reflect.ownKeys(value).length === fields.length && fields.every((field) => Object.hasOwn(value, field));
+}
+
+export function parseIssueReadRequest(value: unknown): IssueReadRequest | undefined {
+  if (!hasExactFields(value, ["operation", "number"]) || value.operation !== "issue.read") return undefined;
+  const number = typeof value.number === "number" ? parseIssueNumber(String(value.number)) : undefined;
+  return number === undefined ? undefined : issueReadRequest(number);
 }
 
 function isTitle(value: unknown): value is string {
