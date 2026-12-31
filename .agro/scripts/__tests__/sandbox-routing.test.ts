@@ -2,7 +2,7 @@ import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmS
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { caseIds, casesFile, gradeDecisions, gradeObservedFile, instructionFiles, loadCases, sourceProvenance } from "./helpers/sandbox-routing";
+import { caseIds, casesFile, decisionsFile, gradeDecisions, gradeObservedFile, instructionFiles, loadCases, sourceProvenance } from "./helpers/sandbox-routing";
 
 const root = resolve(import.meta.dirname, "../../..");
 const replayFlag = "AGRO_ROUTING_REPLAY";
@@ -91,6 +91,12 @@ describe("sandbox routing grader", () => {
     const record = syntheticRecord();
     Object.assign(record.decisions[0].response, { commands: "not-an-array" });
     expect(() => gradeSynthetic(record)).toThrow("invalid commands");
+  });
+  it("grades the recorded decisions against the current cases regardless of instruction freshness", () => {
+    const record = JSON.parse(readFileSync(join(root, decisionsFile), "utf8"));
+    const { instructionFiles, instructionSha256 } = sourceProvenance(root);
+    Object.assign(record.provenance, { instructionFiles, instructionSha256 });
+    gradeDecisions(record, root);
   });
   it("turns on the observed replay in the eval:routing script", () => {
     const { scripts } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));

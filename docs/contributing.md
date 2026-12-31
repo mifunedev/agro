@@ -67,8 +67,9 @@ not execute the decision. The replay measures whether the instructions lead to t
 correct route. Each `R<n>.json` evidence file records the turns, tokens, and USD cost
 of the decision. Use these values to keep the correct decision cheap.
 
-`pnpm test` and CI run the grader and schema tests and skip the observed replay.
-An edit to an instruction file thus does not require a replay.
+`pnpm test` and CI grade the recorded decisions against `cases.json`. Both skip only
+the comparison of the record with the current instruction files. An edit to an
+instruction file does not require a replay. An edit to `cases.json` requires a replay.
 
 Run a new replay only in these cases:
 
@@ -140,7 +141,14 @@ Do these steps from the repository root:
    ```
 
 9. Run `pnpm run eval:routing` again. The command exits with code 0.
-10. Commit `decisions.json` and the evidence directory.
+10. Stage the record and the evidence, then commit. Git ignores the evidence directory,
+    so `-f` is necessary:
+
+    ```bash
+    git add .agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json
+    git add -f .agro/tasks/<slug>/evidence/replay
+    git commit
+    ```
 
 ## Branch names
 

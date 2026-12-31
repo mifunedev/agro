@@ -12,7 +12,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 - Accept an absolute host path in `agro node create --provider docker --volume` to use an existing host folder as the home of the node ([#1893](https://github.com/mifunedev/agro/pull/1893)).
 - Add `--allow-host-home` to `agro node create --provider docker` to permit a whole host home in `--volume` ([#1893](https://github.com/mifunedev/agro/pull/1893)).
-- Add `pnpm run eval:routing` to grade the observed routing replay on request; `pnpm test` now skips that replay ([#1903](https://github.com/mifunedev/agro/pull/1903)).
+- Add `pnpm run eval:routing` to check the routing replay record against the current instruction files on request; `pnpm test` now skips only that check ([#1903](https://github.com/mifunedev/agro/pull/1903)).
 
 ### Changed
 
