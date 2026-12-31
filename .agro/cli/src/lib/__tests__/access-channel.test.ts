@@ -1,10 +1,10 @@
 import { EventEmitter, once } from "node:events";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { createConnection, createServer, type AddressInfo, type Socket } from "node:net";
+import { createConnection, createServer, Server, type AddressInfo, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runAccess } from "../../commands/access.js";
 import { isConsoleConnector, localAccessChannel, startAccessHelper, type AccessHelper, type AccessHelperOptions } from "../access-channel.js";
 
@@ -152,6 +152,39 @@ describe("access helper reads", () => {
     expect(await result).toEqual(issue(42));
   });
 
+  it("drops a valid late denial and keeps the connection", async () => {
+    const connector = await connect((await startHelper()).port);
+    const result = read(42);
+    const [{ id }] = await connector.requests(1);
+    connector.send({ id: id + 1, answer: DENIED });
+    connector.send({ id: 2_147_483_647, answer: UNAVAILABLE });
+    connector.send({ id, answer: issue(42) });
+    expect(await result).toEqual(issue(42));
+  });
+
+  it.each<[string, unknown]>([
+    ["an unknown answer field", { id: 999, answer: { ok: true, token: TITLE } }],
+    ["an unknown issue field", { id: 999, answer: { ok: true, issue: { ...issue(42).issue, body: TITLE } } }],
+    ["an unknown error", { id: 999, answer: { ok: false, error: TITLE } }],
+    ["an issue number out of range", { id: 999, answer: issue(0) }],
+    ["an empty title", { id: 999, answer: issue(42, "") }],
+    ["a null answer", { id: 999, answer: null }],
+    ["request number 0", { id: 0, answer: null }],
+    ["request number 0 and a valid answer", { id: 0, answer: DENIED }],
+    ["a negative request number", { id: -1, answer: DENIED }],
+    ["a request number above the maximum", { id: 2_147_483_648, answer: DENIED }],
+    ["a fractional request number", { id: 1.5, answer: DENIED }],
+  ])("closes the connection when no read waits for %s", async (_name, line) => {
+    const connector = await connect((await startHelper()).port);
+    const closed = closeOf(connector.socket);
+    const result = read(42);
+    await connector.requests(1);
+    connector.send(line);
+    expect(await result).toEqual(UNAVAILABLE);
+    await closed;
+    expect(logs.join("\n")).not.toContain(TITLE);
+  });
+
   it.each<[string, (id: number) => string]>([
     ["an oversized line", (id) => `${JSON.stringify({ id, answer: issue(42) })}${" ".repeat(8192)}\n`],
     ["an endless line", () => "x".repeat(8192)],
@@ -183,7 +216,7 @@ describe("access helper reads", () => {
   });
 
   it("fails a read without an answer and drops the late answer", async () => {
-    const connector = await connect((await startHelper({ waitMs: 200 })).port);
+    const connector = await connect((await startHelper({ waitMs: 1000 })).port);
     const late = read(1);
     const [{ id }] = await connector.requests(1);
     expect(await late).toEqual(UNAVAILABLE);
@@ -391,6 +424,22 @@ describe("access helper start and stop", () => {
     const other = join(root, "other", "access.sock");
     await expect(startHelper({ port, socketPath: other })).rejects.toThrow(`port ${port} on 127.0.0.1 is in use`);
     expect(existsSync(other)).toBe(false);
+  });
+
+  it("logs a failed accept on each server and continues", async () => {
+    const port = await freePort();
+    const listenSpy = vi.spyOn(Server.prototype, "listen");
+    closers.push(() => listenSpy.mockRestore());
+    await startHelper({ port });
+    const servers = [...listenSpy.mock.contexts] as Server[];
+    expect(servers).toHaveLength(2);
+    for (const server of servers) server.emit("error", Object.assign(new Error(TITLE), { code: "EMFILE" }));
+    expect(logs.slice(1)).toEqual(["cannot accept a connection from Console", "cannot accept a local connection"]);
+    const connector = await connect(port);
+    const result = read(42);
+    const [{ id }] = await connector.requests(1);
+    connector.send({ id, answer: issue(42) });
+    expect(await result).toEqual(issue(42));
   });
 
   it("keeps a file that is not a socket", async () => {

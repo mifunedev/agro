@@ -6,6 +6,7 @@ import {
   hasExactFields,
   issueReadRequest,
   NoAccessChannelError,
+  parseIssueNumber,
   parseIssueReadAnswer,
   parseIssueReadRequest,
   type AccessChannel,
@@ -121,6 +122,16 @@ export function isConsoleConnector(
   }
 }
 
+function isRequestId(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= MAX_REQUEST_ID;
+}
+
+function answeredNumber(answer: unknown): number {
+  if (!hasExactFields(answer, ["ok", "issue"]) || !hasExactFields(answer.issue, ["number", "title", "state"])) return NaN;
+  const { number } = answer.issue;
+  return typeof number === "number" ? (parseIssueNumber(String(number)) ?? NaN) : NaN;
+}
+
 function connectorLink(log: (line: string) => void, waitMs: number, acceptsPeer: (socket: Socket) => boolean) {
   let current: Connector | undefined;
   let lastId = 0;
@@ -134,14 +145,13 @@ function connectorLink(log: (line: string) => void, waitMs: number, acceptsPeer:
   };
 
   const receive = (connector: Connector, message: unknown): void => {
-    if (!hasExactFields(message, ["id", "answer"]) || !Number.isInteger(message.id)) {
+    if (!hasExactFields(message, ["id", "answer"]) || !isRequestId(message.id)) {
       connector.socket.destroy();
       return;
     }
-    const read = connector.waiting.get(message.id as number);
-    if (read === undefined) return;
-    const answer = parseIssueReadAnswer(message.answer, read.number);
-    if (isDeepStrictEqual(answer, message.answer)) read.settle(answer);
+    const read = connector.waiting.get(message.id);
+    const answer = parseIssueReadAnswer(message.answer, read?.number ?? answeredNumber(message.answer));
+    if (isDeepStrictEqual(answer, message.answer)) read?.settle(answer);
     else connector.socket.destroy();
   };
 
@@ -192,11 +202,12 @@ function connectorLink(log: (line: string) => void, waitMs: number, acceptsPeer:
   };
 }
 
-function listen(server: Server, options: ListenOptions): Promise<void> {
+function listen(server: Server, options: ListenOptions, onAcceptError: () => void): Promise<void> {
   return new Promise((resolve, reject) => {
     server.once("error", reject);
     server.listen(options, () => {
       server.off("error", reject);
+      server.on("error", onAcceptError);
       resolve();
     });
   });
@@ -275,7 +286,7 @@ export async function startAccessHelper(options: AccessHelperOptions): Promise<A
   prepareSocketFolder(socketPath);
   if (await hasLiveHelper(socketPath)) throw new AccessHelperError(`another helper uses ${socketPath}`);
   try {
-    await listen(connectorServer, { host: "127.0.0.1", port });
+    await listen(connectorServer, { host: "127.0.0.1", port }, () => log("cannot accept a connection from Console"));
   } catch (error) {
     const code = errorCode(error);
     throw new AccessHelperError(
@@ -284,7 +295,7 @@ export async function startAccessHelper(options: AccessHelperOptions): Promise<A
   }
   try {
     rmSync(socketPath, { force: true });
-    await listen(localServer, { path: socketPath });
+    await listen(localServer, { path: socketPath }, () => log("cannot accept a local connection"));
     chmodSync(socketPath, 0o600);
   } catch (error) {
     link.close();
