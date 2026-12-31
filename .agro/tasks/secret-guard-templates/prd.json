@@ -5,6 +5,7 @@
   "description": "The secret guard allows only exact env template names and denies each real env file.",
   "review": true,
   "pr": 1907,
+  "reviewed": "d40f7fa5d33f94592d61c6862a16e783d660b8ac",
   "userStories": [
     {
       "id": "US-001",
@@ -25,8 +26,9 @@
         "Typecheck passes."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "commit": "d40f7fa5",
+      "notes": "Executed by the advisor on the Hand at cb4b5f8a: hooks.test.ts and agy-hooks.test.ts exit 0, 599 passed, 6 skipped (baseline 489 passed, 6 skipped); pnpm typecheck exit 0. At d40f7fa5 (docs only): the env template and glob blocks exit 0, 126 passed; with the hooks of 90fc54fc, 43 of them fail. GitHub CI passed at cb4b5f8a. Executed by the two reviewers: comparison of the old and new hooks, no must-fix finding left. Reasoned: docs and CHANGELOG by reading the diff.",
       "rounds": 1,
       "dependsOn": [],
       "files": [
