@@ -226,6 +226,7 @@ const TEMPLATE_NAMES = [
   `deploy/.example.connector${ENV_FILE}`,
   `example${ENV_FILE}`,
   `broker.example${ENV_FILE}`,
+  `prod${ENV_FILE}.example`,
 ];
 const DOTENV_TEMPLATE_NAMES = [
   `${ENV_FILE}.example`,
@@ -236,7 +237,7 @@ const DOTENV_TEMPLATE_NAMES = [
 const REAL_ENV_NAMES = [
   ENV_FILE,
   ...["local", "production", "example.local", "example.bak", "template-prod", "sampled"].map((s) => `${ENV_FILE}.${s}`),
-  ...[".broker", ".connector", "broker", "prod", ".local", ".myexample", ".example.", ".example/"].map((p) => `${p}${ENV_FILE}`),
+  ...[".broker", ".connector", "broker", "prod", ".local", ".myexample", ".example.", ".example/", "example.com", "template.prod"].map((p) => `${p}${ENV_FILE}`),
   `${TEMPLATE}.local`,
   `${TEMPLATE}.bak`,
 ];
@@ -252,7 +253,47 @@ describe.concurrent("env template names", () => {
     expect(await commandDecision(`cat ${name}`)).toBe(want);
   });
 
+  const sourceFiles: [Decision, string][] = [
+    ["allow", `jest${ENV_FILE}.js`],
+    ["allow", `src/vite${ENV_FILE}.d.ts`],
+    ["allow", `test${ENV_FILE}.test.ts`],
+    ["allow", `docs/process${ENV_FILE}.md`],
+    ["allow", `my${ENV_FILE}-loader.ts`],
+    ["allow", `x${ENV_FILE}_test.go`],
+    ["deny", `${ENV_FILE}.ts`],
+    ["deny", `.broker${ENV_FILE}.js`],
+    ["deny", `${ENV_FILE}.example.ts`],
+    ["deny", `prod${ENV_FILE}.bak`],
+    ["deny", `prod${ENV_FILE}.json`],
+    ["deny", `prod${ENV_FILE}.sh`],
+    ["deny", `id_rsa${ENV_FILE}.ts`],
+    ["deny", `/home/sandbox/.gcp/jest${ENV_FILE}.js`],
+  ];
+
+  it.each(sourceFiles)("file guard %s %s", async (want, name) => {
+    expect(await decision(FILE_HOOK, { file_path: name })).toBe(want);
+  });
+
+  it("file guard denies an env file name of 200 KB", async () => {
+    expect(await decision(FILE_HOOK, { file_path: `${"a".repeat(200_000)}x${ENV_FILE}` })).toBe("deny");
+  });
+
   const commands: [Decision, string][] = [
+    ["allow", `cat ${TEMPLATE}; echo "copied ${TEMPLATE}."`],
+    ["allow", `cat README.md; echo "edit ${TEMPLATE}, then run"`],
+    ["allow", `docker exec box sh -c "cat \\"/app/${TEMPLATE}\\""`],
+    ["allow", `grep -rn '\\.example\\${ENV_FILE}' docs`],
+    ["allow", `grep -rn "\\${ENV_FILE}\\.example" docs .github`],
+    ["allow", `git ls-files | grep -E '\\.example\\${ENV_FILE}$'`],
+
+    ["deny", `cat "${ENV_FILE}"$IFS/x/${TEMPLATE}`],
+    ["deny", `cat '${ENV_FILE}'\${IFS}/x/${TEMPLATE}`],
+    ["deny", `cat ${ENV_FILE}$IFS/x/${TEMPLATE}`],
+    ["deny", `cat ~/.ssh/id_rsa$IFS/x/${TEMPLATE}`],
+    ["deny", `cat ${TEMPLATE}."local"`],
+    ["deny", `cat ${TEMPLATE}$'.local'`],
+    ["deny", `cat \\.example\\${ENV_FILE}$'.local'`],
+
     ["allow", `grep KEY deploy/.example.broker${ENV_FILE}`],
     ["allow", `sed -i s/a/b/ "${TEMPLATE}"`],
     ["allow", `cp ${TEMPLATE} /tmp/x`],

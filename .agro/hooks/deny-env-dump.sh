@@ -206,7 +206,7 @@ SECRET_PATH+='|\.node_repl_history\b'
 SECRET_PATH+='|\.wget-hsts\b)'
 ENV_SEG='([A-Za-z0-9_-]+|[*])'
 ENV_MARK='(example|sample|template)'
-ENV_TEMPLATE="[.]?${ENV_MARK}([.]${ENV_SEG})*[.]env"
+ENV_TEMPLATE="([.]?${ENV_MARK}|[.]${ENV_MARK}([.]${ENV_SEG})+)[.]env"
 ENV_TEMPLATE+="|[.]?${ENV_SEG}([.]${ENV_SEG})*[.]${ENV_MARK}[.]env"
 ENV_TEMPLATE+="|([.]?${ENV_SEG}([.]${ENV_SEG})*)?[.]env([.]${ENV_SEG})*[.]${ENV_MARK}"
 READ_WORDS='cat|tac|less|more|bat|head|tail|xxd|od|strings|hexdump|base64|nano|vim|vi|emacs|view|sed|awk|grep|rg|ripgrep|jq|yq|tee|cp|mv|scp|rsync|install|source'
@@ -346,7 +346,13 @@ if command -v perl >/dev/null 2>&1; then
     dump_cmd=$unquoted_cmd
     secret_path_cmd=$(READ_WORDS=$READ_WORDS perl -pe 's{(\\.)|("(?:[^"\\]|\\.)*"|\x27[^\x27]*\x27)}{my ($e, $q) = ($1, $2); defined $e || index($q, "\$(") >= 0 || index($q, "`") >= 0 ? $e // $q : $q =~ s/\b(?:$ENV{READ_WORDS})\b/QUOTED_WORD/gir}ge' <<<"$path_cmd") || secret_path_cmd=$path_cmd
   fi
-  untemplated_cmd=$(ENV_TEMPLATE=$ENV_TEMPLATE perl -pe 's{(?<![^\s;&|<>()=:!`])(?:[^\s;&|<>()=:,\\#`]*/)?["\x27]?(?:$ENV{ENV_TEMPLATE})["\x27]*(?=[\s;&|<>():`]|$)}{ENV_TEMPLATE_FILE}gi' <<<"$path_cmd") || untemplated_cmd=$path_cmd
+  untemplated_cmd=$(ENV_TEMPLATE=$ENV_TEMPLATE perl -pe '
+    my $plain = $ENV{ENV_TEMPLATE};
+    my $escaped = $plain =~ s/\[\.\]/(?:\\\\[.])/gr;
+    my $quote = qr/\\?["\x27]/;
+    my $end = qr/[\s;&|<>():`]|$/;
+    s{(?<![^\s;&|<>()=:!`/])$quote?(?:(?:$plain|$escaped)$quote*|(?:$escaped)\$$quote+)(?=$end|[.,!]$quote?(?:\s|$))}{ENV_TEMPLATE_FILE}gi
+  ' <<<"$path_cmd") || untemplated_cmd=$path_cmd
 fi
 
 emit() {
