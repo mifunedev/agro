@@ -5,6 +5,7 @@
   "description": "The secret guard allows only exact env template names and denies each real env file.",
   "review": true,
   "pr": 1907,
+  "blocked": "The secret guard refused the advisor command that records the acceptance of US-001 in prd.json and prd.md. Nothing ran. The operator must permit these record edits with the Edit tool.",
   "userStories": [
     {
       "id": "US-001",
