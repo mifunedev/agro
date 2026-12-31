@@ -46,6 +46,5 @@
         "CHANGELOG.md"
       ]
     }
-  ],
-  "blocked": "The live two-Hand test needs two Console Hands. On 2026-12-31 the Console refused the create with HTTP 409 FREE_NODE_LIMIT: the organization has no usable credit and its two free computers are the two paused Hands that must stay untouched. No Hand was created. Operator: add credit to the organization, or name another way to get two Hands."
+  ]
 }
