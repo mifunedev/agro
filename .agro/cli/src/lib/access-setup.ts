@@ -1,6 +1,15 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import {
+  appendFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { accessSocketPath, AccessHelperError, GIT_PORT, readHelperStatus } from "./access-channel.js";
 import { resolveUserStateHome } from "./layout.js";
@@ -18,6 +27,7 @@ const HELPER_KEY = /^credential\.(?:(.*)\.)?helper$/s;
 const CREDENTIAL_URL = /^(?:([^:/@]*):\/\/)?(?:([^@/]*)@)?([^/:]*)(?::(\d*))?(\/.*)?$/s;
 const GITHUB_HEADER = /^["']?github\.com["']?\s*:\s*$/i;
 const GITHUB_KEY = /(?:^|[\s{,])["']?github\.com["']?\s*:/i;
+const GH_VERSION_KEY = /^["']?version["']?\s*:/m;
 const SAFE_PROBLEM = /invalid config file .*|bad config line \d+ in file .*|could not lock config file .*/;
 
 type Env = NodeJS.ProcessEnv;
@@ -278,13 +288,48 @@ function readGhEntry({ ghHosts }: Paths): GhEntry {
   return { kind: "login", accounts: active === undefined ? inactive : [...inactive, active] };
 }
 
-function isGhSocketSet(env: Env, { ghConfig, socket }: Paths): boolean {
-  if (!readText(ghConfig)?.includes(socket)) return false;
-  return run("gh", ["config", "get", "http_unix_socket"], env).trimEnd() === socket;
+function missingGhVersion(config: string): string {
+  if (GH_VERSION_KEY.test(config)) return "";
+  return `${config === "" || config.endsWith("\n") ? "" : "\n"}version: "1"\n`;
 }
 
-function checkGh(env: Env): void {
-  run("gh", ["config", "get", "git_protocol"], env);
+function readGhSetting(env: Env, { ghConfig, ghHosts }: Paths, name: string): string {
+  const config = readText(ghConfig) ?? "";
+  let folder: string | undefined;
+  try {
+    folder = mkdtempSync(join(tmpdir(), "agro-gh-"));
+    writeFileSync(join(folder, "config.yml"), config + missingGhVersion(config), { mode: 0o600 });
+    symlinkSync(ghHosts, join(folder, "hosts.yml"));
+    return run("gh", ["config", "get", name], { ...env, GH_CONFIG_DIR: folder }).trimEnd();
+  } catch (error) {
+    if (!(error instanceof AccessSetupError)) {
+      throw new AccessSetupError(`cannot check the settings of gh: ${(error as NodeJS.ErrnoException).code}`);
+    }
+    throw new AccessSetupError(folder ? error.message.replaceAll(folder, dirname(ghConfig)) : error.message);
+  } finally {
+    if (folder !== undefined) rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+function preventGhMigration({ ghConfig }: Paths): boolean {
+  const version = missingGhVersion(readText(ghConfig) ?? "");
+  if (version === "") return false;
+  try {
+    mkdirSync(dirname(ghConfig), { recursive: true });
+    appendFileSync(ghConfig, version, { mode: 0o600 });
+  } catch (error) {
+    throw new AccessSetupError(`cannot write ${ghConfig}: ${(error as NodeJS.ErrnoException).code}`);
+  }
+  return true;
+}
+
+function isGhSocketSet(env: Env, paths: Paths): boolean {
+  if (!readText(paths.ghConfig)?.includes(paths.socket)) return false;
+  return readGhSetting(env, paths, "http_unix_socket") === paths.socket;
+}
+
+function checkGh(env: Env, paths: Paths): void {
+  readGhSetting(env, paths, "git_protocol");
 }
 
 function writeGhEntry(env: Env, account: string): void {
@@ -292,15 +337,17 @@ function writeGhEntry(env: Env, account: string): void {
   run("gh", ["config", "set", "-h", "github.com", "user", account], env);
 }
 
-function logOutArgs(account: string): string[] {
-  return ["auth", "logout", "--hostname=github.com", `--user=${account}`];
+function logOutLocally(env: Env, account: string): void {
+  const args = ["auth", "logout", "--hostname=github.com", `--user=${account}`];
+  const { stderr } = tryRun("gh", [...args, "--no-revoke"], env);
+  if (stderr.includes("unknown flag: --no-revoke")) tryRun("gh", args, env);
 }
 
 function clearGhLogin(env: Env, paths: Paths, account: string): void {
   const logOutAll = (): void => {
     const entry = readGhEntry(paths);
     const accounts = entry.kind === "login" ? entry.accounts : entry.kind === "placeholder" ? [entry.account] : [];
-    for (const name of accounts) tryRun("gh", logOutArgs(name), env);
+    for (const name of accounts) logOutLocally(env, name);
   };
   logOutAll();
   if (readGhEntry(paths).kind !== "none") {
@@ -323,7 +370,7 @@ function setUpGh(env: Env, paths: Paths, account: string): boolean {
   const sameSocket = isGhSocketSet(env, paths);
   if (!sameSocket) run("gh", ["config", "set", "http_unix_socket", paths.socket], env);
   if (!sameAccount) {
-    if (entry.kind === "placeholder") run("gh", logOutArgs(entry.account), env);
+    if (entry.kind === "placeholder") clearGhLogin(env, paths, entry.account);
     writeGhEntry(env, account);
     if (readGhEntry(paths).kind !== "placeholder") {
       throw new AccessSetupError(`gh did not store the placeholder in ${paths.ghHosts}`);
@@ -356,16 +403,17 @@ export function setUpAccess(env: Env, account: string, clearLogins: boolean): Se
         "Nothing changed. To remove the logins, run the command again with --clear-logins",
     );
   }
-  checkGh(env);
+  checkGh(env, paths);
 
   const gitChanged = setUpGit(env, paths, account);
+  const versionAdded = preventGhMigration(paths);
   const removable = clearLogins ? entries.filter(isRemovableHelper) : [];
   clearGitHelpers(env, removable);
   if (ghEntry.kind === "login") clearGhLogin(env, paths, account);
   const ghChanged = setUpGh(env, paths, account);
   const clearedLogin = removable.length > 0 || ghEntry.kind === "login";
   return {
-    changed: gitChanged || ghChanged || clearedLogin,
+    changed: gitChanged || versionAdded || ghChanged || clearedLogin,
     clearedLogin,
     disabledHelpers: describeEntries(helpers.filter((helper) => !removable.includes(helper))),
   };
@@ -375,13 +423,14 @@ export function removeAccess(env: Env): boolean {
   const paths = accessPaths(env);
   const ghEntry = readGhEntry(paths);
   const socketSet = isGhSocketSet(env, paths);
-  if (ghEntry.kind === "placeholder") checkGh(env);
+  if (ghEntry.kind === "placeholder") checkGh(env, paths);
 
   const hadLine = removeIncludeLines(env, paths);
   const hadFile = readText(paths.include) !== undefined;
   rmSync(paths.include, { force: true });
+  if (socketSet || ghEntry.kind === "placeholder") preventGhMigration(paths);
   if (socketSet) run("gh", ["config", "set", "http_unix_socket", ""], env);
-  if (ghEntry.kind === "placeholder") run("gh", logOutArgs(ghEntry.account), env);
+  if (ghEntry.kind === "placeholder") clearGhLogin(env, paths, ghEntry.account);
   return hadLine || hadFile || socketSet || ghEntry.kind === "placeholder";
 }
 

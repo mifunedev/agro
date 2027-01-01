@@ -8,21 +8,23 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   rmSync,
   statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { createServer as createHttpServer, type IncomingMessage, type Server } from "node:http";
-import { createServer, type AddressInfo } from "node:net";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runAccess } from "../../commands/access.js";
 
 const CANARY = "canary-7f3a";
 const PLACEHOLDER = "agro-broker-placeholder";
 const SETUP = ["setup", "--account", "acme"];
+const CLOSED_PORT = "http://127.0.0.1:1";
 
 function isExecutable(path: string): boolean {
   try {
@@ -55,6 +57,7 @@ const closers: Array<() => unknown> = [];
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "setup-"));
+  vi.stubEnv("TMPDIR", root);
   const home = join(root, "home");
   bin = join(root, "bin");
   ghFolder = join(home, "gh");
@@ -68,6 +71,7 @@ beforeEach(() => {
     GH_CONFIG_DIR: ghFolder,
     GIT_CONFIG_NOSYSTEM: "1",
     GIT_TERMINAL_PROMPT: "0",
+    ...proxyEnv(CLOSED_PORT),
   };
   gitconfig = join(home, ".gitconfig");
   include = join(home, ".agro", "access.gitconfig");
@@ -78,8 +82,13 @@ beforeEach(() => {
 
 afterEach(async () => {
   for (const close of closers.splice(0).reverse()) await close();
+  vi.unstubAllEnvs();
   rmSync(root, { recursive: true, force: true });
 });
+
+function proxyEnv(url: string): NodeJS.ProcessEnv {
+  return { HTTP_PROXY: url, HTTPS_PROXY: url, http_proxy: url, https_proxy: url };
+}
 
 async function access(args: string[], extraEnv: NodeJS.ProcessEnv = {}) {
   let stdout = "";
@@ -132,6 +141,24 @@ async function listenOn(server: Server, where: string | number): Promise<void> {
 
 async function serveStatus(connected: boolean): Promise<void> {
   await listenOn(createHttpServer((_request, response) => response.end(JSON.stringify({ connected }))), socketPath);
+}
+
+async function startRedirectProxy() {
+  const requests: Array<{ line: string; authorization: string | undefined }> = [];
+  const record = ({ method, url, headers }: IncomingMessage) => {
+    requests.push({ line: `${method} ${url}`, authorization: headers.authorization });
+  };
+  const server = createHttpServer((request, response) => {
+    record(request);
+    const location = (request.url ?? "").replace(/^http:/, "https:");
+    response.writeHead(301, { location }).end();
+  });
+  server.on("connect", (request, socket) => {
+    record(request);
+    socket.destroy();
+  });
+  await listenOn(server, 0);
+  return { requests, env: proxyEnv(`http://127.0.0.1:${(server.address() as AddressInfo).port}`) };
 }
 
 function launch(file: string, args: string[], childEnv: NodeJS.ProcessEnv, cwd = "/") {
@@ -304,6 +331,38 @@ describe.skipIf(GH_BINARIES.length === 0)("agro access setup with gh", () => {
     expect((await access(SETUP)).stdout).toContain("already");
   });
 
+  it("clears an old login without a request", async () => {
+    writeFileSync(hosts, `github.com:\n    oauth_token: ${CANARY}\n`);
+    writeFileSync(ghConfig, "git_protocol: https\n");
+    const proxy = await startRedirectProxy();
+    expect(await access([...SETUP, "--clear-logins"], proxy.env)).toMatchObject({ code: 0, stderr: "" });
+    expect(proxy.requests).toEqual([]);
+  });
+
+  it("starts no migration of another host for status and removal", async () => {
+    await access(SETUP);
+    const other = `ghe.example:\n    oauth_token: ${CANARY}\n`;
+    writeFileSync(hosts, readFileSync(hosts, "utf8") + other);
+    writeFileSync(ghConfig, readFileSync(ghConfig, "utf8").replace(/^version:.*\n/m, ""));
+    const before = snapshot();
+    const proxy = await startRedirectProxy();
+    expect(JSON.parse((await access(["status", "--json"], proxy.env)).stdout).gh).toBe(true);
+    expect(snapshot()).toEqual(before);
+    expect(await access(["setup", "--remove"], proxy.env)).toMatchObject({ code: 0, stderr: "" });
+    expect(readFileSync(hosts, "utf8")).toBe(other);
+    expect(proxy.requests).toEqual([]);
+  });
+
+  it("keeps a symlinked config.yml and its settings", async () => {
+    const target = join(root, "dotfiles.yml");
+    writeFileSync(target, "git_protocol: ssh\neditor: demo-editor");
+    symlinkSync(target, ghConfig);
+    expect((await access(SETUP)).code).toBe(0);
+    expect(readlinkSync(ghConfig)).toBe(target);
+    const lines = readFileSync(target, "utf8").split("\n");
+    expect(lines).toEqual(expect.arrayContaining(["git_protocol: ssh", "editor: demo-editor", 'version: "1"']));
+  });
+
   it("clears the GitHub helpers and disables a generic helper below an include section", async () => {
     writeFileSync(
       gitconfig,
@@ -430,29 +489,14 @@ describe.skipIf(GH_BINARIES.length === 0)("agro access setup with gh", () => {
     expect((await access([...SETUP, "--clear-logins"])).code).toBe(0);
     writeFileSync(include, readFileSync(include, "utf8").replace(/^\tproxy = .*\n/m, ""));
 
-    const requests: Array<{ line: string; authorization: string | undefined }> = [];
-    const record = ({ method, url, headers }: IncomingMessage) => {
-      requests.push({ line: `${method} ${url}`, authorization: headers.authorization });
-    };
-    const server = createHttpServer((request, response) => {
-      record(request);
-      const location = (request.url ?? "").replace(/^http:/, "https:");
-      response.writeHead(301, { location }).end();
-    });
-    server.on("connect", (request, socket) => {
-      record(request);
-      socket.destroy();
-    });
-    await listenOn(server, 0);
-    const proxy = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-
+    const proxy = await startRedirectProxy();
     const work = join(root, "work");
     git("init", "-q", "-b", "work", work);
     git("-C", work, "-c", "user.name=Demo", "-c", "user.email=demo@example.com", "commit", "-q", "--allow-empty", "-m", "demo");
-    const pushEnv = { ...env, http_proxy: proxy, https_proxy: proxy };
+    const pushEnv = { ...env, ...proxy.env };
     const push = await launch("git", ["push", "https://github.com/acme/demo.git", "work"], pushEnv, work);
     expect(push.code).not.toBe(0);
-    expect(requests).toEqual([
+    expect(proxy.requests).toEqual([
       { line: "GET http://github.com/acme/demo.git/info/refs?service=git-receive-pack", authorization: undefined },
     ]);
     expect(existsSync(marker)).toBe(false);
@@ -474,17 +518,10 @@ describe.skipIf(GH_BINARIES.length === 0)("agro access setup with gh", () => {
     });
     await listenOn(server, socketPath);
 
-    const unused = createServer().listen(0, "127.0.0.1");
-    await once(unused, "listening");
-    const closed = `http://127.0.0.1:${(unused.address() as AddressInfo).port}`;
-    unused.close();
-    await once(unused, "close");
-    const proxies = { HTTP_PROXY: closed, HTTPS_PROXY: closed, http_proxy: closed, https_proxy: closed };
-
-    expect((await access(SETUP, proxies)).code).toBe(0);
+    expect((await access(SETUP)).code).toBe(0);
     expect(requests).toEqual([]);
 
-    const gh = (...args: string[]) => launch(binary, args, { ...env, ...proxies });
+    const gh = (...args: string[]) => launch(binary, args, env);
     expect(await gh("api", "user")).toMatchObject({ code: 0 });
     expect(requests.map(({ target }) => target)).toEqual(["GET api.github.com/user"]);
     expect(await gh("pr", "list", "-R", "acme/demo")).toMatchObject({ code: 0 });
