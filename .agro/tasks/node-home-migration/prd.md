@@ -27,12 +27,12 @@ Status: APPROVED
 
 **Acceptance Criteria:**
 
-- [ ] `agro` 0.50.0 makes one `scratch-` sandbox for each legacy shape, with marker files in the home and in the harness folder.
-- [ ] A worker with only `docs/node-migration.md` moves each sandbox. The transcript records each command that the procedure does not contain.
-- [ ] Each marker file has the same checksum before and after each move.
-- [ ] The transcript shows both targets, and one rollback after the old container is gone.
-- [ ] The file `evidence/manual-review.md` holds the transcript and lists the shapes without a run.
-- [ ] No container, volume, or network with the prefix `scratch-` remains.
+- [x] `agro` 0.50.0 makes one `scratch-` sandbox for each legacy shape, with marker files in the home and in the harness folder.
+- [x] A worker with only `docs/node-migration.md` moves each sandbox. The transcript records each command that the procedure does not contain.
+- [x] Each marker file has the same checksum before and after each move.
+- [x] The transcript shows both targets, and one rollback after the old container is gone.
+- [x] The file `evidence/manual-review.md` holds the transcript and lists the shapes without a run.
+- [x] No container, volume, or network with the prefix `scratch-` remains.
 
 ### US-003: Link the procedure
 
