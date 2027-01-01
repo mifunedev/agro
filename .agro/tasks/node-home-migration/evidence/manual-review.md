@@ -2,7 +2,7 @@
 
 **Result: in progress.** Runs A and B are complete. In both runs, step 7 found no missing or
 changed line, and the destroy of the old sandbox kept each marker in the node. Run C waits for
-the operator at step 1, lines 126-128.
+the operator at step 4, lines 472-478.
 The record of the earlier blocked attempt is in
 [manual-review-attempt-1.md](manual-review-attempt-1.md).
 
@@ -22,7 +22,7 @@ The record of the earlier blocked attempt is in
 |---|---|---|
 | A, volume, no checkout, new host folder, `brain` | `scratch-a2` from attempt 1 | complete, with the destroy |
 | B, host folder, no checkout, new host folder, `base` | `scratch-b` | complete, with the destroy |
-| C, volume and checkout, kept volume, `brain` | `scratch-c` | stopped before lines 126-128 |
+| C, volume and checkout, kept volume, `brain` | `scratch-c` | stopped before lines 472-478 |
 | D | not assigned | none |
 
 ## Method
@@ -454,7 +454,9 @@ the backup did not exist.
 - The operator approved the profile `brain`.
 - The work in the sandbox can stop.
 - The size for the create is `--cpus 1 --memory 1g`.
-- The confirmation that no other container uses the checkout is pending.
+- For lines 214-217, the operator confirmed on 2027-01-01 that no other container uses
+  `/tmp/scratch-nhm/run2/src/c-checkout`. A mount scan of all containers on the bind path that
+  Docker Desktop shows finds only `scratch-c`. The worker did not do the scan.
 - The approval of the restore is pending.
 
 ## Run C: page blocks
@@ -464,7 +466,45 @@ the backup did not exist.
 | 64-71 | Setup, read | worker | 0 | values below |
 | 86-98 | Setup, filled | worker | 0 | in front of each block |
 | 116-121 | Step 1, Host and tools, first block | worker | 0 | same output as in run A, check passed |
-| 126-128 | Step 1, Host and tools, second block | operator | not run | pending |
+| 126-128 | Step 1, Host and tools, second block | operator, login bash shell in `scratch-nhm-host`, 2027-01-01 | 0 | output exactly `no variable`, check passed |
+| 136-141 | Registry entry, values | worker | 0 | five values `true` |
+| 148-149 | Registry entry, image and project | worker | 0 | image and name `scratch-c`, no `STOP` line |
+| 157-166 | Paths, sources | worker | 0 | `scratch-c_workspace`, no `STOP` line |
+| 173-178 | Paths, nesting | worker | 0 | no output |
+| 184-185 | Paths, backup and check volume | worker | 0 | no output |
+| 193 | Mounts | worker | 0 | `volume scratch-c_workspace /home/sandbox` and `bind  /home/sandbox/harness` |
+| 209 | Containers that use the volume | worker | 0 | `scratch-c` |
+| 214-217 | No other container uses the checkout | operator | none | confirmed |
+| 224-228 | Target, new host folder | not run | none | the target is the kept volume |
+| 234-235 | Target, kept volume | worker | 0 | no output |
+| 241-242 | Node name and public key | worker | 0 | no output |
+| 250-251 | Existing node | worker | 0 | no output |
+| 259-260 | Owner | worker | 0 | `1000 /src` and `1000 /src/harness` |
+| 269 | Files that the checkout hides | worker | 0 | no output |
+| 275-277 | Git links and `agro` in the home | worker | 0 | `/src/.local/bin/agro` |
+| 289-291 | Free space | worker | 0 | source 254936 KiB, available 938025388 KiB |
+| 301-309 | Memory | worker | 0 | 2661 MiB, more than the approved 1024 MiB |
+| 325 | Settings | worker | 0 | `{"timezone":"UTC","dockerSocket":false,"ssh":false,"hermes":false}` |
+| 335 | Step 2, stop | worker | 0 | `scratch-c` |
+| 341 | Step 2, check | worker | 0 | `exited` |
+| 353-355 | Step 3, backup folder and entry | worker | 0 | no output |
+| 361-362 | Step 3, entry checksums | worker | 0 | no output |
+| 368-369 | Step 3, entry check | worker | 0 | `entry verified` |
+| 375-377 | Step 3, `source.content` | worker | 0 | 16417 lines |
+| 383-386 | Step 3, `source.meta` | worker | 0 | 20233 lines |
+| 392-393 | Step 3, archive | worker | 0 | no output, no skipped socket |
+| 399-400 | Step 3, extraction to the temporary volume | worker | 0 | no output |
+| 406-408 | Step 3, `archive.content` | worker | 0 | no output |
+| 412-414 | Step 3, `archive.meta` | worker | 0 | no output |
+| 420-422 | Step 3, archive check | worker | 0 | `archive verified` |
+| 429 | Step 3, remove the temporary volume | worker | 0 | `scratch-c-archive-check` |
+| 442-444 | Step 4, host folder | not run | none | the target is the kept volume |
+| 458-459 | Step 4, container copy | worker | 0 | `container saved` |
+| 465-466 | Step 4, checkout to the volume | worker | 0 | no output |
+| 506-508 | Step 4, `target.content` | worker | 0 | no output |
+| 512-514 | Step 4, `target.meta` | worker | 0 | no output |
+| 520-521 | Step 4, target check | worker | 0 | `target verified` |
+| 472-478 | Step 4, first restore file | operator | not run | pending |
 
 Output of lines 64-71:
 
@@ -493,6 +533,25 @@ BACKUP="$HOME/agro-migration/$NAME"
 CHECK_VOLUME="$NAME-archive-check"
 ```
 
+The page puts the list and the comparison of lines 501-522 before lines 472-478, so the
+worker ran lines 506-521 first.
+
+Step 1 printed `/src/.local/bin/agro`. In that case, the page gives one more command in step 6: after
+the create, run the `next:` command from the output in the node, lines 560-565. The version comes
+from the `next:` line.
+
+State before lines 472-478: the container `scratch-c` has the status `Exited (143)`, and only this
+container uses the volume `scratch-c_workspace`. The volume now also holds a copy of the checkout in
+`harness`. The registry entry, the checkout folder, and the backup are present. `home.tar` has
+228024320 bytes and `container.tar` has 1166583808 bytes, both with mode 600.
+
+## Run C: marker checksums
+
+| Time | Result |
+|---|---|
+| In `scratch-c`, before the move | 60 lines |
+| In the volume after `target verified` | 58 of 58 lines are equal. The worker did not read the two `abs-link` contents, because the link path exists only in a sandbox or a node. The list has the SHA-256 `dd065fffa44a54bce8b83f47f7314a9858d601ef279da8b1015df709ff578265`. |
+
 ## Guard denials
 
 None.
@@ -519,10 +578,11 @@ None.
 | In run B, the same marker reads and `docker inspect --format` reads as in run A | Compare the markers and record the state. |
 | `--yes` on `agro node destroy scratch-b`, and a new list of `src/b-home` | Give the required flag without a terminal. Show that the destroy kept the old home folder. |
 | `git init`, `git config --local`, `git add`, `git commit`, the legacy install, `npm install`, and reads in `scratch-c` | Make and check the fixture `scratch-c`. |
+| `docker run --rm --network none` with the volume `scratch-c_workspace` as read-only, and `stat` on the backup | Compare the markers in the volume and record the state. |
 
 ## Shapes and parts without a run
 
-- Run C after lines 116-121.
+- Run C after lines 520-521.
 - A `missing or changed` line, and a change that `agro update` makes.
 - Run D.
-- The kept volume, the restore, and each rollback.
+- A node on the kept volume, the restore, and each rollback.
