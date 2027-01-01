@@ -1,8 +1,9 @@
 # Manual review, attempt 2: real migration runs of docs/node-migration.md
 
 **Result: in progress.** Runs A and B are complete. In both runs, step 7 found no missing or
-changed line, and the destroy of the old sandbox kept each marker in the node. Run C stopped
-at step 6, because the create failed after step 5 removed the old container.
+changed line, and the destroy of the old sandbox kept each marker in the node. In run C, the
+create of the brain failed, and the new branch of step 6 at page commit `558bf063` completed the
+setup. Run C waits for the operator at step 6, lines 588-592.
 The record of the earlier blocked attempt is in
 [manual-review-attempt-1.md](manual-review-attempt-1.md).
 
@@ -11,7 +12,7 @@ The record of the earlier blocked attempt is in
 | Item | Observed value |
 |---|---|
 | Date | 2027-01-01 |
-| Page commit | `0b262d8d` |
+| Page commit | `0b262d8d` for runs A and B, and for run C up to the failed create. `558bf063` for the continuation of run C. |
 | Docker host of the page | container `scratch-nhm-host`, user `node`, uid 1000, home `/tmp/scratch-nhm/run2` |
 | Docker client and server | 29.10.2 and 29.9.3 |
 | Current CLI | `agro` 0.58.0 in `/tmp/scratch-nhm/run2/bin`, not on the default `PATH` |
@@ -22,7 +23,7 @@ The record of the earlier blocked attempt is in
 |---|---|---|
 | A, volume, no checkout, new host folder, `brain` | `scratch-a2` from attempt 1 | complete, with the destroy |
 | B, host folder, no checkout, new host folder, `base` | `scratch-b` | complete, with the destroy |
-| C, volume and checkout, kept volume, `brain` | `scratch-c` | stopped, the create at line 557 failed |
+| C, volume and checkout, kept volume, `brain` | `scratch-c` | stopped before lines 588-592, after the new branch of step 6 |
 | D | not assigned | none |
 
 ## Method
@@ -513,7 +514,7 @@ the backup did not exist.
 | 241-242 | Node name and public key, again before the create | worker | 0 | no output |
 | 557 | Step 6, create, with `--cpus 1 --memory 1g` added | worker | 1 | failed, output below |
 | 564 | Step 6, `agro update` | not run | none | the create failed and printed no `next:` line |
-| 569-573 | Step 6, check | operator | not run | the create failed |
+| 569-573 | Step 6, check | operator | not run | the create failed. At `558bf063`, this block is at lines 588-592. |
 
 Output of lines 64-71:
 
@@ -576,9 +577,11 @@ Facts:
 
 Conclusion: the create of a brain uses the old `agro` of the home. With `agro` 0.50.0, the create
 fails before the `next:` line. The page gives the update at line 564 only after the create, and the
-version comes from the `next:` line. Thus the page has no step for this state except the rollback.
-The failure message shows only a warning, so the exact reason for status 2 in the step `harness` is
-not known. Runs A and B had no `agro` in the home and did not show this failure.
+version comes from the `next:` line. Thus the page at `0b262d8d` has no step for this state except the rollback.
+
+Cause of status 2: the failure message shows only a warning. The advisor then ran the read-only command
+`agro harness status claude` in the node. The command printed
+`agro: cannot run as user "sandbox" from user "mifune" inside the sandbox` and exited 2. Runs A and B had no `agro` in the home and did not show this failure.
 
 State after the failure:
 
@@ -590,6 +593,51 @@ State after the failure:
 | registry entry | moved to `entry-retired` in the backup by step 5 |
 | network `scratch-c_default`, checkout folder, and backup | present |
 
+## Run C: continuation with the new branch of step 6
+
+Page commit `558bf063` adds a branch to step 6, lines 567-584, for a brain create that fails at the
+step `harness`. The operator approved the fix. The line numbers in this section are from `558bf063`.
+The rows before this section use the page at `0b262d8d`. The worker did not run the create again.
+
+| Item | `agro` version |
+|---|---|
+| home of `scratch-c`, before the update | 0.50.0 |
+| Docker host of the page | 0.58.0 |
+| node image `ghcr.io/mifunedev/mifunetu:0.58.0` | the image has no `agro` of its own |
+| home in `scratch-c-n`, after the update | 0.58.0 |
+
+| Lines | Block | Run by | Exit | Result |
+|---|---|---|---|---|
+| 570-571 | Step 6, `agro --version` on the host | worker | 0 | `0.58.0` |
+| 564 | Step 6, `agro update` after a successful create | not run | none | the create failed |
+| 574 | Step 6, branch, `agro update --version 0.58.0` | worker | 0 | output below |
+| 580 | Step 6, branch, install the harness | worker | 0 | output below |
+| 588-592 | Step 6, check | operator | not run | pending |
+
+Output of line 574:
+
+```text
+agro: warning: /etc/agro/sandbox is missing; detected the sandbox from /.dockerenv and SANDBOX_NAME. Upgrade the sandbox image.
+agro update: upgraded to 0.58.0
+```
+
+Output of line 580:
+
+```text
+installing Claude Code into the sandbox…
+
+added 2 packages in 11s
+npm warn install-scripts 1 package has install scripts not yet covered by allowScripts:
+npm warn install-scripts   @anthropic-ai/claude-code@2.1.358 (postinstall: node -e "require('./install.cjs')")
+npm warn install-scripts
+npm warn install-scripts Run `npm install -g --allow-scripts=@anthropic-ai/claude-code` to allow these scripts once, or `npm config set allow-scripts=@anthropic-ai/claude-code --location=user` to allow them for all global installs.
+claude: installed — see https://github.com/mifunedev/agro/blob/main/docs/harnesses/claude-code.md for authentication
+```
+
+State after line 580: `scratch-c-n` is running with no restart, 1 GiB of memory, and 1 CPU. The mounts
+are the volume `scratch-c_workspace` at `/home/mifune` and the Docker socket. `~/.local/bin/claude`
+exists and is a link to an executable file of 326460080 bytes. The worker did not start `claude`.
+
 ## Run C: marker checksums
 
 | Time | Result |
@@ -597,6 +645,7 @@ State after the failure:
 | In `scratch-c`, before the move | 60 lines |
 | In the volume after `target verified` | 58 of 58 lines are equal. The worker did not read the two `abs-link` contents, because the link path exists only in a sandbox or a node. The list has the SHA-256 `dd065fffa44a54bce8b83f47f7314a9858d601ef279da8b1015df709ff578265`. |
 | In the node as `mifune`, after the failed create | 60 of 60 lines are equal, with the two `abs-link` contents. |
+| In the node as `mifune`, after line 580 | 60 of 60 lines are equal, with the two `abs-link` contents. |
 
 ## Guard denials
 
@@ -626,10 +675,14 @@ Run C, line 557: see "Run C: the create failed".
 | `git init`, `git config --local`, `git add`, `git commit`, the legacy install, `npm install`, and reads in `scratch-c` | Make and check the fixture `scratch-c`. |
 | `docker run --rm --network none` with the volume `scratch-c_workspace` as read-only, and `stat` on the backup | Compare the markers in the volume and record the state. |
 | `command -v agro`, `agro --version`, `ls`, `jq`, `git log`, and `ps` in `scratch-c-n`, and a read of the CLI source | Record the state and find the cause of the failed create. |
+| In the continuation of run C, `command -v agro`, `agro --version`, and `ls` in `scratch-c-n`, and the marker reads | Record the version before and after the update, the state, and the markers. |
+| `agro harness status claude` in `scratch-c-n`, run by the advisor | Find the cause of status 2. |
 
 ## Shapes and parts without a run
 
-- Run C after the failed create: line 564, the step 6 check, step 7, and the restore.
-- A `missing or changed` line, and a change that `agro update` makes.
+- Run C after line 580: the step 6 check, step 7, and the restore.
+- Line 564, `agro update` after a successful create.
+- A brain create on a new host folder with an old `agro` in the home.
+- A `missing or changed` line in step 7.
 - Run D.
 - A node on the kept volume, the restore, and each rollback.
