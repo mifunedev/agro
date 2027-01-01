@@ -1,7 +1,12 @@
-# Round 3: real run of the migration page on scratch-r1
+# Round 3: real run of the migration page on scratch-r1 and scratch-r2
 
-Result: steps 1 to 7 are complete for the kept volume. Step 7 found no missing, changed, or added
-line. The operator approved the restore. Restore steps 1 to 4 are complete. Restore step 5 has no run yet.
+Result for `scratch-r1`: steps 1 to 7 and the restore are complete for the kept volume. Step 7 found no
+missing, changed, or added line. The restored sandbox has each marker.
+
+Result of the negative tests: the archive check finds changed content, a changed mode, and a missing
+file. If each list is empty, the check prints `archive verified` and exits 0. This result is wrong.
+
+Result for `scratch-r2`: the run stopped before lines 126-128, which the operator runs.
 
 The line ranges refer to `docs/node-migration.md` at commit `b7c682c8`, unless a row names another
 commit.
@@ -19,7 +24,7 @@ commit.
 The worker ran one page block in each command, with the setup block in front. The wrapper was
 `docker exec scratch-nhm-host bash -c`, with a literal `PATH` that contains the current `agro`.
 
-## Page blocks
+## Page blocks for scratch-r1
 
 | Step | Lines | Run by | Result |
 |---|---|---|---|
@@ -88,7 +93,11 @@ The worker ran one page block in each command, with the setup block in front. Th
 | Restore 3, Check | 717-720 at `37775735` | worker | pass, only `comparison complete` |
 | Restore 4, Command | 726-728 at `37775735` | worker | pass, exit status 0 |
 | Restore 4, Check | 730 at `37775735` | worker | pass, exit status 0 |
-| Restore 5, Command and Check | 736-739 and 745-747 at `37775735` | nobody | not run |
+| Restore 5, Command | 736-739 at `37775735` | operator | pass. Run by the operator, interactive bash shell in scratch-nhm-host. Compose printed `[+] up 1/1` and `Container scratch-r1 Started`, exit status 0. |
+| Restore 5, Check | 745-747 at `37775735` | worker | pass: `running`, `volume scratch-r1_workspace /home/sandbox`, and `bind  /home/sandbox/harness` |
+
+In the operator shell, one `syntax error near unexpected token` line came from a pasted instruction
+line, not from the page.
 
 The operator output of lines 460-464:
 
@@ -202,6 +211,96 @@ same targets, and each file of the two hard link pairs has the link count 2. The
 contains `marker dir/added-in-node.txt` and does not contain `harness/run-me`. The archive thus holds the
 state of the node before the restore.
 
+After restore step 5, the container `scratch-r1` was healthy. In the running sandbox, the 13 marker files
+and `marker dir/added-in-node.txt` have the SHA-256 values above. The four symlinks have the same
+targets. Then the worker stopped the container with `docker stop -t 60 scratch-r1`.
+
+## Negative tests
+
+The tests used page blocks at `37775735` with the setup block of `scratch-r1` and two test values:
+`BACKUP` was the folder `scratch-neg`, and `CHECK_VOLUME` was `scratch-neg-archive-check`. The folder held
+copies of `home.tar`, `source.content`, and `source.meta`. Each test ran the list blocks 402-406 and
+408-412, then the check 416-419.
+
+| Test | Change | Expected | Actual output of the check | Exit status |
+|---|---|---|---|---|
+| a. Control | none, after the extraction 395-398 | `archive verified` | `archive verified` | 0 |
+| b. Content | `marker dir/with space.txt`, same size | failure | `source.content` and `archive.content` differ at line 7180 | 1 |
+| c. Mode | `marker dir/exe` from 755 to 644 | failure from the meta list | `source.meta` and `archive.meta` differ at line 6670 | 1 |
+| d. Missing file | `harness/run-me` deleted | failure | `source.content` and `archive.content` differ at line 2662 | 1 |
+
+Before tests c and d, the worker put back the earlier change.
+
+Test e used an image ID of 64 zeros and the empty folder `scratch-neg2`:
+
+| Order | Block | Output | Exit status |
+|---|---|---|---|
+| 1 | source content list, 371-375 | `No such image`, no line count | 125 |
+| 2 | archive content list, 402-406 | `No such image` | 125 |
+| 3 | archive meta list, 408-412 | `No such image` | 125 |
+| 4 | archive check, 416-419 | `cmp` found no `source.meta` | 2 |
+| 5 | source meta list, 379-384 | `No such image`, no line count | 125 |
+| 6 | archive check, 416-419 | `archive verified` | 0 |
+
+Each list block reports the failed `docker run`. Each list block also leaves an empty file. Four empty
+files are equal, so the last check passes although the check compared no file. Two other rules of the page
+stop an agent in this case: a failed command is a stop condition, and both `wc` numbers must be more
+than zero. The check block alone does not find the failure.
+
+## Migration of scratch-r2
+
+| Item | Value |
+|---|---|
+| Old sandbox | `scratch-r2`, legacy CLI 0.50.0, image `ghcr.io/mifunedev/agro:0.50.0` |
+| Shape | home in the host folder `/tmp/scratch-nhm/run2/src/r2-home`, no checkout |
+| Target | the new host folder `/tmp/scratch-nhm/run2/.agro/nodes/scratch-r2-n` |
+| New node | `scratch-r2-n`, profile `base` |
+
+The worker made the sandbox in `scratch-nhm-host`:
+
+```bash
+agro sandbox install docker --name scratch-r2 --yes --image=ghcr.io/mifunedev/agro:0.50.0 --home-mount /tmp/scratch-nhm/run2/src/r2-home
+```
+
+The worker then made the markers in `/home/sandbox`. Each line ran through `docker exec --user sandbox`. The
+text of each file came through standard input to `tee`:
+
+```text
+mkdir "r2 markers"
+mkdir -m 700 "r2 markers/private"
+printf 'r2 space\n' | tee "r2 markers/with space.txt"
+printf 'r2 unicode\n' | tee "r2 markers/ünï-日本.txt"
+printf 'r2 inner\n' | tee "r2 markers/private/inner"
+printf '#!/bin/sh\necho r2\n' | tee "r2 markers/exe"
+chmod 755 "r2 markers/exe"
+touch "r2 markers/empty"
+printf 'r2 hard link\n' | tee r2-hl-a
+ln r2-hl-a "r2 markers/hl b"
+ln -s /home/sandbox/r2-hl-a r2-abs-link
+ln -s "r2 markers/with space.txt" r2-rel-link
+ln -s r2-nowhere r2-dangling
+```
+
+| Marker | SHA-256 or target |
+|---|---|
+| `r2-hl-a` and `r2 markers/hl b` (hard link pair) | `a15a2a237af7310fa78f84e702a73f38d5c2cc5bffc4f39cb7b3927d1a5fc15c` |
+| `r2 markers/with space.txt` | `15658db0ac228ae3eaa18c8c4a02a3bb8753ae267d47e13e886b95db8887c67e` |
+| `r2 markers/ünï-日本.txt` | `20a0e24b95649cc807fe4a95326fe51cfb859b8410eb518d6a9f583dda57996a` |
+| `r2 markers/private/inner`, in a folder with mode 700 | `4ff791c4a9325bda0c5e8bb5bd29bca41de102254348236f216fcaf6a7fb333c` |
+| `r2 markers/exe`, mode 755 | `6a6857cf316ea71764dcdb67778ad457aade2021abba706c2520ee207d028726` |
+| `r2 markers/empty` | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
+| `r2-abs-link` | `/home/sandbox/r2-hl-a` |
+| `r2-rel-link` | `r2 markers/with space.txt` |
+| `r2-dangling` | `r2-nowhere` |
+
+Page blocks at `37775735`:
+
+| Step | Lines | Run by | Result |
+|---|---|---|---|
+| Setup, read the values | 64-71 | worker | pass, the host folder, an empty checkout, and the mount `/home/sandbox` |
+| 1, Host and tools, first block | 116-121 | worker | pass, no `STOP` line |
+| 1, Host and tools, second block | 126-128 | nobody | not run, waits for the operator |
+
 ## Commands outside the page
 
 1. In an earlier session part, the worker made the checkout with its markers, installed
@@ -222,6 +321,13 @@ state of the node before the restore.
 9. After restore step 4, `grep` read the marker lines from `restored.content` and `restored.meta`, and
    from the `tar -tf` listing of `node-home.tar`. `docker ps`, `docker volume ls`, `docker network ls`, and
    `ls` read the state.
+10. After restore step 5, `sha256sum` and `find` in `scratch-r1` read the markers. `docker stop` stopped the
+    container.
+11. For the negative tests, `mkdir` and `cp` made the two test folders. One `docker run` command made each
+    change in the test volume, with `tee`, `chmod`, or `rm`. `docker volume rm` removed
+    `scratch-neg-archive-check`.
+12. The commands of the section about `scratch-r2` made the sandbox and the markers. `sha256sum`, `find`,
+    `ls`, `id`, and `docker inspect --format` read the state.
 
 ## Findings
 
@@ -233,10 +339,15 @@ state of the node before the restore.
 - If the old sandbox has the label `agro.hand=1`, the memory budget block counts its limit. For the kept
   volume, step 5 removes that container, so step 6 has more memory than the block prints.
 - Step 7 found no difference. This run thus used no row of the table of permitted differences.
+- The archive check passes for four empty lists. See test e.
 
 ## State after the stop
 
-- Neither the container `scratch-r1` nor the node `scratch-r1-n` exists. Restore step 5 starts `scratch-r1`.
+- The container `scratch-r1` exists, with the status `exited`. The node `scratch-r1-n` does not exist.
+- The container `scratch-r2` runs, with the network `scratch-r2_default`. The node `scratch-r2-n` and its
+  folder do not exist.
+- The folders `scratch-neg` and `scratch-neg2` stay in `/tmp/scratch-nhm/run2/agro-migration`. The folder
+  `scratch-neg` holds a copy of the archive. The test volume does not exist.
 - The volume `scratch-r1_workspace` holds each old file, the copy of the checkout, and the added test
   file. The network `scratch-r1_default` also stays.
 - The registry entry of `scratch-r1` is in its old place again.
