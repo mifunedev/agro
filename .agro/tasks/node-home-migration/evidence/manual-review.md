@@ -1,7 +1,7 @@
 # Manual review, attempt 2: real migration runs of docs/node-migration.md
 
-**Result: in progress.** Run A waits for the operator at step 6, lines 569-573. The archive
-and the target passed the checks of the page. Step 7 did not run.
+**Result: in progress.** Run A passed step 7. No line is missing or changed, and the old home
+stayed the same. The registry destroy of the old sandbox did not run.
 The record of the earlier blocked attempt is in
 [manual-review-attempt-1.md](manual-review-attempt-1.md).
 
@@ -19,7 +19,7 @@ The record of the earlier blocked attempt is in
 
 | Run | Setup | Page steps |
 |---|---|---|
-| A, volume, no checkout, new host folder, `brain` | `scratch-a2` from attempt 1 | stopped before lines 569-573 |
+| A, volume, no checkout, new host folder, `brain` | `scratch-a2` from attempt 1 | steps 1 to 7 complete |
 | B, C, D | not assigned | none |
 
 ## Method
@@ -84,7 +84,14 @@ Operator-run blocks appear only by line range. This record does not contain thei
 | 538, 544 | Step 5 | not run | none | the page skips step 5 for a host folder |
 | 557 | Step 6, create, with `--cpus 1 --memory 1g` added | worker | 0 | output below |
 | 564 | Step 6, `agro update` | not run | none | the home had no own `agro` |
-| 569-573 | Step 6, check | operator | not run | pending |
+| 569-573 | Step 6, check | operator, on the Docker host, 2027-01-01 | 0 | `mifune`, `/home/mifune`, `/home/mifune`, check passed |
+| 589-591 | Step 7, `after.content` | worker | 0 | no output |
+| 595-597 | Step 7, `after.meta` | worker | 0 | no output |
+| 603-605 | Step 7, `missing or changed` | worker | 0 | 0 lines in `lost.content`, 0 lines in `lost.meta` |
+| 611-613 | Step 7, `added or changed` | worker | 0 | counts below |
+| 631-633 | Step 7, old home, content | worker | 0 | no output |
+| 637-640 | Step 7, old home, metadata | worker | 0 | no output |
+| 646-647 | Step 7, old home check | worker | 0 | `source unchanged` |
 
 Output of lines 64-71:
 
@@ -141,6 +148,38 @@ The container `scratch-a2-n` is running with no restart. The container has 1 GiB
 and two bind mounts: the host folder at `/home/mifune` and the Docker socket. The old
 container `scratch-a2` has the status `Exited (143)`. The volume `scratch-a2_workspace` is present.
 
+## Run A: step 7, classification
+
+| List | Lines |
+|---|---|
+| `source.content`, `after.content` | 16381, 18923 |
+| `source.meta`, `after.meta` | 20160, 23447 |
+| `lost.content`, `lost.meta` | 0, 0 |
+| `new.content`, `new.meta` | 2542, 3287 |
+| `source-after.content`, `source-after.meta` | 16381, 20160 |
+
+`missing or changed` has no line, so no permitted difference occurred and no stop condition
+exists. The run did not exercise the `missing or changed` rows of the table.
+
+Output of lines 611-613:
+
+```text
+      1 ./.agro
+     83 ./.agro/cli
+      2 ./.agro/install-set.json
+   5422 ./.agro/workspaces
+      3 ./.local/bin
+     30 ./.local/lib
+    288 ./.local/share
+```
+
+The sum is 5829 lines, equal to the two `new` lists. Each line is in `./.agro/` or `./.local/`,
+and the table permits both folders. No other folder has an added line. The three lines in
+`./.local/bin` are the links `agro`, `cc-safety-net`, and `claude`.
+
+The lists of the page do not hold modification times. Run A does not prove that the
+modification times stayed the same.
+
 ## Run A: observations
 
 1. The create printed a `next:` line, but step 1 found no `agro` in the home. The page gives
@@ -157,6 +196,8 @@ container `scratch-a2` has the status `Exited (143)`. The volume `scratch-a2_wor
 | Before the move, container running | 60 of 60 lines are equal to the list in attempt 1, "Run A: setup", item 4 |
 | In the host folder after `target verified`, before the create | 58 of 58 lines are equal. The worker did not read the two `abs-link` contents, because the link path exists only in a node. |
 | In the host folder after the create | The 58 lines are equal again. The list has the SHA-256 `dd065fffa44a54bce8b83f47f7314a9858d601ef279da8b1015df709ff578265`. |
+| In the host folder after step 7 | The 58 lines are equal. |
+| In the node as `mifune` after step 7 | 60 of 60 lines are equal, with the two `abs-link` contents. The list has the same SHA-256 as the list before the move. |
 
 The marker list holds the checksum, type, mode, uid, gid, and link count of each marker. The list also
 holds the target of each symbolic link and a check of each hard link pair. After
@@ -184,9 +225,12 @@ None.
 | `find` and `sha256sum` in the host folder, before and after the create | Compare the markers in the target with the record. |
 | `docker inspect --format` on state, size, and mounts of `scratch-a2-n`, and `docker volume ls` | Record the state after the create. |
 | `grep -c` on `source.meta`, and `ls`, `readlink`, and `jq` on `agro` in the target | Find the source of the `next:` line. One `jq` read used a wrong path and failed. |
+| `docker exec --user mifune scratch-a2-n bash -c` with `find` and `sha256sum` | Read the markers in the node. |
+| `wc -l` and `grep` on the lists in the backup folder | Count the lines and look for an added line outside the table. |
 
 ## Shapes and parts without a run
 
-- Run A after line 557: the step 6 check, step 7, and the registry destroy.
+- Run A: the registry destroy of the old sandbox.
+- A `missing or changed` line, and a change that `agro update` makes.
 - Runs B, C, and D.
 - The kept volume, the restore, and each rollback.
