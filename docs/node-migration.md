@@ -18,7 +18,9 @@ The operator selects one target:
 | Target | Use | Rollback |
 |---|---|---|
 | a new host folder | The default, for each shape. The old container, home, and checkout stay unchanged. | `docker start` of the old sandbox |
-| the kept named volume | Only for a home in a named volume, for example on an SELinux host. The node writes to the old home. | restore from the backup |
+| the kept named volume | Only for a home in a named volume. The node writes to the old home. | restore from the backup |
+
+The procedure is not tested on an SELinux host.
 
 ## Rules for the agent
 
@@ -50,6 +52,9 @@ The operator selects one target:
 | group | gid 1000, or the gid of the checkout owner | The files keep their numeric gid. The node user owns the files by uid. |
 | harness folder | `~/harness` | The old folder stays at `~/harness`. A brain also clones its own harness into `~/.agro/workspaces/harness`. |
 | git remotes | `sandbox@<host>:...` | The procedure changes no remote. After the host of a remote gets the user `mifune`, run `git remote set-url <remote> mifune@<host>:<path>`. |
+
+After the move, the old checkout on the host and `~/harness` in the node are separate
+copies. An edit in one copy does not appear in the other copy.
 
 The node does not read `agro.json` or `.env` of the sandbox. The timezone, the sshd
 port, the Hermes dashboard, the egress policy, and the variables in `.env` do not
@@ -103,7 +108,8 @@ later block. Step 1 checks the values. Do not change a value after step 1.
 
 ## Step 1: Preflight
 
-This step changes nothing. Run each block. Tell the operator to edit no file in the home or
+This step changes no data of the sandbox. If the node image is missing, the step pulls the
+image. Run each block. Tell the operator to edit no file in the home or
 the checkout until step 7. The archive and the comparison do not cover ACLs and extended
 attributes. If the sandbox uses ACLs or extended attributes, stop.
 
@@ -227,6 +233,10 @@ For a new host folder:
 [ "$NEW" != "$NAME" ] || echo "STOP: a host folder needs a new node name"
 case "$TARGET/" in "$HOME_SOURCE"/*) echo "STOP: the target is inside the home" ;; esac
 case "$TARGET/" in "${CHECKOUT:-none}"/*) echo "STOP: the target is inside the checkout" ;; esac
+case "$TARGET/" in "${ENTRY%/*}"/*) echo "STOP: the target is inside the registry folder" ;; esac
+case "$TARGET/" in "$BACKUP"/*) echo "STOP: the target is inside the backup" ;; esac
+case "$BACKUP/" in "$TARGET"/*) echo "STOP: the backup is inside the target" ;; esac
+case "$TARGET/" in *//* | */./* | */../*) echo "STOP: $TARGET has an empty, . or .. part" ;; esac
 ```
 
 For the kept volume:
@@ -245,14 +255,43 @@ case "$TARGET" in /*) echo "STOP: the home is not a volume" ;; esac
 
 **Check:** The block prints nothing. A `hand` or a `brain` needs the SSH public key of the host.
 
-If `NEW` is not the old name, also look for an existing node:
+Look for containers and volumes with the names of the new node. For the kept volume, the block
+accepts the old container and the home volume:
 
 ```bash
-docker ps -a --filter "name=^/$NEW\$" --format '{{.Names}}'
-[ ! -e "${ENTRY%/*}/$NEW" ] || echo "STOP: a registry entry $NEW exists"
+for name in "$NEW" "agro-hand-$NEW"; do
+  [ "$name" != "$NAME" ] || [ "$TARGET" != "$HOME_SOURCE" ] || continue
+  docker ps -a --filter "name=^/$name\$" --format 'STOP: a container {{.Names}} exists' || echo "STOP: docker ps failed"
+done
+for name in "${NEW}_workspace" "agro-hand-$NEW"; do
+  [ "$name" != "$TARGET" ] || continue
+  docker volume ls --filter "name=^$name\$" --format 'STOP: a volume {{.Name}} exists' || echo "STOP: docker volume ls failed"
+done
+[ "$NEW" = "$NAME" ] || [ ! -e "${ENTRY%/*}/$NEW" ] || echo "STOP: a registry entry $NEW exists"
 ```
 
 **Check:** The block prints nothing.
+
+```bash
+endpoint=${DOCKER_HOST:-$(docker context inspect --format '{{.Endpoints.docker.Host}}')}
+case "$PROFILE $endpoint" in
+  "brain unix:///var/run/docker.sock") ;;
+  brain*) echo "STOP: a brain needs unix:///var/run/docker.sock, not $endpoint" ;;
+  *" unix://"* | *" npipe://"* | *" tcp://127.0.0.1:"* | *" tcp://localhost:"*) ;;
+  *) echo "STOP: the endpoint $endpoint is not local" ;;
+esac
+```
+
+**Check:** The block prints nothing.
+
+Find the node image. If the image is missing, this block pulls the image:
+
+```bash
+node_image="ghcr.io/mifunedev/mifunetu:$(agro --version)"
+docker image inspect --format '{{.Id}}' "$node_image" || docker pull "$node_image" || echo "STOP: no image $node_image"
+```
+
+**Check:** The block prints an image ID or the output of a pull, and no `STOP` line.
 
 ### Owner and git
 
@@ -279,7 +318,7 @@ docker run --rm --log-driver none --network none --user 0 -v "$HOME_SOURCE:/src:
 ```
 
 **Check:** The block prints nothing, or only `/src/.local/bin/agro`. If the block prints
-`/src/.local/bin/agro`, the home has its own `agro`, and step 6 has one more command.
+`/src/.local/bin/agro`, the home has its own `agro`, and step 6 has one more command for a `hand` or a `brain`.
 These lines are stop conditions:
 
 - `/src/harness/.git`: the harness folder is a linked git worktree.
@@ -296,6 +335,15 @@ df -Pk "$HOME"
 **Check:** The first number is the size of the source in KiB. If `Available` is less than three
 times that size, stop. The archive, the temporary extraction in step 3, and the host folder
 each need the size of the source.
+
+For the kept volume, also read the size of the container in KiB:
+
+```bash
+echo $(($(docker inspect --size --format '{{.SizeRootFs}}' "$NAME") / 1024))
+```
+
+**Check:** `Available` is at least three times the size of the source plus three times this number.
+The container file system and the saved image each need more than this number.
 
 Read the memory that a new node can get, in MiB:
 
@@ -322,6 +370,15 @@ the new node:
   removes the old container.
 
 The rule is in [Docker hands](lifecycle-commands.md#docker-hands), under "Admission".
+
+Read the CPU count of the Docker host:
+
+```bash
+docker info --format '{{.NCPU}}' || echo "STOP: docker info failed"
+```
+
+**Check:** The spec `n4` needs 2 CPUs. If the number is less than 2, ask the operator for a CPU count
+`<N>` up to the number, and add `--cpus <N>` to the step 6 command.
 
 ```bash
 jq -c '{timezone, dockerSocket: .access.dockerSocket, ssh: .access.ssh, hermes: .hermesDashboard.enabled}' "$ENTRY/agro.json"
@@ -461,6 +518,16 @@ After the comparison, continue with step 6.
 tar -tf "$BACKUP/container.tar" >/dev/null && echo "container saved"
 ```
 
+After step 5, no container uses the old image, and a prune can delete the image. Save the image:
+
+```bash
+(umask 077 && docker image save "$IMAGE" > "$BACKUP/image.tar") &&
+tar -tf "$BACKUP/image.tar" >/dev/null &&
+tar -xOf "$BACKUP/image.tar" index.json manifest.json | grep -qF "${IMAGE#sha256:}" && echo "image saved"
+```
+
+**Check:** The blocks print `container saved` and `image saved`.
+
 If `CHECKOUT` is not empty, copy the checkout into the empty `harness` folder of the volume:
 
 ```bash
@@ -551,7 +618,7 @@ docker volume inspect --format '{{.Name}}' "$TARGET" && [ ! -e "$ENTRY" ]
 ## Step 6: Create the node
 
 Give the full `--volume` value. Without `--volume`, `create` refuses a non-empty default
-folder. If step 1 selected a smaller size, add `--memory <N>g`.
+folder. If step 1 selected a smaller size, add `--memory <N>g`, `--cpus <N>`, or both.
 
 **Command:**
 
@@ -559,8 +626,9 @@ folder. If step 1 selected a smaller size, add `--memory <N>g`.
 agro node create --provider docker --name "$NEW" --profile "$PROFILE" --volume "$TARGET"
 ```
 
-If step 1 printed `/src/.local/bin/agro` and the create succeeds, also run the `next:` command
-from the output in the node. `<version>` is the version in the `next:` line:
+If step 1 printed `/src/.local/bin/agro`, the profile is `hand` or `brain`, and the create succeeds,
+also update the `agro` of the home. A `base` does not use `agro`. `<version>` is the output of
+`agro --version` on the host:
 
 ```bash
 docker exec --user mifune "$NEW" agro update --version <version>
@@ -569,14 +637,7 @@ docker exec --user mifune "$NEW" agro update --version <version>
 If step 1 printed `/src/.local/bin/agro`, the profile is `brain`, and the create fails with
 `brain setup on <name> failed at step harness`, do not stop and do not run the create again. The
 create uses the old `agro` of the home, and a version before 0.55.0 cannot install a harness for
-`mifune`. The container stays. Update `agro` in the node. Here, `<version>` is the output of
-`agro --version` on the host:
-
-```bash
-docker exec --user mifune "$NEW" agro update --version <version>
-```
-
-Then install the harness:
+`mifune`. The container stays. Run the update command above. Then install the harness:
 
 ```bash
 docker exec --user mifune --workdir /home/mifune/.agro/workspaces/harness "$NEW" agro harness install claude
@@ -624,12 +685,39 @@ LC_ALL=C sort -o "$BACKUP/after.content" "$BACKUP/after.content"
 LC_ALL=C sort -o "$BACKUP/after.meta" "$BACKUP/after.meta"
 ```
 
-Show each `missing or changed` line:
+List the `missing or changed` lines:
 
 ```bash
 LC_ALL=C comm -23 "$BACKUP/source.content" "$BACKUP/after.content" > "$BACKUP/lost.content" &&
 LC_ALL=C comm -23 "$BACKUP/source.meta" "$BACKUP/after.meta" > "$BACKUP/lost.meta" &&
-wc -l "$BACKUP/lost.content" "$BACKUP/lost.meta" && head -n 50 "$BACKUP/lost.content" "$BACKUP/lost.meta"
+wc -l "$BACKUP/lost.content" "$BACKUP/lost.meta"
+```
+
+Divide these lines into permitted lines and stop lines. The long number is the checksum of an empty file:
+
+```bash
+zshrc='^e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  \./\.zshrc$'
+agro='\.local/bin/(agro|cc-safety-net)|\.local/lib/node_modules/@mifune/agro|\.local/share/npm-cache|\.agro/(cli|install-set\.json)'
+claude='\.local/bin/claude|\.local/lib/node_modules/@anthropic-ai/claude-code|\.local/share/agro/harnesses/claude(-code)?\.installed'
+case "$PROFILE" in
+  brain) permitted="$zshrc|^[^.]*\./($agro|$claude)(/| -> |\$)" ;;
+  hand) permitted="$zshrc|^[^.]*\./($agro)(/| -> |\$)" ;;
+  base) permitted="$zshrc" ;;
+  *) permitted='^$'; echo "STOP: $PROFILE is not a profile" ;;
+esac
+LC_ALL=C sed -nE "\#$permitted#p" "$BACKUP/lost.content" "$BACKUP/lost.meta" > "$BACKUP/permitted.list" &&
+LC_ALL=C sed -E "\#$permitted#d" "$BACKUP/lost.content" "$BACKUP/lost.meta" > "$BACKUP/stop.list" &&
+count=$(wc -l < "$BACKUP/stop.list") && head -n 50 "$BACKUP/stop.list" &&
+if [ "$count" -eq 0 ]; then echo "no stop line"; else echo "STOP: $((count)) lines in $BACKUP/stop.list"; fi
+```
+
+**Check:** The block prints only `no stop line`. The block shows at most 50 stop lines, so report the
+total from the `STOP` line also.
+
+Count the permitted lines by folder, and report the counts:
+
+```bash
+LC_ALL=C sed -E 's/ -> .*//; s/^[^.]*(\.\/[^/]*(\/[^/]*)?).*$/\1/' "$BACKUP/permitted.list" | sort | uniq -c
 ```
 
 Count the `added or changed` lines by folder:
@@ -640,17 +728,17 @@ LC_ALL=C comm -13 "$BACKUP/source.meta" "$BACKUP/after.meta" > "$BACKUP/new.meta
 sed -E 's/ -> .*//; s/^[^.]*(\.\/[^/]*(\/[^/]*)?).*$/\1/' "$BACKUP/new.content" "$BACKUP/new.meta" | sort | uniq -c
 ```
 
-**Check:** Each line under `missing or changed` is in this table. Another line under
-`missing or changed` is a stop condition.
+The table gives each permitted difference. The filter above permits the same `missing or changed` paths.
 
 | Permitted difference | List | Condition |
 |---|---|---|
 | A socket is absent. The lists do not contain sockets. | none | always |
 | `./.zshrc` | `missing or changed` | The old file was empty. |
-| `./.local/bin/agro`, `./.local/bin/cc-safety-net`, `./.agro/` | `missing or changed` | The profile is `brain`, or you ran `agro update`. |
-| `./.local/lib/node_modules/@mifune/agro/`, `./.local/share/npm-cache/` | `missing or changed` | You ran `agro update`. |
-| `./.local/bin/claude`, `./.local/lib/node_modules/@anthropic-ai/`, `./.npm/` | `missing or changed` | The profile is `brain`. `create` installs the harness. |
-| `./.agro/`, `./.local/`, `./.npm/`, `./.cache/`, `./.zshrc` | `added or changed` | The node adds files. Report each other folder to the operator. |
+| `./.local/bin/agro`, `./.local/bin/cc-safety-net`, `./.agro/cli/`, `./.agro/install-set.json` | `missing or changed` | The profile is `hand` or `brain`. |
+| `./.local/lib/node_modules/@mifune/agro/`, `./.local/share/npm-cache/` | `missing or changed` | The profile is `hand` or `brain`. |
+| `./.local/bin/claude`, `./.local/lib/node_modules/@anthropic-ai/claude-code/` | `missing or changed` | The profile is `brain`. |
+| `./.local/share/agro/harnesses/claude.installed`, `./.local/share/agro/harnesses/claude-code.installed` | `missing or changed` | The profile is `brain`. |
+| `./.agro/`, `./.local/`, `./.cache/`, `./.zshrc` | `added or changed` | The node adds files. Report each other folder to the operator. |
 
 For a host folder, also list the old home and the old checkout again:
 
@@ -691,7 +779,18 @@ current state in `$BACKUP/node-home.tar`.
 files of a registry entry and drops the mount of `checkout`. Restore step 5 thus uses the script in
 the entry with the files from step 4.
 
-Use the setup block with the values from step 1. `$BACKUP/image` holds the image.
+Use the setup block with the values from step 1. `$BACKUP/image` holds the image ID. If the image
+is missing, load the image from the backup:
+
+```bash
+docker image inspect --format '{{.Id}}' "$IMAGE" || docker image load -i "$BACKUP/image.tar"
+```
+
+**Check:** The block prints `image present`:
+
+```bash
+docker image inspect --format '{{.Id}}' "$IMAGE" | grep -Fx "$IMAGE" && echo "image present"
+```
 
 1. Remove the new node. The command keeps the volume. If step 6 did not run, skip this command.
 
@@ -785,6 +884,23 @@ The new container does not have the software that the old container had outside 
 ## Operator work after acceptance
 
 Only the operator does this work. Each deletion is permanent.
+
+If `CHECKOUT` is not empty, first look for edits in the old checkout after the backup. This block
+needs the backup and the old image:
+
+```bash
+(umask 077 && docker run --rm --log-driver none --network none --user 0 -v "$CHECKOUT:/src/harness:ro" -w /src \
+  --entrypoint find "$IMAGE" ./harness -type f -exec sha256sum {} + > "$BACKUP/checkout.list" &&
+docker run --rm --log-driver none --network none --user 0 -v "$CHECKOUT:/src/harness:ro" -w /src \
+  --entrypoint find "$IMAGE" ./harness -type d -printf '%y %m %U:%G %p\n' \
+  -o ! -type s -printf '%y %m %U:%G links=%n %p -> %l\n' >> "$BACKUP/checkout.list") &&
+LC_ALL=C sort -o "$BACKUP/checkout.list" "$BACKUP/checkout.list" &&
+LC_ALL=C sed -nE '\#^[^.]*\./harness(/|$)#p' "$BACKUP/source.content" "$BACKUP/source.meta" | LC_ALL=C sort |
+  cmp - "$BACKUP/checkout.list" && echo "checkout unchanged"
+```
+
+**Check:** The block prints `checkout unchanged`. If not, keep the old checkout until its edits are
+in the node.
 
 - Delete the old sandbox. For a host-folder target, `agro node destroy <sandbox>` removes the
   old container, the registry entry, and a home in the volume `<sandbox>_workspace`. For the
