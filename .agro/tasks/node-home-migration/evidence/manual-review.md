@@ -1,10 +1,15 @@
 # Manual review, attempt 2: real migration runs of docs/node-migration.md
 
-**Result: in progress.** Runs A and B are complete. In both runs, step 7 found no missing or
-changed line, and the destroy of the old sandbox kept each marker in the node. In run C, the
-create of the brain failed, and the new branch of step 6 at page commit `558bf063` completed the
-setup. Step 7 of run C passed, and the restore started the old sandbox with each marker. Run C
-is complete. Run D waits for the operator at step 6, lines 588-592.
+**Result: complete, with one page problem that the page now corrects.** The four runs lost no file that
+the lists of the page cover. In runs A, B, and D, step 7 found no missing or changed line. In run C,
+`agro update` changed three files of `@mifune/agro`, and the table permits the three lines. All 60 marker
+lines were equal in each new node, in the restored sandbox of run C, and in the sandbox of run D after
+the rollback.
+
+The page problem: in run C, the create of a brain failed because the home had `agro` 0.50.0, and the page
+at `0b262d8d` had no step for this state. The new branch of step 6 at page commit `558bf063` completed the
+setup.
+
 The record of the earlier blocked attempt is in
 [manual-review-attempt-1.md](manual-review-attempt-1.md).
 
@@ -25,7 +30,27 @@ The record of the earlier blocked attempt is in
 | A, volume, no checkout, new host folder, `brain` | `scratch-a2` from attempt 1 | complete, with the destroy |
 | B, host folder, no checkout, new host folder, `base` | `scratch-b` | complete, with the destroy |
 | C, volume and checkout, kept volume, `brain` | `scratch-c` | complete, with the restore |
-| D, host folder and checkout, new host folder, `base` | `scratch-d` | stopped before lines 588-592 |
+| D, host folder and checkout, new host folder, `base` | `scratch-d` | complete, with the rollback |
+
+| Run | Files listed | Missing or changed | Added or changed | Markers in the node | Markers in the old sandbox at the end |
+|---|---|---|---|---|---|
+| A | 16381 | 0 | 5829 lines | 60 of 60 | the destroy removed the sandbox |
+| B | 16381 | 0 | 0 lines | 60 of 60 | the destroy removed the sandbox |
+| C | 16417 | 3, permitted | 5577 lines | 60 of 60 | 60 of 60 after the restore |
+| D | 16406 | 0 | 0 lines | 60 of 60 | 60 of 60 after the rollback |
+
+## Operator-run blocks
+
+Each block passed. The line numbers use the page commit of the run at that time.
+
+| Run | Lines | Block |
+|---|---|---|
+| A, B, C, D | 126-128 | Step 1, Host and tools, second block |
+| B, C, D | 214-217 | Step 1, confirmation for a host folder or a checkout |
+| A, B | 569-573 at `0b262d8d` | Step 6, check |
+| C, D | 588-592 at `558bf063` | Step 6, check |
+| C | 472-478, 480-483, 489-493 | Step 4, restore files and their check |
+| C | 759-762, 768-770 at `558bf063` | Restore step 5, start and check |
 
 ## Method
 
@@ -822,7 +847,16 @@ Before the confirmation, the worker made a read-only mount list of all container
 | 538, 544 | Step 5 | not run | none | the page skips step 5 for a host folder |
 | 557 | Step 6, create, with `--cpus 1 --memory 1g` added | worker | 0 | output below |
 | 564, 574, 580 | Step 6, `agro update` and the branch for a brain | not run | none | the home had no own `agro`, and the profile is `base` |
-| 588-592 | Step 6, check | operator | not run | pending |
+| 588-592 | Step 6, check | operator, 2027-01-01 | 0 | `mifune`, `/home/mifune`, `/home/mifune`, check passed |
+| 608-610 | Step 7, `after.content` | worker | 0 | no output, 16406 lines |
+| 614-616 | Step 7, `after.meta` | worker | 0 | no output, 20201 lines |
+| 622-624 | Step 7, `missing or changed` | worker | 0 | 0 lines in `lost.content`, 0 lines in `lost.meta` |
+| 630-632 | Step 7, `added or changed` | worker | 0 | no output, 0 lines in `new.content`, 0 lines in `new.meta` |
+| 650-652 | Step 7, old home and checkout, content | worker | 0 | no output, 16406 lines |
+| 656-659 | Step 7, old home and checkout, metadata | worker | 0 | no output, 20201 lines |
+| 665-666 | Step 7, old home check | worker | 0 | `source unchanged` |
+| 594 | Rollback for a host folder, `docker rm -f` | worker | 0 | `scratch-d-n` |
+| 594 | Rollback for a host folder, `docker start` | worker | 0 | `scratch-d` |
 
 Output of lines 64-71:
 
@@ -873,6 +907,37 @@ registry entry, the network `scratch-d_default`, and the backup are present. The
 | In `scratch-d`, before the move | 60 lines |
 | In the host folder after `target verified`, before the create | 58 of 58 lines are equal. The two `abs-link` contents are not readable there. |
 | In the host folder after the create | The 58 lines are equal. The list has the SHA-256 `dd065fffa44a54bce8b83f47f7314a9858d601ef279da8b1015df709ff578265`. |
+| In the node `scratch-d-n` as `mifune`, after step 7 | 60 of 60 lines are equal, with the two `abs-link` contents. |
+| In `scratch-d` as `sandbox`, after the rollback | 60 of 60 lines are equal, with the two `abs-link` contents. |
+
+## Run D: rollback and end
+
+The operator directed the rollback test. The page gives no check after the rollback for a host folder, so
+the worker read the state. `scratch-d` was running and `healthy` with no restart. The two mounts were
+`src/d-home` at `/home/sandbox` and `src/d-checkout` at `/home/sandbox/harness`. The device and inode numbers of
+both folders were equal on the Docker host of the page and in the container.
+
+The `base` node changed no file in run D. Thus the rollback test does not show a rollback after work in the
+node. Work in the node stays in the target folder and does not go back to the old home.
+
+The advisor directed the removal after the checks passed. Before the removal, only `scratch-d` used the
+network, and the network had the Compose project `scratch-d`. `scratch-d` had no volume.
+
+| Command | Exit | Result |
+|---|---|---|
+| `docker rm -f scratch-d` | 0 | `scratch-d` |
+| `docker network rm scratch-d_default` | 0 | `scratch-d_default` |
+
+The backup, the registry entry `scratch-d`, `src/d-home`, `src/d-checkout`, and the target folder are present.
+
+## Page problems
+
+| Problem | State |
+|---|---|
+| The create of a brain fails if the home has `agro` 0.50.0, and the page had no step for this state. | The branch at lines 567-584 of `558bf063` corrects the page. Run C tested the branch. |
+| The create of run A printed a `next:` line, but the home had no `agro` before the migration. | The condition of the page is correct. The output of the CLI is not. |
+| The page does not give the flag `--yes` for `agro node destroy` without a terminal. | Only the linked section gives the flag. |
+| The page gives no check after the rollback for a host folder. | open |
 
 ## Guard denials
 
@@ -910,12 +975,28 @@ Run C, line 557: see "Run C: the create failed".
 | `git init`, `git commit`, the legacy install and its `--help`, and the marker commands for `scratch-d` | Make the fixture `scratch-d`. |
 | `docker inspect --format` on the mounts of all containers | Support the operator confirmation for run D. |
 | In run D, the marker reads in the host folder, `docker inspect --format` on `scratch-d-n`, `wc -l` on the lists, and `stat` | Compare the markers and record the state. |
+| `docker inspect --format`, `stat`, `git log`, and the marker reads in `scratch-d-n` and in `scratch-d` after the rollback | Compare the markers and the mounts. The page gives no check. |
+| `docker rm -f scratch-d`, `docker network rm scratch-d_default` | Remove the objects of run D, as the advisor directed. |
 
 ## Shapes and parts without a run
 
-- The software outside the home after the restore of run C.
-- Line 564, `agro update` after a successful create.
+Blocks and states of the page:
+
+- Line 564, `agro update` after a successful create with an old `agro` in the home.
 - A brain create on a new host folder with an old `agro` in the home.
 - The `missing or changed` rows of step 7 other than the row of `@mifune/agro`.
-- Run D after line 557: the step 6 check, step 7, and the rollback.
-- The rollback for a host folder.
+- The software outside the home after a restore.
+- `claude` in the nodes of runs A and C: the create or line 580 installed `claude`, but no run started it.
+- The rollbacks of steps 2, 3, and 4, and the rollbacks of the restore steps.
+- A rollback or a restore after the operator did work in the node.
+
+Shapes:
+
+- A volume with a checkout, or a host folder with a checkout and the profile `brain`, on a new host folder.
+- The kept volume without a checkout, and the kept volume with the profile `base` or `hand`.
+- The profile `hand`.
+- A sandbox with the Docker socket, SSH, the Hermes dashboard, a limited egress, or Compose overrides.
+- An owner with another uid, ACLs, extended attributes, sockets, and hard links to files outside the home.
+- An SELinux host, a host file system that ignores case, and a Docker host without Docker Desktop.
+
+The lists of the page hold no modification times. No run proves that the modification times stayed the same.
