@@ -47,11 +47,13 @@ access is ready when `agro access status` exits `0`.
 
 - **`git`:** The command writes one include file in `${AGRO_HOME:-~/.agro}` and
   one `include.path` line in the global git configuration. For repositories of
-  the account, `git` then uses the local proxy `127.0.0.1:17894`. HTTPS and SSH
-  remote URLs of the account both work without a change. For `github.com`, the
-  file also disables each git credential helper.
+  the account, `git` then uses the local proxy `127.0.0.1:17894`. Remote URLs
+  that start with `https://github.com/<account>/`, `git@github.com:<account>/`,
+  or `ssh://git@github.com/<account>/` work without a change. For `github.com`,
+  the file also disables each git credential helper.
 - **`gh`:** The command points `gh` to the local socket
-  `${AGRO_HOME:-~/.agro}/run/access.sock`. The command stores the placeholder
+  `${AGRO_HOME:-~/.agro}/run/access.sock`. If `http_unix_socket` of `gh` has
+  another value, the command overwrites that value. The command stores the placeholder
   `agro-broker-placeholder` in the place of a token, because `gh` needs a value
   there. The placeholder is public text and gives no access.
 
@@ -74,16 +76,21 @@ A second run with the same account changes nothing.
 ### Replace an existing login
 
 If the computer has a GitHub login, `agro access setup` exits `1` and changes
-nothing. The command names each place of a login and prints no token. The places
-are `gh`, the git credential helpers, `GH_TOKEN`, and `GITHUB_TOKEN`.
+nothing. The command names each place of a login and prints no token. Each of
+these counts as a login:
+
+- an entry for `github.com` in the hosts file of `gh`, also without a token
+- a git credential helper that `git` uses for `github.com`, also a general helper
+- a value in `GH_TOKEN` or `GITHUB_TOKEN`
 
 1. If `GH_TOKEN` or `GITHUB_TOKEN` has a value, remove the variable from its
-   source. Then start a new shell. `--clear-logins` refuses to run while one of
-   the variables has a value.
-2. Run `agro access setup --account <account> --clear-logins`. The command
-   removes the `gh` login and the git credential helpers for GitHub. Then the
-   command does the setup. A general credential helper stays for other hosts, but `git`
-   does not use it for `github.com`.
+   source. Then start a new shell. While one of the variables has a value, setup
+   always refuses, also with `--clear-logins`.
+2. Run `agro access setup --account <account> --clear-logins`. The command does
+   the setup and removes the `gh` login. The command also removes the credential
+   helpers for `github.com` and `gist.github.com` from the global git
+   configuration. Each other helper stays for other hosts, but `git` does not use
+   that helper for `github.com`. The output names each helper that stays.
 3. Revoke the old token at GitHub. The removal from the computer does not revoke
    the token. For a browser login of `gh`, revoke **GitHub CLI** in
    [Applications](https://github.com/settings/applications). For a personal
@@ -92,13 +99,15 @@ are `gh`, the git credential helpers, `GH_TOKEN`, and `GITHUB_TOKEN`.
 
    `agro access setup` does not check or remove an SSH key. An SSH key at GitHub
    stays valid until you delete the key in
-   [SSH and GPG keys](https://github.com/settings/keys).
+   [SSH and GPG keys](https://github.com/settings/keys). Setup also does not look
+   for a credential in `.netrc`, in `http.extraHeader`, or in the git
+   configuration of one repository.
 
 ### Remove the setup
 
 Run `agro access setup --remove`. The command removes the git include file, its
 `include.path` line, the `gh` socket setting, and the placeholder. The command
-does not restore an old login. To use a token again, do the
+does not restore an old login or an old `http_unix_socket` value. To use a token again, do the
 [one-time login](#one-time-login) after the removal.
 
 ### Limits
@@ -108,8 +117,8 @@ does not restore an old login. To use a token again, do the
 - CI runs the code that an agent pushes. Review the workflows and the secrets of
   a repository before you give a computer access to push.
 - A container on the computer gets no access, because the endpoints accept only
-  the login user. Do not mount `access.sock` in a container, and do not give the
-  host network to a container that you do not trust. A container process with the
+  the login user. Do not mount `${AGRO_HOME:-~/.agro}/run/access.sock` in a
+  container, and do not give the host network to a container that you do not trust. A container process with the
   user ID of the login user can then use the access.
 
 The endpoints, the flags, and the exit codes are in

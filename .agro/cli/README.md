@@ -92,7 +92,7 @@ with `AGRO_EXECUTION_TARGET=local` or `AGRO_EXECUTION_TARGET=docker-compose`.
 | `agro gateway <args…>` | Launch Pi Slack in foreground (`slack`) or opt-in tmux (`slack --headless`), print native setup guidance for bare `hermes`/`openclaw`, or inspect `status` (`pi`/`msg-bridge` deprecated aliases). |
 | `agro app <create\|list\|publish\|unpublish\|delete\|promote>` | Manage the apps of a console node. Each verb needs `--node <node>` and operator authority. |
 | `agro domain <add\|list\|verify\|remove>` | Manage the custom domains of a console app. Each verb needs `--node <node>` and operator authority. |
-| `agro access setup --account <account> [--clear-logins]` · `agro access setup --remove` | Set up `git` and `gh` to use the access service without a GitHub token on the node, or remove the setup. An existing GitHub login stops the setup; `--clear-logins` removes the login first. |
+| `agro access setup --account <account> [--clear-logins]` · `agro access setup --remove` | Set up `git` and `gh` to use the access service without a GitHub token on the node, or remove the setup. An existing GitHub login stops the setup; `--clear-logins` removes the login of `gh` and `git`. |
 | `agro access status [--json]` | Check the access helper, the connection from Console, and the settings of `git` and `gh`. The command exits `0` only if all four are ready. |
 | `agro access listen` | Run the access helper of the node in the foreground. Console starts the helper. The helper sends the requests of `git` and `gh` to the access service. |
 | `agro --version` | Print the CLI version. |

@@ -1781,36 +1781,44 @@ Run each verb as the same user with the same `AGRO_HOME`.
 | Form | Result |
 |---|---|
 | `agro access setup --account <account>` | Set up `git` and `gh` for one GitHub account. A second run changes nothing. Another account replaces the first account. |
-| `agro access setup --account <account> --clear-logins` | Remove the `gh` login and the git credential helpers for GitHub, then do the setup. Revoke the old token at GitHub yourself. |
-| `agro access setup --remove` | Remove the setup. The command restores no old login. A second run exits `0`. |
+| `agro access setup --account <account> --clear-logins` | Do the setup, and remove the `gh` login and the global git credential helpers for GitHub. Revoke the old token at GitHub yourself. |
+| `agro access setup --remove` | Remove the setup. The command restores no old login and no old `http_unix_socket` value. A second run exits `0`. |
 
 `<account>` is a GitHub login with at most 39 letters, digits, and single
 hyphens.
 
-The command does each check before the first change. In each of these cases, the
-command exits `1` and changes nothing:
+In each of these cases, `agro access setup --account` exits `1` and changes
+nothing:
 
 - `git` or `gh` is missing.
 - A GitHub login exists and `--clear-logins` is absent. The command names each
-  place of a login and prints no token.
-- `GH_TOKEN` or `GITHUB_TOKEN` has a value. `--clear-logins` cannot remove a
-  variable.
-- `gh` cannot read its configuration file.
+  place of a login and prints no token. Each `github.com` entry in the hosts file
+  of `gh` counts as a login, except the placeholder entry of setup.
+- `GH_TOKEN` or `GITHUB_TOKEN` has a value, also with `--clear-logins`.
+- `git` or `gh` cannot read its configuration.
+
+If another git setting overrides the settings of AGRO, the command names the
+cause, restores the git settings, and exits `1`. If a later step fails, a part of
+the setup can stay. Correct the cause that the error names, then run the command
+again.
+
+The command overwrites another value of `http_unix_socket` in `gh`.
 
 ### `agro access status`
 
 `agro access status` checks four parts. If a part is not ready, the command names
-the next command for that part. `--json` prints one JSON object, also on
+the next step for that part. `--json` prints one JSON object, also on
 failure.
 
 | Field of `--json` | True when |
 |---|---|
 | `helper` | The access helper runs. |
 | `connector` | Console has a live connection to the helper. |
-| `git` | The `git` settings of `agro access setup` are in effect. |
-| `gh` | `gh` uses the socket and the placeholder. |
+| `git` | The `git` settings of `agro access setup` are in effect, and `git` uses no credential helper for `github.com`. |
+| `gh` | The settings of `gh` have the socket and the placeholder. |
 
-The object also has the field `account`.
+The object also has the field `account`. Without a setup, `account` is `null`.
+The command does not check `GH_TOKEN` and `GITHUB_TOKEN`.
 
 ### `agro access listen`
 
