@@ -386,7 +386,7 @@ describe("access helper connections", () => {
     const { port } = await startHelper();
     const silent = dial(port);
     await once(silent, "data");
-    expect(await readHelperStatus(socketPath)).toEqual({ connected: false });
+    expect(await readHelperStatus(socketPath)).toEqual({ helper: true, connector: false });
     expect((await read()).status).toBe(503);
   });
 
@@ -407,7 +407,7 @@ describe("access helper connections", () => {
     const running = read();
     const call = await connector.call(0);
     connector.session.goaway(constants.NGHTTP2_NO_ERROR, call.stream.id);
-    for (let status: unknown; JSON.stringify(status) !== '{"connected":false}';) status = await readHelperStatus(socketPath);
+    while ((await readHelperStatus(socketPath)).connector);
     expect((await read()).status).toBe(503);
     ok(call);
     expect((await running).status).toBe(200);
@@ -608,11 +608,11 @@ describe("access helper peer check", () => {
 
 describe("access helper status", () => {
   it("names an absent helper, a missing connector and a connector", async () => {
-    expect(await readHelperStatus(socketPath)).toBe("absent");
+    expect(await readHelperStatus(socketPath)).toEqual({ helper: false, connector: false });
     const { port } = await startHelper();
-    expect(await readHelperStatus(socketPath)).toEqual({ connected: false });
+    expect(await readHelperStatus(socketPath)).toEqual({ helper: true, connector: false });
     const connector = await connect(port, ok);
-    expect(await readHelperStatus(socketPath)).toEqual({ connected: true });
+    expect(await readHelperStatus(socketPath)).toEqual({ helper: true, connector: true });
     expect((await read({ path: "/other", headers: { host: "AGRO.invalid" } })).status).toBe(404);
     expect(connector.calls).toEqual([]);
   });
@@ -620,7 +620,7 @@ describe("access helper status", () => {
   it.each<[string, (socket: Socket) => void]>([
     ["sends nothing", () => {}],
     ["sends another answer", (socket) => socket.end("HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\n{}")],
-  ])("fails when the helper %s", async (_name, onConnection) => {
+  ])("names no helper when it %s", async (_name, onConnection) => {
     mkdirSync(join(root, "run"));
     const sockets: Socket[] = [];
     const server = createServer((socket) => {
@@ -632,7 +632,7 @@ describe("access helper status", () => {
       for (const socket of sockets) socket.destroy();
       server.close();
     });
-    await expect(readHelperStatus(socketPath, 200)).rejects.toThrow("the helper did not send its status");
+    expect(await readHelperStatus(socketPath, 200)).toEqual({ helper: false, connector: false });
   });
 });
 
@@ -712,7 +712,7 @@ describe("access helper start and stop", () => {
 });
 
 describe("agro access listen", () => {
-  const listen = (args: string[], port: number, gitPort: number) => {
+  const listen = (port: number, gitPort: number) => {
     const signals = new EventEmitter();
     const output = { stdout: "", stderr: "" };
     const io = {
@@ -720,13 +720,13 @@ describe("agro access listen", () => {
       stderr: (line: string) => { output.stderr += line; },
     };
     const startOnPorts = (options: AccessHelperOptions) => startAccessHelper({ ...options, socketPath, port, gitPort });
-    return { signals, output, code: runAccess(["listen", ...args], io, { startHelper: startOnPorts, signals }) };
+    return { signals, output, code: runAccess(["listen"], io, { startHelper: startOnPorts, signals }) };
   };
 
   it.each(["SIGTERM", "SIGINT"])("stops cleanly on %s", async (signal) => {
     const port = await freePort();
     const gitPort = await freePort();
-    const { signals, output, code } = listen([], port, gitPort);
+    const { signals, output, code } = listen(port, gitPort);
     await until(() => output.stdout.includes("listening"));
     signals.emit(signal);
     expect(await code).toBe(0);
@@ -740,26 +740,20 @@ describe("agro access listen", () => {
 
   it.runIf(process.platform === "linux")("refuses a connector of the user that runs the tests", async () => {
     const port = await freePort();
-    const { signals, output, code } = listen([], port, await freePort());
+    const { signals, output, code } = listen(port, await freePort());
     await until(() => output.stdout.includes("listening"));
     dial(port).resume();
     await until(() => output.stdout.split("\n").length > 2);
     expect(output.stdout.split("\n")[1]).toBe("agro access listen: connection refused");
-    expect(await readHelperStatus(socketPath)).toEqual({ connected: false });
+    expect(await readHelperStatus(socketPath)).toEqual({ helper: true, connector: false });
     signals.emit("SIGTERM");
     expect(await code).toBe(0);
   });
 
   it("exits 1 when the port is in use", async () => {
     const { port } = await startHelper({ socketPath: join(root, "first", "access.sock") });
-    const { output, code } = listen([], port, await freePort());
+    const { output, code } = listen(port, await freePort());
     expect(await code).toBe(1);
     expect(output).toEqual({ stdout: "", stderr: `agro access listen: port ${port} on 127.0.0.1 is in use\n` });
-  });
-
-  it("takes no argument", async () => {
-    const { output, code } = listen(["--port=1"], 0, 0);
-    expect(await code).toBe(2);
-    expect(output).toEqual({ stdout: "", stderr: "agro access listen: the command takes no argument\n" });
   });
 });

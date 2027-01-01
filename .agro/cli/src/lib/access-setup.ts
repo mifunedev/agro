@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import {
   appendFileSync,
   mkdirSync,
@@ -11,7 +10,8 @@ import {
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { accessSocketPath, AccessHelperError, GIT_PORT, readHelperStatus } from "./access-channel.js";
+import { accessSocketPath, GIT_PORT, readHelperStatus } from "./access-channel.js";
+import { spawnRunner } from "./execution/runner.js";
 import { resolveUserStateHome } from "./layout.js";
 
 const PLACEHOLDER = "agro-broker-placeholder";
@@ -69,10 +69,10 @@ interface GitEntry {
   value: string | undefined;
 }
 
-type GhEntry =
-  | { kind: "none" }
-  | { kind: "placeholder"; account: string }
-  | { kind: "login"; accounts: string[] };
+interface GhEntry {
+  kind: "none" | "placeholder" | "login";
+  accounts: string[];
+}
 
 export function isGithubAccount(account: string): boolean {
   return ACCOUNT.test(account);
@@ -125,15 +125,10 @@ function writeWhole(path: string, content: string): void {
 function tryRun(tool: "git" | "gh", args: string[], env: Env): { ok: boolean; stdout: string; stderr: string } {
   const childEnv: Env = { ...env, LC_ALL: "C" };
   for (const name of [...TOKEN_VARIABLES, ...REPOSITORY_VARIABLES]) delete childEnv[name];
-  const { error, status, stdout, stderr } = spawnSync(tool, args, {
-    cwd: "/",
-    env: childEnv,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+  const { error, status, stdout = "", stderr = "" } = spawnRunner(tool, args, { stdio: "capture", cwd: "/", env: childEnv });
   if (error !== undefined) {
-    const { code } = error as NodeJS.ErrnoException;
-    throw new AccessSetupError(code === "ENOENT" ? `${tool} is not installed` : `cannot run ${tool}: ${code}`);
+    const problem = error.code === "ENOENT" ? `${tool} is not installed` : `cannot run ${tool}: ${error.code}`;
+    throw new AccessSetupError(problem);
   }
   return { ok: status === 0, stdout, stderr };
 }
@@ -281,7 +276,7 @@ function setUpGit(env: Env, paths: Paths, account: string): boolean {
 function readGhEntry({ ghHosts }: Paths): GhEntry {
   const lines = (readText(ghHosts) ?? "").split("\n").filter((line) => !/^\s*(?:#|$)/.test(line));
   const start = lines.findIndex((line) => GITHUB_HEADER.test(line));
-  if (start === -1) return GITHUB_KEY.test(lines.join("\n")) ? { kind: "login", accounts: [] } : { kind: "none" };
+  if (start === -1) return { kind: GITHUB_KEY.test(lines.join("\n")) ? "login" : "none", accounts: [] };
 
   const length = lines.slice(start + 1).findIndex((line) => /^\S/.test(line));
   const rows = lines.slice(start + 1, length === -1 ? undefined : start + 1 + length).map((line) => ({
@@ -297,14 +292,12 @@ function readGhEntry({ ghHosts }: Paths): GhEntry {
     .filter(({ indent }) => indent === below[0].indent)
     .map(({ text }) => text.replace(/:.*$/, ""));
   const inactive = names.filter((name) => name !== active);
-  if (active !== undefined && inactive.length === 0) {
-    const own = [`oauth_token: ${PLACEHOLDER}`, `user: ${active}`, "users:"];
-    const identity = rows.map(({ text }) => text).filter((text) => GH_IDENTITY.test(text));
-    if (identity.includes(own[0]) && identity.every((text) => own.includes(text))) {
-      return { kind: "placeholder", account: active };
-    }
-  }
-  return { kind: "login", accounts: active === undefined ? inactive : [...inactive, active] };
+  if (active === undefined) return { kind: "login", accounts: inactive };
+
+  const own = [`oauth_token: ${PLACEHOLDER}`, `user: ${active}`, "users:"];
+  const identity = rows.map(({ text }) => text).filter((text) => GH_IDENTITY.test(text));
+  const isOwn = inactive.length === 0 && identity.includes(own[0]) && identity.every((text) => own.includes(text));
+  return { kind: isOwn ? "placeholder" : "login", accounts: [...inactive, active] };
 }
 
 function missingGhVersion(config: string): string {
@@ -365,9 +358,7 @@ function logOutLocally(env: Env, account: string): void {
 function clearGhLogin(env: Env, paths: Paths, account: string): void {
   const advice = readGhEntry(paths).kind === "login" ? `. ${REVOKE_ADVICE}` : "";
   const logOutAll = (): void => {
-    const entry = readGhEntry(paths);
-    const accounts = entry.kind === "login" ? entry.accounts : entry.kind === "placeholder" ? [entry.account] : [];
-    for (const name of accounts) logOutLocally(env, name);
+    for (const name of readGhEntry(paths).accounts) logOutLocally(env, name);
   };
   logOutAll();
   if (readGhEntry(paths).kind !== "none") {
@@ -386,11 +377,11 @@ function clearGitHelpers(env: Env, entries: GitEntry[]): void {
 
 function setUpGh(env: Env, paths: Paths, account: string): boolean {
   const entry = readGhEntry(paths);
-  const sameAccount = entry.kind === "placeholder" && entry.account === account;
+  const sameAccount = entry.kind === "placeholder" && entry.accounts[0] === account;
   const sameSocket = isGhSocketSet(env, paths);
   if (!sameSocket) run("gh", ["config", "set", "http_unix_socket", paths.socket], env);
   if (!sameAccount) {
-    if (entry.kind === "placeholder") clearGhLogin(env, paths, entry.account);
+    if (entry.kind === "placeholder") clearGhLogin(env, paths, account);
     writeGhEntry(env, account);
     if (readGhEntry(paths).kind !== "placeholder") {
       throw new AccessSetupError(`gh did not store the placeholder in ${paths.ghHosts}`);
@@ -457,7 +448,7 @@ export function removeAccess(env: Env): boolean {
   rmSync(paths.include, { force: true });
   if (socketSet || ghEntry.kind === "placeholder") preventGhMigration(paths);
   if (socketSet) run("gh", ["config", "set", "http_unix_socket", ""], env);
-  if (ghEntry.kind === "placeholder") clearGhLogin(env, paths, ghEntry.account);
+  if (ghEntry.kind === "placeholder") clearGhLogin(env, paths, ghEntry.accounts[0]);
   return hadLine || hadFile || socketSet || ghEntry.kind === "placeholder";
 }
 
@@ -470,16 +461,6 @@ function holds(check: () => boolean): boolean {
   }
 }
 
-async function helperStatus(socket: string): Promise<Pick<AccessStatus, "helper" | "connector">> {
-  try {
-    const status = await readHelperStatus(socket);
-    return status === "absent" ? { helper: false, connector: false } : { helper: true, connector: status.connected };
-  } catch (error) {
-    if (error instanceof AccessHelperError) return { helper: false, connector: false };
-    throw error;
-  }
-}
-
 export async function readAccessStatus(env: Env): Promise<AccessStatus> {
   const paths = accessPaths(env);
   let account: string | null = null;
@@ -488,5 +469,5 @@ export async function readAccessStatus(env: Env): Promise<AccessStatus> {
     return account !== null && isGitSet(env, paths, account);
   });
   const gh = holds(() => readGhEntry(paths).kind === "placeholder" && isGhSocketSet(env, paths));
-  return { ...(await helperStatus(paths.socket)), git, gh, account };
+  return { ...(await readHelperStatus(paths.socket)), git, gh, account };
 }

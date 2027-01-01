@@ -46,8 +46,6 @@ export interface AccessHelperOptions {
   acceptsGitPeer?: (socket: Socket) => boolean;
 }
 
-export type HelperStatus = "absent" | { connected: boolean };
-
 type ConnectionEnds = Pick<Socket, "remoteAddress" | "remotePort" | "localAddress" | "localPort">;
 type ReadText = (path: string) => string;
 
@@ -246,7 +244,10 @@ export async function startAccessHelper(options: AccessHelperOptions): Promise<A
   return { close };
 }
 
-export async function readHelperStatus(socketPath = accessSocketPath(), waitMs = STATUS_WAIT_MS): Promise<HelperStatus> {
+export async function readHelperStatus(
+  socketPath: string,
+  waitMs = STATUS_WAIT_MS,
+): Promise<{ helper: boolean; connector: boolean }> {
   const request = httpRequest({
     socketPath,
     path: STATUS_PATH,
@@ -260,9 +261,8 @@ export async function readHelperStatus(socketPath = accessSocketPath(), waitMs =
     request.end();
     const [answer] = await answered;
     const { connected } = (await json(answer)) as { connected?: unknown };
-    if (typeof connected === "boolean") return { connected };
-  } catch (error) {
-    if (["ENOENT", "ECONNREFUSED"].includes(errorCode(error))) return "absent";
+    return { helper: typeof connected === "boolean", connector: connected === true };
+  } catch {
+    return { helper: false, connector: false };
   }
-  throw new AccessHelperError("the helper did not send its status");
 }

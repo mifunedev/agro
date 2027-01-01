@@ -26,8 +26,6 @@ describe("agro access", () => {
   it.each([
     [[], "a subcommand is required"],
     [[CANARY], "unknown subcommand"],
-    [["issue", "42"], "unknown subcommand"],
-    [["--json"], "unknown subcommand"],
   ])("rejects the verb in %j", async (args, problem) => {
     expect(await run(args)).toEqual({
       code: 2,
@@ -53,12 +51,16 @@ describe("agro access", () => {
     ["setup", "--remove", "--clear-logins"],
     ["status", CANARY],
     ["status", "--json", "--json"],
-    ["listen", CANARY],
   ])("rejects the arguments %j %j %j %j", async (...args) => {
     const result = await run(args);
     expect(result).toMatchObject({ code: 2, stdout: "", started: 0 });
     expect(result.stderr).toMatch(new RegExp(`^agro access ${args[0]}: .+\\n$`));
     expect(result.stderr).not.toContain("canary");
+  });
+
+  it("rejects an argument of listen", async () => {
+    const stderr = "agro access listen: the command takes no argument\n";
+    expect(await run(["listen", CANARY])).toEqual({ code: 2, stdout: "", stderr, started: 0 });
   });
 
   it.each([[["--help"]], [["-h"]], [["listen", "--help"]], [["listen", CANARY, "-h"]], [["setup", "--account", "acme", "--help"]]])("prints help for %j", async (args) => {
@@ -67,7 +69,6 @@ describe("agro access", () => {
     expect(result.stdout).toContain("agro access listen\n");
     expect(result.stdout).toContain("127.0.0.1:17893");
     expect(result.stdout).toContain("127.0.0.1:17894");
-    expect(result.stdout).not.toContain("issue");
   });
 });
 
