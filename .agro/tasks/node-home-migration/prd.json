@@ -84,5 +84,6 @@
     }
   ],
   "pr": 1895,
-  "reviewed": "ed3c80f9d22120e2d6d6841b2eecec888ccac92b"
+  "reviewed": "ed3c80f9d22120e2d6d6841b2eecec888ccac92b",
+  "blocked": "Operator direction: stop before the push. Decision needed: approve a local merge of development (90eadd1f, conflict in CHANGELOG.md), a rerun of the checks, and then the push of task/1894-node-home-migration."
 }
