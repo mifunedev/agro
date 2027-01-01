@@ -2,6 +2,7 @@ import { execFile, execFileSync } from "node:child_process";
 import { once } from "node:events";
 import {
   accessSync,
+  appendFileSync,
   constants,
   existsSync,
   mkdirSync,
@@ -469,6 +470,19 @@ describe.skipIf(GH_BINARIES.length === 0)("agro access setup with gh", () => {
     expect(result.stderr).toContain("credential.helper in command line:");
     expect(read()).toEqual(before);
     expect(existsSync(include)).toBe(false);
+  });
+
+  it("calls no git helper when gh logs out", async () => {
+    const marker = join(root, "helper-called");
+    const helper = `[credential]\n\thelper = "!f() { touch ${marker}; }; f"\n`;
+    writeFileSync(gitconfig, helper);
+    writeFileSync(hosts, ghLogin(["bob"]));
+    expect((await access([...SETUP, "--clear-logins"])).code).toBe(0);
+    expect((await access(["setup", "--account", "demo"])).code).toBe(0);
+    expect(existsSync(marker)).toBe(false);
+    appendFileSync(gitconfig, helper);
+    expect((await access(["setup", "--remove"])).code).toBe(0);
+    expect(existsSync(marker)).toBe(false);
   });
 
   it("removes its settings, and a second removal exits 0", async () => {

@@ -19,6 +19,7 @@ const GIT_PROXY = `http://127.0.0.1:${GIT_PORT}`;
 const TOKEN_VARIABLES = ["GH_TOKEN", "GITHUB_TOKEN"] as const;
 const PROXY_EXCEPTION_VARIABLES = ["no_proxy", "NO_PROXY"] as const;
 const REPOSITORY_VARIABLES = ["GIT_DIR", "GIT_WORK_TREE", "GIT_CONFIG"] as const;
+const COMMAND_LINE_CONFIG_VARIABLES = ["GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS"] as const;
 const GITHUB_HOSTS = ["github.com", "gist.github.com"];
 const NEW_SECTION = "agroaccess";
 
@@ -125,6 +126,10 @@ function writeWhole(path: string, content: string): void {
 function tryRun(tool: "git" | "gh", args: string[], env: Env): { ok: boolean; stdout: string; stderr: string } {
   const childEnv: Env = { ...env, LC_ALL: "C" };
   for (const name of [...TOKEN_VARIABLES, ...REPOSITORY_VARIABLES]) delete childEnv[name];
+  if (tool === "gh") {
+    Object.assign(childEnv, { GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" });
+    for (const name of COMMAND_LINE_CONFIG_VARIABLES) delete childEnv[name];
+  }
   const { error, status, stdout = "", stderr = "" } = spawnRunner(tool, args, { stdio: "capture", cwd: "/", env: childEnv });
   if (error !== undefined) {
     const problem = error.code === "ENOENT" ? `${tool} is not installed` : `cannot run ${tool}: ${error.code}`;
