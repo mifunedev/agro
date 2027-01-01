@@ -44,7 +44,10 @@ Run [scripts/resolve-repo.sh](scripts/resolve-repo.sh):
 bash .agro/skills/spec/scripts/resolve-repo.sh
 ```
 
-The script reads `<owner>` from `gh api user`. The script prints one line:
+The script reads `<owner>` from `gh api user`. If that command gives no login, the
+script uses the owner of the current repository from `gh repo view`. If both
+commands give no login, the script exits with code 1. Then run the script again with
+`--owner <login>`. The script prints one line:
 `use <owner>/<name>` or `create <owner>/<name>`. If the script exits with code 3,
 both names have the state `taken`. Stop, and report the two names.
 

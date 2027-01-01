@@ -21,11 +21,15 @@ state_of() {
     *) echo missing ;;
   esac
 }
-if [ "$1 $2" = "api user" ]; then
-  [ -n "\${STUB_USER:-}" ] || server_error
-  echo "$STUB_USER"
+login() {
+  [ "$1" != error ] || { echo '{"message":"Forbidden"}'; echo "gh: Forbidden (HTTP 403)" >&2; exit 1; }
+  echo "$1"
   exit 0
-fi
+}
+case "$1 $2" in
+  "api user") login "\${STUB_USER-error}" ;;
+  "repo view") login "\${STUB_REPO_OWNER-error}" ;;
+esac
 path="$2"
 case "$path" in
   repos/*/*/contents/.agro/tasks)
@@ -118,7 +122,17 @@ describe("resolve-repo.sh decision table", () => {
     const result = resolve([], { STUB_USER: "octo", STUB_PAGES: "missing" });
     expect(result.status).toBe(0);
     expect(result.stdout).toBe("create octo/pages\n");
-    expect(result.calls[0]).toBe("api user --jq .login");
+    expect(result.calls.slice(0, 2)).toEqual(["api user --jq .login", "api repos/octo/pages"]);
+  });
+
+  test.each([
+    ["fails", {}],
+    ["returns an empty login", { STUB_USER: "" }],
+  ])("default owner comes from gh repo view when gh api user %s", (_name, env) => {
+    const result = resolve([], { STUB_REPO_OWNER: "acme", ...env });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe("create acme/pages\n");
+    expect(result.calls.slice(0, 2)).toEqual(["api user --jq .login", "repo view --json owner --jq .owner.login"]);
   });
 });
 
@@ -136,11 +150,15 @@ describe("resolve-repo.sh errors", () => {
     expect(result.stderr).not.toBe("");
   });
 
-  test("gh api user failure exits 1", () => {
-    const result = resolve([], {});
+  test.each([
+    ["fail", {}],
+    ["return an empty login", { STUB_USER: "", STUB_REPO_OWNER: "" }],
+  ])("no owner exits 1 and names --owner when both lookups %s", (_name, env) => {
+    const result = resolve([], env);
     expect(result.status).toBe(1);
     expect(result.stdout).toBe("");
-    expect(result.stderr).not.toBe("");
+    expect(result.stderr).toContain("--owner");
+    expect(result.calls).toHaveLength(2);
   });
 
   test.each([[["--bogus"]], [["--owner"]], [["--owner", ""]]])("bad arguments %j exit 2 with usage", (args) => {
