@@ -21,13 +21,14 @@
         "Typecheck passes."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed by the advisor: vitest run console-provider.test.ts exit 0, 91 passed, covers criteria 1 to 7. Executed: pnpm run typecheck exit 0.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/lib/hands/console-provider.ts",
         ".agro/cli/src/lib/hands/__tests__/console-provider.test.ts"
-      ]
+      ],
+      "commit": "cd241796"
     },
     {
       "id": "US-002",
@@ -46,8 +47,8 @@
         "Typecheck passes."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed by the advisor: vitest run .agro/cli/src in 2 shards exit 0, 3733 passed and 2 skipped, covers criteria 1 to 8. Executed: pnpm run typecheck exit 0.",
       "dependsOn": [
         "US-001"
       ],
@@ -57,7 +58,8 @@
         ".agro/cli/src/cli.ts",
         ".agro/cli/src/commands/__tests__/hands.test.ts",
         ".agro/cli/src/__tests__/cli-first-help.test.ts"
-      ]
+      ],
+      "commit": "fd587b42"
     },
     {
       "id": "US-003",
@@ -80,7 +82,8 @@
         "docs/lifecycle-commands.md",
         ".agro/skills/agro/references/node.md",
         ".agro/scripts/__tests__/agro-skill.test.ts",
-        "CHANGELOG.md"
+        "CHANGELOG.md",
+        ".agro/skills/agro/SKILL.md"
       ]
     },
     {
