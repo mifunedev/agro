@@ -7,8 +7,9 @@ Result of the negative tests: the archive check finds changed content, a changed
 file. At `37775735`, the check wrongly passed for four empty lists. Commit `e173012a` corrects the check,
 and the retest passes.
 
-Result for `scratch-r2`: steps 1 to 4 and the step 6 create command pass for the new host folder. The run
-stopped before the step 6 check, which the operator runs. Step 7 and the rollback have no run yet.
+Result for `scratch-r2`: each step that applies to the new host folder passes, and the rollback passes. Step 7
+found no missing, changed, or added line, and found no change in the old home. The old sandbox runs again and
+has each marker. One finding about lines 206-208 is open.
 
 The line ranges refer to `docs/node-migration.md` at commit `b7c682c8`, unless a row names another
 commit.
@@ -362,7 +363,16 @@ The next blocks ran at commit `e173012a`. The worker ran each block with an exit
 | 5, all blocks | 534-536 and 540-542 | | | skipped: the target is a host folder |
 | 6, Command | 553-555 | see below | 0 | pass |
 | 6, Update | 560-562 | | | skipped: step 1 found no `agro` in the home |
-| 6, Check | 566-570 | | | not run, waits for the operator |
+| 6, Check | 566-570 | `mifune`, `/home/mifune`, `/home/mifune` | | pass. Run by the operator on 2027-01-01, on the Docker host against the same Docker daemon, not in scratch-nhm-host. |
+| 7, Content list | 585-589 | none | 0 | pass, first run |
+| 7, Meta list | 591-595 | none | 0 | pass, first run |
+| 7, Missing or changed | 599-603 | 0 content lines and 0 meta lines | 0 | pass |
+| 7, Added or changed | 607-611 | none, thus 0 lines in each folder | 0 | pass |
+| 7, Old home, content list | 627-631 | none | 0 | pass |
+| 7, Old home, meta list | 633-638 | none | 0 | pass |
+| 7, Old home, check | 642-645 | `source unchanged` | 0 | pass |
+| 6, Rollback for a host folder, first command | 572 | `scratch-r2-n` | 0 | pass |
+| 6, Rollback for a host folder, second command | 572 | `scratch-r2` | 0 | pass |
 
 Deviation: the worker added `--cpus 1 --memory 1g` to the step 6 command. The page permits these options.
 The command printed:
@@ -379,6 +389,17 @@ After step 4 and before step 6, the worker read the markers in the source home a
 the seven marker files has the SHA-256 of the marker table in both folders. In the target, the three
 symlinks have the targets of the table, the hard link pair has the link count 2, `private` has the mode 700,
 and `exe` has the mode 755.
+
+Step 7 found no difference, so this run used no row of the table of permitted differences. The lists were not
+empty: `after.content` has 16367 lines and `after.meta` has 20141 lines, as the source lists have.
+
+Before the rollback, the worker confirmed that the step 6 command made `scratch-r2-n`. The container had the
+node label `scratch-r2-n`, the creation time 2027-01-01T18:09:45Z, the memory limit 1 GiB, and the target
+folder at `/home/mifune`.
+
+After the rollback, `scratch-r2` was healthy, with `/tmp/scratch-nhm/run2/src/r2-home` at `/home/sandbox`. In
+the running sandbox, the seven marker files and the three symlinks agree with the marker table. The hard link pair has the link count 2, `private` has the mode 700, and
+`exe` has the mode 755.
 
 ## Commands outside the page
 
@@ -411,6 +432,10 @@ and `exe` has the mode 755.
     in `scratch-neg2`.
 14. For `scratch-r2`, three `docker run` commands with `find` read the markers in the source home and in
     the target, with read-only mounts. `docker ps` and `docker volume ls` read the state.
+15. After step 7 of `scratch-r2`, `docker inspect --format` read the identity of `scratch-r2-n`, and `wc -l`
+    counted the lines of `after.content` and `after.meta`.
+16. After the rollback, `docker inspect --format` read the health and the mount of `scratch-r2`. `sha256sum`
+    and `find` in the sandbox read the markers. `docker ps` and `ls -d` read the state.
 
 ## Findings
 
@@ -423,16 +448,16 @@ and `exe` has the mode 755.
   volume, step 5 removes that container, so step 6 has more memory than the block prints.
 - Step 7 found no difference. This run thus used no row of the table of permitted differences.
 - Before commit `e173012a`, the archive check passed for four empty lists. See test e and the retest.
-- For `scratch-r2`, lines 206-208 printed no name, although `scratch-r2` mounts the home folder. On this
+- OPEN, waits for a decision of the operator. For `scratch-r2`, lines 206-208 printed no name, although `scratch-r2` mounts the home folder. On this
   Docker host, the filter thus cannot find another container that uses a home in a host folder. The page asks
   the operator for a confirmation only for a checkout. The worker made this home folder for `scratch-r2` only.
 
 ## State after the stop
 
 - The container `scratch-r1` exists, with the status `exited`. The node `scratch-r1-n` does not exist.
-- The container `scratch-r2` exists, with the status `exited`. Its network, its registry entry, and its home
-  folder stay.
-- The node `scratch-r2-n` runs with the home folder `/tmp/scratch-nhm/run2/.agro/nodes/scratch-r2-n`.
+- The container `scratch-r2` runs with its old home folder. Its network and its registry entry stay.
+- The node `scratch-r2-n` does not exist. The target folder
+  `/tmp/scratch-nhm/run2/.agro/nodes/scratch-r2-n` stays.
 - The backup folder of `scratch-r2` holds the verified archive, the lists, and a copy of the registry entry.
   The volume `scratch-r2-archive-check` does not exist.
 - The folders `scratch-neg` and `scratch-neg2` stay in `/tmp/scratch-nhm/run2/agro-migration`. The folder
