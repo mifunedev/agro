@@ -138,7 +138,7 @@ its door. Each lifecycle step keeps a door:
 | list nodes | `sandbox list`, `ps` | `agro node list` |
 | stop and start | `stop` | `agro node pause <name>`, then `agro node resume <name>` |
 | upgrade the CLI | none | `agro update` in the node, `agro node update <hand>` for a hand |
-| change the baselayer | `sandbox upgrade` | for a registry sandbox, the move to a brain below; for a node, replace the node as [NEEDS-IMAGE](#needs-image-a-release-that-needs-a-new-image) states, because a recreate keeps the image |
+| change the baselayer | `sandbox upgrade` | for a registry sandbox, the [move to a node](node-migration.md); for a node, replace the node as [NEEDS-IMAGE](#needs-image-a-release-that-needs-a-new-image) states, because a recreate keeps the image |
 | enter | none | `agro node shell <name>` |
 | tear down | none | `agro node destroy <name>`; for a docker brain, `agro node destroy <name> --provider docker` on the host |
 | read logs | `logs` | no door: Herdr panes and named tmux sessions hold the process output |
@@ -158,22 +158,9 @@ sandbox, for example `agro-sbx-local`, uses these paths on the host:
 - To read the container log, run `docker logs <name>`. `docker logs` is a
   recovery path.
 - To change the baselayer or apply a configuration change, move the sandbox
-  to a `mifunetu` brain. To change the baselayer, first run
-  `agro update --version <target>` on the host. Then:
-  1. Run `agro node destroy <name> --keep-volume`.
-  2. Run `agro node create --provider docker --name <name> --profile brain --volume <volume>`.
-     `<volume>` is the home volume of the sandbox, `<name>_workspace`. The
-     new container has the name `<name>`.
-  3. Run `agro node shell <name>`.
-  4. In the brain, run the `agro update` command from the `next:` line of
-     step 2. See
-     [Update `agro` in a brain that keeps its home](#update-agro-in-a-brain-that-keeps-its-home).
-
-  Step 1 removes the container and the registry entry and keeps the home
-  volume. Step 2 mounts that volume at `/home/mifune` and keeps the other
-  files in it. Step 2 installs `agro` only when the home has no
-  `~/.local/bin/agro`. Then step 2 runs the workspace step and the harness
-  step of a brain create.
+  to a node as [Move a legacy sandbox to an agro node](node-migration.md)
+  states. For a baselayer change, first run `agro update --version <target>` on
+  the host.
 
 ## How a verb finds your sandbox
 
@@ -1920,6 +1907,9 @@ brain, also only on the host:
   nothing.
 
 For a hand or a base, `agro node destroy` asks a yes or no question.
+
+`agro node destroy --keep-volume` makes no backup. To move a registry sandbox
+to a node, follow [Move a legacy sandbox to an agro node](node-migration.md).
 
 With `--keep-volume`, both commands keep the home volume. For a registered
 sandbox, the command runs `docker-compose.sh down` without `-v` and removes

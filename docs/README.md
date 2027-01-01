@@ -14,6 +14,7 @@ Start with the guides below.
 ## Configure and operate
 
 - [Lifecycle commands — the `agro` command reference](lifecycle-commands.md)
+- [Move a legacy sandbox to an agro node](node-migration.md)
 - [Hands auto-pause — `agro node lifecycle` and `--idle-timeout`](hands-auto-pause.md)
 - [Configuration — `agro.json` fields and the secrets split](configuration.md)
 - [Security considerations](security-considerations.md)

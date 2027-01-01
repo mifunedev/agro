@@ -51,7 +51,7 @@ keys with `agro secret set <KEY>` and no flag. No container process reads
 `META_API_KEY` from a `.env` file. `agro config set` refuses a secret key and `agro secret set` refuses a non-secret
 key, each pointing at the other command. `agro node recreate <name>` applies a
 change to a node and keeps the image of the node. A registry sandbox moves to a node first; see
-[Removed verbs](lifecycle-commands.md#removed-verbs).
+[Move a legacy sandbox to an agro node](node-migration.md).
 
 ## How `agro.json` reaches the sandbox
 

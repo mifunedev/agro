@@ -12,6 +12,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 - Accept an absolute host path in `agro node create --provider docker --volume` to use an existing host folder as the home of the node ([#1893](https://github.com/mifunedev/agro/pull/1893)).
 - Add `--allow-host-home` to `agro node create --provider docker` to permit a whole host home in `--volume` ([#1893](https://github.com/mifunedev/agro/pull/1893)).
+- Add `docs/node-migration.md`, a procedure that moves a legacy sandbox to an agro node with a backup and a checksum comparison ([#1895](https://github.com/mifunedev/agro/pull/1895)).
 - Add `agro access setup` to set up `git` and `gh` for the access service without a GitHub token on the node ([#1911](https://github.com/mifunedev/agro/pull/1911)).
 - Add `agro access status` to check the access helper, the connection from Console, and the settings of `git` and `gh` ([#1911](https://github.com/mifunedev/agro/pull/1911)).
 - Add `agro access listen` to run the access helper that Console starts on a node ([#1905](https://github.com/mifunedev/agro/pull/1905)).
