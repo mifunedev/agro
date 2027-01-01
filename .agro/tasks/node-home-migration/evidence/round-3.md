@@ -9,7 +9,7 @@ and the retest passes.
 
 Result for `scratch-r2`: each step that applies to the new host folder passes, and the rollback passes. Step 7
 found no missing, changed, or added line, and found no change in the old home. The old sandbox runs again and
-has each marker. One finding about lines 206-208 is open.
+has each marker. Commit `0b262d8d` closes the finding about lines 206-208.
 
 The line ranges refer to `docs/node-migration.md` at commit `b7c682c8`, unless a row names another
 commit.
@@ -448,9 +448,16 @@ the running sandbox, the seven marker files and the three symlinks agree with th
   volume, step 5 removes that container, so step 6 has more memory than the block prints.
 - Step 7 found no difference. This run thus used no row of the table of permitted differences.
 - Before commit `e173012a`, the archive check passed for four empty lists. See test e and the retest.
-- OPEN, waits for a decision of the operator. For `scratch-r2`, lines 206-208 printed no name, although `scratch-r2` mounts the home folder. On this
-  Docker host, the filter thus cannot find another container that uses a home in a host folder. The page asks
-  the operator for a confirmation only for a checkout. The worker made this home folder for `scratch-r2` only.
+- CLOSED by commit `0b262d8d`. For `scratch-r2`, lines 206-208 at `e173012a` printed no name, although
+  `scratch-r2` mounts the home folder. On this Docker host, the filter thus cannot find another container that
+  uses a home in a host folder. At `e173012a`, the page asked the operator for a confirmation only for a
+  checkout. On 2027-01-01, the operator decided to extend the confirmation to a home in a host folder.
+  The new page text did not exist during the run of `scratch-r2`, and no operator confirmation for its home
+  folder exists. Worker fact: this run created the folder `/tmp/scratch-nhm/run2/src/r2-home` for
+  `scratch-r2` only.
+- Commit `0b262d8d` changes only prose. The text of each command block is equal to the text at `e173012a`.
+  The block at lines 206-208 is now at lines 208-210. Each later block moved down by three lines. For
+  example, lines 566-570 are now lines 569-573.
 
 ## State after the stop
 
