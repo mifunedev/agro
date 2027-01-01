@@ -11,8 +11,10 @@ import {
 import {
   AccessSetupError,
   isGithubAccount,
+  proxyExceptions,
   readAccessStatus,
   removeAccess,
+  REVOKE_ADVICE,
   setUpAccess,
   type AccessStatus,
 } from "../lib/access-setup.js";
@@ -103,23 +105,21 @@ function runSetup(args: SetupArgs, env: NodeJS.ProcessEnv): string[] {
   }
   const { changed, clearedLogin, disabledHelpers } = setUpAccess(env, args.account, args.clearLogins);
   return [
-    ...(clearedLogin
-      ? [
-          "removed the GitHub login. Revoke the old token at GitHub: https://github.com/settings/tokens, " +
-            "or https://github.com/settings/applications for a browser login",
-        ]
-      : []),
+    ...(clearedLogin ? [`removed the GitHub login. ${REVOKE_ADVICE}`] : []),
     ...disabledHelpers.map((helper) => `kept ${helper} for other hosts; git does not use it for github.com`),
     `git and gh ${changed ? "now" : "already"} use Console for the account ${args.account}`,
   ];
 }
 
-function statusText({ helper, connector, git, gh, account }: AccessStatus, bin: string): string {
+function statusText(status: AccessStatus, exceptions: string[], bin: string): string {
+  const { helper, connector, git, gh, account } = status;
   const setup = `not set up; run \`${bin} access setup --account ${account ?? "<account>"}\``;
+  const gitProblem =
+    exceptions.length > 0 ? `not set up; remove the entry for github.com from ${exceptions.join(" and ")}` : setup;
   const rows = [
     ["helper", helper ? "running" : `not running; connect this computer in Console, or run \`${bin} access listen\``],
     ["connector", connector ? "live" : `not live; connect this computer in Console, then run \`${bin} access status\``],
-    ["git", git ? "set up" : setup],
+    ["git", git ? "set up" : gitProblem],
     ["gh", gh ? "set up" : setup],
     ["account", account ?? "-"],
   ];
@@ -164,7 +164,7 @@ export async function runAccess(
       const json = rest[0] === "--json";
       if (rest.length > (json ? 1 : 0)) return fail(prefix, "the command takes only --json", EXIT_INVALID);
       const status = await readAccessStatus(deps.env);
-      io.stdout(json ? `${JSON.stringify(status)}\n` : statusText(status, bin));
+      io.stdout(json ? `${JSON.stringify(status)}\n` : statusText(status, proxyExceptions(deps.env), bin));
       return status.helper && status.connector && status.git && status.gh ? 0 : EXIT_FAILED;
     }
     if (rest.length > 0) return fail(prefix, "the command takes no argument", EXIT_INVALID);

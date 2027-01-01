@@ -17,6 +17,7 @@ import { resolveUserStateHome } from "./layout.js";
 const PLACEHOLDER = "agro-broker-placeholder";
 const GIT_PROXY = `http://127.0.0.1:${GIT_PORT}`;
 const TOKEN_VARIABLES = ["GH_TOKEN", "GITHUB_TOKEN"] as const;
+const PROXY_EXCEPTION_VARIABLES = ["no_proxy", "NO_PROXY"] as const;
 const REPOSITORY_VARIABLES = ["GIT_DIR", "GIT_WORK_TREE", "GIT_CONFIG"] as const;
 const GITHUB_HOSTS = ["github.com", "gist.github.com"];
 const NEW_SECTION = "agroaccess";
@@ -27,8 +28,13 @@ const HELPER_KEY = /^credential\.(?:(.*)\.)?helper$/s;
 const CREDENTIAL_URL = /^(?:([^:/@]*):\/\/)?(?:([^@/]*)@)?([^/:]*)(?::(\d*))?(\/.*)?$/s;
 const GITHUB_HEADER = /^["']?github\.com["']?\s*:\s*$/i;
 const GITHUB_KEY = /(?:^|[\s{,])["']?github\.com["']?\s*:/i;
+const GH_IDENTITY = /oauth_token|^users?\s*:/;
 const GH_VERSION_KEY = /^["']?version["']?\s*:/m;
 const SAFE_PROBLEM = /invalid config file .*|bad config line \d+ in file .*|could not lock config file .*/;
+
+export const REVOKE_ADVICE =
+  "Revoke the old token at GitHub: https://github.com/settings/tokens, " +
+  "or https://github.com/settings/applications for a browser login";
 
 type Env = NodeJS.ProcessEnv;
 type Scheme = "http" | "https";
@@ -70,6 +76,17 @@ type GhEntry =
 
 export function isGithubAccount(account: string): boolean {
   return ACCOUNT.test(account);
+}
+
+function coversGithub(exceptions = ""): boolean {
+  return exceptions.toLowerCase().split(/[\s,]+/).some((exception) => {
+    const name = exception.replace(/:\d*$/, "").replace(/^\.|\.$/g, "");
+    return name === "*" || (name !== "" && ".github.com".endsWith(`.${name}`));
+  });
+}
+
+export function proxyExceptions(env: Env): string[] {
+  return PROXY_EXCEPTION_VARIABLES.filter((name) => coversGithub(env[name]));
 }
 
 function accessPaths(env: Env): Paths {
@@ -211,6 +228,7 @@ function isGitSet(env: Env, { include }: Paths, account: string, entries = gitEn
     return ok && stdout.trimEnd() === expected;
   };
   return (
+    proxyExceptions(env).length === 0 &&
     entries.some(({ key, value }) => key === "include.path" && value === include) &&
     effectiveHelpers(entries).length === 0 &&
     answers(["config", "--get-urlmatch", "http.proxy", probe], GIT_PROXY) &&
@@ -271,12 +289,6 @@ function readGhEntry({ ghHosts }: Paths): GhEntry {
     text: line.trim().replace(/["']/g, ""),
   }));
   const active = rows.find(({ indent, text }) => indent === rows[0].indent && text.startsWith("user: "))?.text.slice(6);
-  if (active !== undefined) {
-    const own = [`oauth_token: ${PLACEHOLDER}`, `user: ${active}`, "users:", `${active}:`];
-    const texts = rows.map(({ text }) => text);
-    if (texts.includes(own[0]) && texts.every((text) => own.includes(text))) return { kind: "placeholder", account: active };
-  }
-
   const users = rows.findIndex(({ text }) => text === "users:");
   const below = users === -1 ? [] : rows.slice(users + 1);
   const end = below.findIndex(({ indent }) => indent <= rows[users].indent);
@@ -285,6 +297,13 @@ function readGhEntry({ ghHosts }: Paths): GhEntry {
     .filter(({ indent }) => indent === below[0].indent)
     .map(({ text }) => text.replace(/:.*$/, ""));
   const inactive = names.filter((name) => name !== active);
+  if (active !== undefined && inactive.length === 0) {
+    const own = [`oauth_token: ${PLACEHOLDER}`, `user: ${active}`, "users:"];
+    const identity = rows.map(({ text }) => text).filter((text) => GH_IDENTITY.test(text));
+    if (identity.includes(own[0]) && identity.every((text) => own.includes(text))) {
+      return { kind: "placeholder", account: active };
+    }
+  }
   return { kind: "login", accounts: active === undefined ? inactive : [...inactive, active] };
 }
 
@@ -344,6 +363,7 @@ function logOutLocally(env: Env, account: string): void {
 }
 
 function clearGhLogin(env: Env, paths: Paths, account: string): void {
+  const advice = readGhEntry(paths).kind === "login" ? `. ${REVOKE_ADVICE}` : "";
   const logOutAll = (): void => {
     const entry = readGhEntry(paths);
     const accounts = entry.kind === "login" ? entry.accounts : entry.kind === "placeholder" ? [entry.account] : [];
@@ -355,7 +375,7 @@ function clearGhLogin(env: Env, paths: Paths, account: string): void {
     logOutAll();
   }
   if (readGhEntry(paths).kind !== "none") {
-    throw new AccessSetupError(`gh did not remove the github.com entry in ${paths.ghHosts}; remove it by hand`);
+    throw new AccessSetupError(`gh did not remove the github.com entry in ${paths.ghHosts}; remove it by hand${advice}`);
   }
 }
 
@@ -380,6 +400,13 @@ function setUpGh(env: Env, paths: Paths, account: string): boolean {
 }
 
 export function setUpAccess(env: Env, account: string, clearLogins: boolean): SetupResult {
+  const exceptions = proxyExceptions(env);
+  if (exceptions.length > 0) {
+    throw new AccessSetupError(
+      `${exceptions.join(" and ")} covers github.com, so git does not use the proxy of AGRO. ` +
+        "Remove the entry from the variable, then run the command again",
+    );
+  }
   const paths = accessPaths(env);
   const entries = gitEntries(env);
   const helpers = effectiveHelpers(entries);

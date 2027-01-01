@@ -188,6 +188,12 @@ describe("agro access setup refusals", () => {
     ["a placeholder next to a second account", loginInHosts(
       `github.com:\n    oauth_token: ${PLACEHOLDER}\n    user: acme\n    users:\n        acme:\n        bob:\n`,
     )],
+    ["a placeholder above another token", loginInHosts(
+      `github.com:\n    oauth_token: ${PLACEHOLDER}\n    user: acme\n    users:\n        acme:\n            oauth_token: ${CANARY}\n`,
+    )],
+    ["a placeholder above a second account in flow style", loginInHosts(
+      `github.com:\n    oauth_token: ${PLACEHOLDER}\n    user: acme\n    users: {acme: {}, bob: {}}\n`,
+    )],
     ["a generic helper", () => helperInGitconfig("credential.helper")],
     ["a github.com helper", () => helperInGitconfig("credential.https://github.com.helper")],
     ["a helper for one path", () => helperInGitconfig("credential.https://github.com/acme.helper")],
@@ -225,6 +231,23 @@ describe("agro access setup refusals", () => {
     const clearing = await access([...SETUP, "--clear-logins"], { [name]: CANARY });
     expect(clearing.code).toBe(1);
     expect(clearing.stderr).toContain(`${name} has a value`);
+    expect(snapshot()).toEqual(before);
+  });
+
+  it.each([
+    ["NO_PROXY", "*"],
+    ["no_proxy", "github.com"],
+    ["NO_PROXY", "localhost,.GitHub.com"],
+    ["no_proxy", "localhost com"],
+    ["NO_PROXY", "localhost, .com:80"],
+  ])("refuses %s=%s, also with --clear-logins", async (name, value) => {
+    const before = snapshot();
+    for (const args of [SETUP, [...SETUP, "--clear-logins"]]) {
+      const result = await access(args, { [name]: value });
+      expect(result).toMatchObject({ code: 1, stdout: "" });
+      expect(result.stderr).toContain(name);
+      expect(result.stderr).not.toContain("login");
+    }
     expect(snapshot()).toEqual(before);
   });
 
@@ -298,6 +321,38 @@ describe.skipIf(GH_BINARIES.length === 0)("agro access setup with gh", () => {
     expect(second).toMatchObject({ code: 0, stderr: "" });
     expect(second.stdout).toContain("already");
     expect(snapshot()).toEqual(before);
+  });
+
+  it("keeps its placeholder apart from a login after a change of another gh setting", async () => {
+    await access(SETUP);
+    const set = ["config", "set", "-h", "github.com", "git_protocol", "https"];
+    expect(await launch("gh", set, env)).toMatchObject({ code: 0 });
+    expect(readFileSync(hosts, "utf8")).toContain("git_protocol: https");
+    expect((await access(SETUP)).stdout).toContain("already");
+    expect(JSON.parse((await access(["status", "--json"])).stdout).gh).toBe(true);
+    expect((await access(["setup", "--remove"])).code).toBe(0);
+    expect(readFileSync(hosts, "utf8")).not.toContain("github.com");
+  });
+
+  it("accepts a proxy exception that does not cover github.com", async () => {
+    const exceptions = { NO_PROXY: "localhost,127.0.0.1", no_proxy: "notgithub.com hub.com" };
+    expect((await access(SETUP, exceptions)).code).toBe(0);
+    expect(JSON.parse((await access(["status", "--json"], exceptions)).stdout).git).toBe(true);
+  });
+
+  it("reports git as not set up when a proxy exception covers github.com", async () => {
+    await access(SETUP);
+    const exception = { no_proxy: "github.com" };
+    expect(JSON.parse((await access(["status", "--json"], exception)).stdout).git).toBe(false);
+    expect((await access(["status"], exception)).stdout).toMatch(/^git .*no_proxy/m);
+  });
+
+  it("tells to revoke the token when gh cannot remove the login", async () => {
+    writeFileSync(hosts, `{"github.com": {oauth_token: ${CANARY}}}\n`);
+    const result = await access([...SETUP, "--clear-logins"]);
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain(`in ${hosts}; remove it by hand`);
+    expect(result.stderr).toContain("Revoke the old token at GitHub: https://github.com/settings/tokens");
   });
 
   it("replaces the account", async () => {
