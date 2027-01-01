@@ -1781,7 +1781,7 @@ Run each verb as the same user with the same `AGRO_HOME`.
 | Form | Result |
 |---|---|
 | `agro access setup --account <account>` | Set up `git` and `gh` for one GitHub account. A second run changes nothing. Another account replaces the first account. |
-| `agro access setup --account <account> --clear-logins` | Do the setup, and remove the `gh` login and the global git credential helpers for GitHub. Revoke the old token at GitHub yourself. |
+| `agro access setup --account <account> --clear-logins` | Do the setup, and remove an existing login. See [Replace an existing login](integrations/github.md#replace-an-existing-login). |
 | `agro access setup --remove` | Remove the setup. The command restores no old login and no old `http_unix_socket` value. A second run exits `0`. |
 
 `<account>` is a GitHub login with at most 39 letters, digits, and single
@@ -1791,18 +1791,17 @@ In each of these cases, `agro access setup --account` exits `1` and changes
 nothing:
 
 - `git` or `gh` is missing.
-- A GitHub login exists and `--clear-logins` is absent. The command names each
-  place of a login and prints no token. Each `github.com` entry in the hosts file
-  of `gh` counts as a login, except the placeholder entry of setup.
+- A GitHub login exists and `--clear-logins` is absent. See
+  [Replace an existing login](integrations/github.md#replace-an-existing-login).
 - `GH_TOKEN` or `GITHUB_TOKEN` has a value, also with `--clear-logins`.
+- `NO_PROXY` or `no_proxy` covers `github.com`, also with `--clear-logins`. With
+  such a value, `git` skips the helper and uses plain HTTP.
 - `git` or `gh` cannot read its configuration.
 
 If another git setting overrides the settings of AGRO, the command names the
 cause, restores the git settings, and exits `1`. If a later step fails, a part of
 the setup can stay. Correct the cause that the error names, then run the command
 again.
-
-The command overwrites another value of `http_unix_socket` in `gh`.
 
 ### `agro access status`
 
@@ -1814,7 +1813,7 @@ failure.
 |---|---|
 | `helper` | The access helper runs. |
 | `connector` | Console has a live connection to the helper. |
-| `git` | The `git` settings of `agro access setup` are in effect, and `git` uses no credential helper for `github.com`. |
+| `git` | The `git` settings of `agro access setup` are in effect, `git` uses no credential helper for `github.com`, and neither `NO_PROXY` nor `no_proxy` covers `github.com`. |
 | `gh` | The settings of `gh` have the socket and the placeholder. |
 
 The object also has the field `account`. Without a setup, `account` is `null`.

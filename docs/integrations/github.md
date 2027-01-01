@@ -55,7 +55,15 @@ access is ready when `agro access status` exits `0`.
   `${AGRO_HOME:-~/.agro}/run/access.sock`. If `http_unix_socket` of `gh` has
   another value, the command overwrites that value. The command stores the placeholder
   `agro-broker-placeholder` in the place of a token, because `gh` needs a value
-  there. The placeholder is public text and gives no access.
+  there. The placeholder is public text and gives no access. If the `gh`
+  configuration has no `version`, the command adds `version: "1"`. An older `gh`
+  then starts no account migration.
+
+If `NO_PROXY` or `no_proxy` covers `github.com`, `git` skips the local proxy and
+sends its requests to GitHub over plain HTTP. Setup refuses such a value, also
+with `--clear-logins`, and changes nothing. If the variable gets such a value
+after the setup, `agro access status` reports `git` as not set up. Remove
+`github.com`, or the pattern that covers it, from the variable.
 
 A second run with the same account changes nothing.
 
