@@ -53,8 +53,9 @@ The procedure is not tested on an SELinux host.
 | harness folder | `~/harness` | The old folder stays at `~/harness`. A brain also clones its own harness into `~/.agro/workspaces/harness`. |
 | git remotes | `sandbox@<host>:...` | The procedure changes no remote. After the host of a remote gets the user `mifune`, run `git remote set-url <remote> mifune@<host>:<path>`. |
 
-After the move, the old checkout on the host and `~/harness` in the node are separate
-copies. An edit in one copy does not appear in the other copy.
+After the move, the old files and the files of the node are separate copies. For a host-folder
+target, the old files are the old home and the old checkout. For the kept volume, the old files are
+the old checkout. An edit in one copy does not appear in the other copy.
 
 The node does not read `agro.json` or `.env` of the sandbox. The timezone, the sshd
 port, the Hermes dashboard, the egress policy, and the variables in `.env` do not
@@ -131,11 +132,13 @@ agro node --help | grep -e --allow-host-home || echo "STOP: the CLI is too old f
 `STOP` line.
 
 ```bash
-env | grep -E '^(SANDBOX_NAME|AGRO_SANDBOX_IMAGE|AGRO_HOME_MOUNT|AGRO_REPO_DIR|AGRO_NODE_HOME)=' || echo "no variable"
+env | grep -oE -e '^(SANDBOX_NAME|AGRO_SANDBOX_IMAGE|AGRO_HOME_MOUNT|AGRO_REPO_DIR|AGRO_NODE_HOME)=' \
+  -e '^(AGRO_PULL_POLICY|AGRO_EGRESS|DOCKER_SOCKET|SANDBOX_SSH|SANDBOX_SSH_PORT)=' \
+  -e '^(TZ|GIT_USER_NAME|GIT_USER_EMAIL)=' || echo "no variable"
 ```
 
-**Check:** The block prints only `no variable`. Another line is a stop condition, because the
-variable replaces a value of the sandbox.
+**Check:** The block prints only `no variable`. Another line is the name of a variable, without its
+value. The line is a stop condition, because the variable replaces a value of the sandbox.
 
 ### Registry entry
 
@@ -175,6 +178,16 @@ esac
 
 **Check:** The block prints no `STOP` line. `docker run -v` creates a missing source without a
 message, so run no later block before this check passes.
+
+The next checks compare text, so each path must have a plain form, without a slash at the end:
+
+```bash
+for value in "$HOME_SOURCE" "${CHECKOUT:-none}" "$ENTRY" "$BACKUP"; do
+  case "$value/" in *//* | */./* | */../*) echo "STOP: $value has an empty, . or .. part" ;; esac
+done
+```
+
+**Check:** The block prints nothing.
 
 ```bash
 case "$HOME_SOURCE/" in "$ENTRY"/*) echo "STOP: the home is inside the registry entry" ;; esac
@@ -296,11 +309,14 @@ docker image inspect --format '{{.Id}}' "$node_image" || docker pull "$node_imag
 ### Owner and git
 
 ```bash
-docker run --rm --log-driver none --network none --user 0 -v "$HOME_SOURCE:/src:ro" ${CHECKOUT:+-v "$CHECKOUT:/src/harness:ro"} \
-  --entrypoint stat "$IMAGE" -c '%u %n' /src ${CHECKOUT:+/src/harness}
+owners=$(docker run --rm --log-driver none --network none --user 0 -v "$HOME_SOURCE:/src:ro" ${CHECKOUT:+-v "$CHECKOUT:/src/harness:ro"} \
+  --entrypoint stat "$IMAGE" -c '%u %n' /src ${CHECKOUT:+/src/harness}) || echo "STOP: docker run failed"
+echo "$owners" | grep -qv '^1000 ' && echo "STOP: an owner is not uid 1000"
+echo "$owners"
 ```
 
-**Check:** Each line starts with `1000`. The second mount puts the checkout inside the home, as
+**Check:** The block prints `1000 /src`, also `1000 /src/harness` if `CHECKOUT` is not empty, and no
+`STOP` line. The second mount puts the checkout inside the home, as
 the sandbox did. One archive and one list thus hold both.
 
 If `CHECKOUT` is not empty, look for files that the checkout hides:
@@ -314,12 +330,16 @@ docker run --rm --log-driver none --network none --user 0 -v "$HOME_SOURCE:/src:
 ```bash
 docker run --rm --log-driver none --network none --user 0 -v "$HOME_SOURCE:/src:ro" ${CHECKOUT:+-v "$CHECKOUT:/src/harness:ro"} \
   --entrypoint find "$IMAGE" /src -maxdepth 5 -path /src/harness/.git -type f -print \
-  -o -path /src/harness/.git/objects/info/alternates -size +0 -print -o -path /src/.local/bin/agro -print
+  -o -path /src/harness/.git/objects/info/alternates -size +0 -print -o -path /src/.local/bin/agro -printf '%p %y\n'
 ```
 
-**Check:** The block prints nothing, or only `/src/.local/bin/agro`. If the block prints
-`/src/.local/bin/agro`, the home has its own `agro`, and step 6 has one more command for a `hand` or a `brain`.
-These lines are stop conditions:
+**Check:** The block prints nothing, or only one of these two lines. With one of these lines, the home
+has its own `agro`, and step 6 has one more command for a `hand` or a `brain`:
+
+- `/src/.local/bin/agro l`: a symlink, from npm or a user-space install.
+- `/src/.local/bin/agro f`: a regular file, the standalone CLI.
+
+Another line is a stop condition. Examples:
 
 - `/src/harness/.git`: the harness folder is a linked git worktree.
 - `/src/harness/.git/objects/info/alternates`: the repository borrows objects from another path.
@@ -329,21 +349,41 @@ These lines are stop conditions:
 ```bash
 docker run --rm --log-driver none --network none --user 0 -v "$HOME_SOURCE:/src:ro" ${CHECKOUT:+-v "$CHECKOUT:/src/harness:ro"} \
   --entrypoint du "$IMAGE" -sk /src
-df -Pk "$HOME"
 ```
 
-**Check:** The first number is the size of the source in KiB. If `Available` is less than three
-times that size, stop. The archive, the temporary extraction in step 3, and the host folder
-each need the size of the source.
-
-For the kept volume, also read the size of the container in KiB:
+The number is the size of the source in KiB. For the kept volume, also read the size of the container
+in KiB:
 
 ```bash
 echo $(($(docker inspect --size --format '{{.SizeRootFs}}' "$NAME") / 1024))
 ```
 
-**Check:** `Available` is at least three times the size of the source plus three times this number.
-The container file system and the saved image each need more than this number.
+Read the free space of the backup disk, then of the Docker disk:
+
+```bash
+df -Pk "$HOME"
+docker run --rm --log-driver none --network none --entrypoint df "$IMAGE" -Pk /
+```
+
+For a new host folder, also read the free space of the disk of `TARGET`. `TARGET` does not exist yet,
+so the block uses the nearest folder that exists:
+
+```bash
+folder=$TARGET
+while [ ! -e "$folder" ]; do folder=$(dirname "$folder"); done
+df -Pk "$folder"
+```
+
+**Check:** `Available` of each disk is more than the need in this table:
+
+| Disk | Need for a new host folder | Need for the kept volume |
+|---|---|---|
+| backup | the source, for the archive | two times the source, for the archive and the restore, plus three times the container, for its file system and the image |
+| Docker | the source, for the temporary volume | the source, for the temporary volume or the checkout |
+| `TARGET` | the source | none |
+
+If two paths share a disk, or if you cannot tell, add the needs of these paths. Compare the sum with the
+smallest `Available` of these paths.
 
 Read the memory that a new node can get, in MiB:
 
@@ -626,25 +666,34 @@ folder. If step 1 selected a smaller size, add `--memory <N>g`, `--cpus <N>`, or
 agro node create --provider docker --name "$NEW" --profile "$PROFILE" --volume "$TARGET"
 ```
 
-If step 1 printed `/src/.local/bin/agro`, the profile is `hand` or `brain`, and the create succeeds,
-also update the `agro` of the home. A `base` does not use `agro`. `<version>` is the output of
-`agro --version` on the host:
+If step 1 printed a line for `/src/.local/bin/agro`, the profile is `hand` or `brain`, and the create
+succeeds, also update the `agro` of the home. A `base` does not use `agro`.
+
+For `/src/.local/bin/agro l`, `<version>` is the output of `agro --version` on the host:
 
 ```bash
 docker exec --user mifune "$NEW" agro update --version <version>
 ```
 
-If step 1 printed `/src/.local/bin/agro`, the profile is `brain`, and the create fails with
+For `/src/.local/bin/agro f`, the standalone CLI accepts no `--version`. This command installs the
+latest release:
+
+```bash
+docker exec --user mifune "$NEW" agro update
+```
+
+If step 1 printed a line for `/src/.local/bin/agro`, the profile is `brain`, and the create fails with
 `brain setup on <name> failed at step harness`, do not stop and do not run the create again. The
 create uses the old `agro` of the home, and a version before 0.55.0 cannot install a harness for
-`mifune`. The container stays. Run the update command above. Then install the harness:
+`mifune`. The container stays. Run the update command above for the line from step 1. Then install the
+harness:
 
 ```bash
 docker exec --user mifune --workdir /home/mifune/.agro/workspaces/harness "$NEW" agro harness install claude
 ```
 
-Continue with the check below. If one of these two commands fails, or if the create fails at
-another step, use the rollback of this step.
+Continue with the check below. If the update or the install of the harness fails, or if the create
+fails at another step, use the rollback of this step.
 
 **Check:** The commands print `mifune`, `/home/mifune`, and `/home/mifune`:
 
@@ -740,6 +789,8 @@ The table gives each permitted difference. The filter above permits the same `mi
 | `./.local/share/agro/harnesses/claude.installed`, `./.local/share/agro/harnesses/claude-code.installed` | `missing or changed` | The profile is `brain`. |
 | `./.agro/`, `./.local/`, `./.cache/`, `./.zshrc` | `added or changed` | The node adds files. Report each other folder to the operator. |
 
+### List the old home again
+
 For a host folder, also list the old home and the old checkout again:
 
 ```bash
@@ -761,6 +812,8 @@ LC_ALL=C sort -o "$BACKUP/source-after.meta" "$BACKUP/source-after.meta"
 cmp "$BACKUP/source.content" "$BACKUP/source-after.content" &&
 cmp "$BACKUP/source.meta" "$BACKUP/source-after.meta" && echo "source unchanged"
 ```
+
+### Report the result
 
 Report the result, the setup values, and each permitted difference that occurred.
 Do not start the old sandbox while the new node runs, because both can use the same
@@ -885,8 +938,14 @@ The new container does not have the software that the old container had outside 
 
 Only the operator does this work. Each deletion is permanent.
 
-If `CHECKOUT` is not empty, first look for edits in the old checkout after the backup. This block
-needs the backup and the old image:
+Before each deletion below, look for edits in the old files after the backup. The check needs the
+backup and the old image.
+
+For a host-folder target, run the three blocks of [List the old home again](#list-the-old-home-again).
+
+**Check:** The last block prints `source unchanged`.
+
+For the kept volume, if `CHECKOUT` is not empty, run the block below:
 
 ```bash
 (umask 077 && docker run --rm --log-driver none --network none --user 0 -v "$CHECKOUT:/src/harness:ro" -w /src \
@@ -899,8 +958,10 @@ LC_ALL=C sed -nE '\#^[^.]*\./harness(/|$)#p' "$BACKUP/source.content" "$BACKUP/s
   cmp - "$BACKUP/checkout.list" && echo "checkout unchanged"
 ```
 
-**Check:** The block prints `checkout unchanged`. If not, keep the old checkout until its edits are
-in the node.
+**Check:** The block prints `checkout unchanged`.
+
+If a check fails, keep the old sandbox, the old home, and the old checkout until the edits are in the
+node. Until then, do not run `agro node destroy <sandbox>`, because the command deletes a home volume.
 
 - Delete the old sandbox. For a host-folder target, `agro node destroy <sandbox>` removes the
   old container, the registry entry, and a home in the volume `<sandbox>_workspace`. For the
