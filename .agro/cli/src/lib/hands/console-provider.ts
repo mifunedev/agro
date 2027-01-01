@@ -60,10 +60,13 @@ export interface IdleMinutesRange {
   default: number;
 }
 
-export interface HandLifecycle {
+export interface HandIdentity {
   id: string;
   index: number | null;
   alias: string | null;
+}
+
+export interface HandLifecycle extends HandIdentity {
   tier: string;
   autoPauseApplies: boolean;
   idleTimeoutMinutes: number | null;
@@ -72,21 +75,13 @@ export interface HandLifecycle {
   lastAutoPauseAt: string | null;
 }
 
-export type MoveToCold = (typeof MOVE_TO_COLD_STATES)[number];
-
-export interface HandColdPause {
-  id: string;
-  index: number | null;
-  alias: string | null;
-  moveToCold: MoveToCold;
+export interface HandColdPause extends HandIdentity {
+  moveToCold: (typeof MOVE_TO_COLD_STATES)[number];
   pauseId: string | null;
   requestedAt: string | null;
 }
 
-export interface HandColdPauseRequest {
-  id: string;
-  index: number | null;
-  alias: string | null;
+export interface HandColdPauseRequest extends HandIdentity {
   status: string;
   requestedAt: string;
 }
@@ -170,7 +165,7 @@ function toIdleMinutesRange(value: unknown): IdleMinutesRange | undefined {
   return { min, max, canDisable: record?.canDisable === true, default: fallback };
 }
 
-function handIdentity(node: ConsoleNode): { id: string; index: number | null; alias: string | null } {
+function handIdentity(node: ConsoleNode): HandIdentity {
   return { id: node.id, index: node.orgIndex === null ? null : Number(node.orgIndex), alias: node.alias };
 }
 
@@ -336,7 +331,7 @@ export function createConsoleProvider(
     const read = await readNode(ref, failure);
     if (!read.ok) return read;
     const node = read.value;
-    const path = `/api/nodes/${encodeURIComponent(node.id)}/lifecycle`;
+    const path = `${handPath(node.id)}/lifecycle`;
     const result =
       patch === undefined
         ? await callApi(deps, config, "GET", path)
@@ -352,7 +347,7 @@ export function createConsoleProvider(
   }
 
   const coldPauseFailure = operatorFailure("cold-pause");
-  const coldPausePath = (node: ConsoleNode) => `/api/nodes/${encodeURIComponent(node.id)}/cold-pause`;
+  const coldPausePath = (node: ConsoleNode) => `${handPath(node.id)}/cold-pause`;
 
   async function readColdPause(ref: string): Promise<HandOutcome<{ node: ConsoleNode; coldPause: HandColdPause }>> {
     const read = await readNode(ref, coldPauseFailure);

@@ -105,6 +105,8 @@ function harness(replies: Reply[], overrides: Partial<HandsDeps> = {}) {
   };
 }
 
+const route = (calls: Recorded[]) => calls.map((c) => `${c.method} ${c.url}`);
+
 const HOME = () => "/home/sandbox";
 const CONSOLE_TOKEN_MISSING = consoleTokenMissing(HOME());
 const BRAIN = { [TOKEN_PATH]: `${TOKEN}\n`, [URL_PATH]: "https://brain.example/\n" };
@@ -300,7 +302,6 @@ describe("agro hands authority", () => {
   const KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIlocal op@laptop\n";
   const QUEUED_REPLY: Reply = { status: 202, body: { id: "u9", status: "queued" } };
   const RUNNING_REPLY: Reply = { status: 200, body: { id: "u9", status: "running", orgIndex: 7, sshHost: "h" } };
-  const route = (calls: Recorded[]) => calls.map((c) => `${c.method} ${c.url}`);
 
   it("gives brain authority to an env token without a brain token file and sends no ssh-keys call on create", async () => {
     const files = brainFiles({ [KEY_PATH]: KEY });
@@ -2092,7 +2093,6 @@ describe("agro hands check", () => {
   const RETIRED_FLAG = ["--free", "tier"].join("-");
   const LOCAL_SSH_KEY_MISSING = "no --ssh-key given and ~/.ssh/id_ed25519.pub not found";
   const withLocalKey = { readFile: (path: string) => (path === LOCAL_KEY_PATH ? `${LOCAL_KEY}\n` : undefined) };
-  const methods = (calls: Recorded[]) => calls.map((c) => `${c.method} ${c.url}`);
   const BOTH = [
     "GET https://console.example/api/ssh-keys",
     "GET https://console.example/api/free-tier",
@@ -2110,7 +2110,7 @@ describe("agro hands check", () => {
     const h = checkHarness([KEYS, ELIGIBLE, FUNDED], withLocalKey);
     expect(await runHands(["check"], h.io, h.deps)).toBe(0);
     expect(h.stdout()).toBe("ok ssh-key key-1 ~/.ssh/id_ed25519.pub\nok free-tier\nok credit: balance $12.35\n");
-    expect(methods(h.calls)).toEqual(BOTH);
+    expect(route(h.calls)).toEqual(BOTH);
     expect(h.calls[0].headers.Authorization).toBe(`Bearer ${TOKEN}`);
   });
 
@@ -2125,7 +2125,7 @@ describe("agro hands check", () => {
     const h = checkHarness([ELIGIBLE, FUNDED]);
     expect(await runHands(["check"], h.io, h.deps)).toBe(1);
     expect(h.stdout()).toContain(`fail ssh-key: ${LOCAL_SSH_KEY_MISSING} — run ssh-keygen -t ed25519 or pass --ssh-key <uuid>`);
-    expect(methods(h.calls)).toEqual(["GET https://console.example/api/free-tier", "GET https://console.example/api/billing/balance"]);
+    expect(route(h.calls)).toEqual(["GET https://console.example/api/free-tier", "GET https://console.example/api/billing/balance"]);
   });
 
   it("finds each --ssh-key id and fails on an unknown id", async () => {
@@ -2138,14 +2138,14 @@ describe("agro hands check", () => {
       "ok credit: balance $12.35",
       "",
     ]);
-    expect(methods(h.calls)).toEqual(BOTH);
+    expect(route(h.calls)).toEqual(BOTH);
   });
 
   it("passes the free tier check when eligible", async () => {
     const h = checkHarness([KEYS, ELIGIBLE, FUNDED]);
     expect(await runHands(["check", "--ssh-key", "key-1"], h.io, h.deps)).toBe(0);
     expect(h.stdout()).toBe("ok ssh-key key-1\nok free-tier\nok credit: balance $12.35\n");
-    expect(methods(h.calls)).toEqual(BOTH);
+    expect(route(h.calls)).toEqual(BOTH);
   });
 
   it("warns with the code and the reason when the account is not eligible and keeps exit 0", async () => {
@@ -2201,7 +2201,7 @@ describe("agro hands check", () => {
     const h = checkHarness([KEYS, ELIGIBLE, reply]);
     expect(await runHands(["check", "--ssh-key", "key-1"], h.io, h.deps)).toBe(0);
     expect(h.stdout()).toBe(`ok ssh-key key-1\nok free-tier\n${line}\n`);
-    expect(methods(h.calls)).toEqual(BOTH);
+    expect(route(h.calls)).toEqual(BOTH);
   });
 
   it("keeps exit 1 on a failed key check whatever the credit line says", async () => {
@@ -2241,7 +2241,7 @@ describe("agro hands check", () => {
     expect(h.stdout()).toBe(
       "ok console: https://brain-console.example\nok ssh-key key-1\nfail ssh-key key-9: not found in agro-console — pass the id of an SSH key in agro-console\n",
     );
-    expect(methods(h.calls)).toEqual([
+    expect(route(h.calls)).toEqual([
       "GET https://brain-console.example/api/nodes",
       "GET https://brain-console.example/api/ssh-keys",
     ]);
@@ -2258,7 +2258,7 @@ describe("agro hands check", () => {
     });
     expect(await runHands(["check"], h.io, h.deps)).toBe(0);
     expect(h.stdout()).toBe("ok console: https://brain-console.example\n");
-    expect(methods(h.calls)).toEqual(["GET https://brain-console.example/api/nodes"]);
+    expect(route(h.calls)).toEqual(["GET https://brain-console.example/api/nodes"]);
     expect(reads).not.toContain(LOCAL_KEY_PATH);
   });
 
@@ -2270,7 +2270,7 @@ describe("agro hands check", () => {
     });
     expect(await runHands(["check"], h.io, h.deps)).toBe(1);
     expect(h.stdout()).toBe("fail console: HTTP 403 BRAIN_TOKEN_REVOKED: revoked\n");
-    expect(methods(h.calls)).toEqual(["GET https://console.example/api/nodes"]);
+    expect(route(h.calls)).toEqual(["GET https://console.example/api/nodes"]);
   });
 
   it("sends the three operator reads in parallel and prints them in a fixed order", async () => {
@@ -3143,7 +3143,6 @@ describe("agro hands lifecycle", () => {
     body: { node: { id: UUID, orgIndex: 96, alias: "tranquil-grove-j2r76c", status: "running", spec: "n4" } },
   };
   const IDLE_ERROR = "agro node lifecycle: --idle-timeout must be a whole number of minutes, off, or default\n";
-  const route = (calls: Recorded[]) => calls.map((c) => `${c.method} ${c.url}`);
 
   function view(overrides: Record<string, unknown> = {}): Reply {
     return {
@@ -3357,7 +3356,6 @@ describe("agro hands cold-pause", () => {
   const REQUESTED: Reply = { status: 200, body: { id: UUID, moveToCold: "requested", pauseId: PAUSE_ID, requestedAt: REQUESTED_AT } };
   const UNAVAILABLE: Reply = { status: 200, body: { id: UUID, moveToCold: "unavailable", pauseId: null, requestedAt: null } };
   const ACCEPTED: Reply = { status: 202, body: { id: UUID, status: "paused", requestedAt: REQUESTED_AT } };
-  const route = (calls: Recorded[]) => calls.map((c) => `${c.method} ${c.url}`);
 
   it("lists cold-pause after resume and states its behavior in the help", () => {
     expect(HANDS_VERBS[HANDS_VERBS.indexOf("resume") + 1]).toBe("cold-pause");
