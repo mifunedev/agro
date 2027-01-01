@@ -4,7 +4,8 @@ Result for `scratch-r1`: steps 1 to 7 and the restore are complete for the kept 
 missing, changed, or added line. The restored sandbox has each marker.
 
 Result of the negative tests: the archive check finds changed content, a changed mode, and a missing
-file. If each list is empty, the check prints `archive verified` and exits 0. This result is wrong.
+file. At `37775735`, the check wrongly passed for four empty lists. Commit `e173012a` corrects the check,
+and the retest passes.
 
 Result for `scratch-r2`: the run stopped before lines 126-128, which the operator runs.
 
@@ -247,6 +248,21 @@ files are equal, so the last check passes although the check compared no file. T
 stop an agent in this case: a failed command is a stop condition, and both `wc` numbers must be more
 than zero. The check block alone does not find the failure.
 
+### Retest after the correction
+
+Commit `e173012a` adds one line to the archive check, now lines 416-420. The line requires that
+`source.content` and `source.meta` exist and are not empty. The worker ran the new block two times:
+
+| Test | Lists | Expected | Actual output | Exit status |
+|---|---|---|---|---|
+| e. Empty lists | the four empty files in `scratch-neg2` | failure | no output | 1 |
+| a. Control | the lists in `scratch-neg` | `archive verified` | `archive verified` | 0 |
+
+Before the control, the worker copied `source.content` to `archive.content` and `source.meta` to
+`archive.meta` in `scratch-neg`, because the archive lists there came from test d. The control thus tests
+only the check block, not a new extraction. The worker did not run tests b, c, and d again, because the
+two `cmp` commands did not change.
+
 ## Migration of scratch-r2
 
 | Item | Value |
@@ -328,6 +344,8 @@ Page blocks at `37775735`:
     `scratch-neg-archive-check`.
 12. The commands of the section about `scratch-r2` made the sandbox and the markers. `sha256sum`, `find`,
     `ls`, `id`, and `docker inspect --format` read the state.
+13. For the retest, two `cp` commands replaced the archive lists in `scratch-neg`. `ls` read the file sizes
+    in `scratch-neg2`.
 
 ## Findings
 
@@ -339,7 +357,7 @@ Page blocks at `37775735`:
 - If the old sandbox has the label `agro.hand=1`, the memory budget block counts its limit. For the kept
   volume, step 5 removes that container, so step 6 has more memory than the block prints.
 - Step 7 found no difference. This run thus used no row of the table of permitted differences.
-- The archive check passes for four empty lists. See test e.
+- Before commit `e173012a`, the archive check passed for four empty lists. See test e and the retest.
 
 ## State after the stop
 
