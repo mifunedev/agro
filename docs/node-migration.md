@@ -414,6 +414,7 @@ LC_ALL=C sort -o "$BACKUP/archive.meta" "$BACKUP/archive.meta"
 **Check:** Both `wc` numbers of the source are more than zero, and the block prints `archive verified`:
 
 ```bash
+[ -s "$BACKUP/source.content" ] && [ -s "$BACKUP/source.meta" ] &&
 cmp "$BACKUP/source.content" "$BACKUP/archive.content" &&
 cmp "$BACKUP/source.meta" "$BACKUP/archive.meta" && echo "archive verified"
 ```
