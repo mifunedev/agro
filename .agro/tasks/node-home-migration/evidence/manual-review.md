@@ -1,7 +1,8 @@
 # Manual review, attempt 2: real migration runs of docs/node-migration.md
 
-**Result: in progress.** Run A passed step 7. No line is missing or changed, and the old home
-stayed the same. The registry destroy of the old sandbox did not run.
+**Result: in progress.** Run A is complete. Step 7 found no missing or changed line, and the
+destroy of the old sandbox kept each marker in the node. Run B waits for the operator at
+step 1, lines 126-128.
 The record of the earlier blocked attempt is in
 [manual-review-attempt-1.md](manual-review-attempt-1.md).
 
@@ -19,8 +20,9 @@ The record of the earlier blocked attempt is in
 
 | Run | Setup | Page steps |
 |---|---|---|
-| A, volume, no checkout, new host folder, `brain` | `scratch-a2` from attempt 1 | steps 1 to 7 complete |
-| B, C, D | not assigned | none |
+| A, volume, no checkout, new host folder, `brain` | `scratch-a2` from attempt 1 | complete, with the destroy |
+| B, host folder, no checkout, new host folder, `base` | `scratch-b` | stopped before lines 126-128 |
+| C, D | not assigned | none |
 
 ## Method
 
@@ -207,6 +209,104 @@ holds the target of each symbolic link and a check of each hard link pair. After
 The comparison covers only the markers. The comparison does not prove that the other files of
 the home stayed the same after attempt 1.
 
+## Run A: end
+
+The operator directed the destroy of `scratch-a2` after the acceptance of step 7.
+
+Reads before the destroy: the container, the volume `scratch-a2_workspace`, and the network
+`scratch-a2_default` had the Compose project `scratch-a2`. Only `scratch-a2` used the volume. The
+registry entry had the name `scratch-a2`. The node `scratch-a2-n` mounted only the host folder and
+the Docker socket.
+
+| Lines | Command | Run by | Exit | Result |
+|---|---|---|---|---|
+| 762 | `agro node destroy scratch-a2 --yes` | worker, for the operator | 0 | output below |
+| 575 | `docker rm -f scratch-a2-n` | worker | 0 | `scratch-a2-n` |
+
+```text
+ Container scratch-a2 Stopping
+ Container scratch-a2 Stopped
+ Container scratch-a2 Removing
+ Container scratch-a2 Removed
+ Volume scratch-a2_workspace Removing
+ Network scratch-a2_default Removing
+ Volume scratch-a2_workspace Removed
+ Network scratch-a2_default Removed
+removed the sandbox entry /tmp/scratch-nhm/run2/.agro/sandboxes/scratch-a2
+```
+
+| Object | State after the destroy |
+|---|---|
+| container, registry entry, volume, and network of `scratch-a2` | gone |
+| node `scratch-a2-n` | running |
+| 60 marker lines in the node | equal to the list before the move |
+| target folder and backup folder | present |
+
+After `docker rm -f scratch-a2-n`, the target folder was present with the 21 marker files.
+
+The page does not contain the flag `--yes`. The linked section "`agro node destroy` and its
+confirmation policy" requires the flag if stdin is not a terminal.
+
+## Run B: fixture, not part of the page
+
+The source folder, the registry entry, the target, and the backup of `scratch-b` did not exist.
+The memory limit of `agro-sbx-local` was 11811160064. `SANDBOX_NAME` had no value.
+
+```bash
+~/old/node_modules/.bin/agro sandbox install docker --name scratch-b --yes --image=ghcr.io/mifunedev/agro:0.50.0 --home-mount /tmp/scratch-nhm/run2/src/b-home
+```
+
+Exit status: 0. The container became `healthy` with no restart. The only mount was the bind
+mount of `/tmp/scratch-nhm/run2/src/b-home` at `/home/sandbox`.
+
+The marker commands of attempt 1, "Run A: setup", item 3, ran as the user `sandbox` with exit
+status 0. The list has 60 lines. Each line is equal to the list of `scratch-a2` in attempt 1,
+because the commands and the paths are the same. The sorted list has the SHA-256
+`6e4d68b13d95faa1645d78907816132ea52bf5f12bcff2210e331387bde4410b`.
+
+## Run B: operator answers
+
+- The target is a new host folder, at the default path of the page.
+- The operator approved the profile `base`.
+- The work in the sandbox can stop.
+- The size for the create is `--cpus 1 --memory 1g`.
+- The confirmation that no other container uses the home folder is pending.
+
+## Run B: page blocks
+
+| Lines | Block | Run by | Exit | Result |
+|---|---|---|---|---|
+| 64-71 | Setup, read | worker | 0 | values below |
+| 86-98 | Setup, filled | worker | 0 | in front of each block |
+| 116-121 | Step 1, Host and tools, first block | worker | 0 | same output as in run A, check passed |
+| 126-128 | Step 1, Host and tools, second block | operator | not run | pending |
+
+Output of lines 64-71:
+
+```text
+ENTRY='/tmp/scratch-nhm/run2/.agro/sandboxes/scratch-b'
+HOME_SOURCE='/tmp/scratch-nhm/run2/src/b-home'
+CHECKOUT=''
+IMAGE=sha256:58f624e9cc3d067d14ffc09a23e8c95086c1dceda68d7ee27c3b5739a2f64fed
+mount /home/sandbox
+```
+
+Filled setup block, lines 86-98:
+
+```bash
+NAME=scratch-b
+NEW=scratch-b-n
+PROFILE=base
+TARGET=/tmp/scratch-nhm/run2/.agro/nodes/scratch-b-n
+ENTRY='/tmp/scratch-nhm/run2/.agro/sandboxes/scratch-b'
+HOME_SOURCE='/tmp/scratch-nhm/run2/src/b-home'
+CHECKOUT=''
+OLD_HOME=/home/sandbox
+IMAGE=sha256:58f624e9cc3d067d14ffc09a23e8c95086c1dceda68d7ee27c3b5739a2f64fed
+BACKUP="$HOME/agro-migration/$NAME"
+CHECK_VOLUME="$NAME-archive-check"
+```
+
 ## Guard denials
 
 None.
@@ -227,10 +327,13 @@ None.
 | `grep -c` on `source.meta`, and `ls`, `readlink`, and `jq` on `agro` in the target | Find the source of the `next:` line. One `jq` read used a wrong path and failed. |
 | `docker exec --user mifune scratch-a2-n bash -c` with `find` and `sha256sum` | Read the markers in the node. |
 | `wc -l` and `grep` on the lists in the backup folder | Count the lines and look for an added line outside the table. |
+| `--yes` on `agro node destroy scratch-a2` | The command has no terminal for the typed name. |
+| `docker inspect --format`, `docker volume ls`, `docker network ls`, `ls`, and `jq` before and after the destroy | Confirm the owner of each object and record what stayed. |
+| `agro sandbox install docker` with the legacy CLI, and the marker commands | Make the fixture `scratch-b`. |
 
 ## Shapes and parts without a run
 
-- Run A: the registry destroy of the old sandbox.
+- Run B after lines 116-121.
 - A `missing or changed` line, and a change that `agro update` makes.
-- Runs B, C, and D.
+- Runs C and D.
 - The kept volume, the restore, and each rollback.
