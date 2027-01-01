@@ -4,18 +4,121 @@ title: "GitHub"
 
 # GitHub
 
-AGRO uses the GitHub CLI (`gh`) for GitHub authentication inside the sandbox.
-This page is the command reference: protocol choice, SSH key upload,
-verification, and recovery. The onboarding order lives in
+This page is the command reference for GitHub access with `git` and the GitHub
+CLI (`gh`). The onboarding order lives in
 [Quickstart → Authenticate GitHub before any repository work](../quickstart.md#authenticate-github-before-any-repository-work).
 
 Local sandbox use needs no GitHub account. A push, a new repository, and a pull
 request need one. Provider authentication (Claude, Codex, Pi) signs in to the
 model provider, not to GitHub, and grants no repository access.
 
+| Computer | Use |
+|---|---|
+| A computer that Console connects to GitHub | [`agro access setup`](#a-computer-that-console-connects), without a GitHub token on the computer |
+| Each other computer | [`gh auth login`](#one-time-login) |
+
+## A computer that Console connects
+
+On this computer, `git` and `gh` send their requests through the connection from
+Console to the access service. The computer holds no GitHub token.
+
+This way has two prerequisites:
+
+- a Console that offers GitHub access for the computer
+- an `agro` release with the verbs `agro access setup` and `agro access status`
+
+If one of them is missing, use the [one-time login](#one-time-login).
+
+**Warning:** Do not run `gh auth login` or `gh auth setup-git` on this computer.
+These commands put a GitHub token back on the computer. Do not set `GH_TOKEN` or
+`GITHUB_TOKEN` there.
+
+On the computer, as the login user, run these commands in order:
+
+```bash
+agro access setup --account <account>   # set up git and gh for one GitHub account
+agro access status                      # check the helper, the connection, git, and gh
+```
+
+`<account>` is the GitHub user or organization that owns the repositories. The
+access is ready when `agro access status` exits `0`.
+
+### What setup changes
+
+- **`git`:** The command writes one include file in `${AGRO_HOME:-~/.agro}` and
+  one `include.path` line in the global git configuration. For repositories of
+  the account, `git` then uses the local proxy `127.0.0.1:17894`. HTTPS and SSH
+  remote URLs of the account both work without a change. For `github.com`, the
+  file also disables each git credential helper.
+- **`gh`:** The command points `gh` to the local socket
+  `${AGRO_HOME:-~/.agro}/run/access.sock`. The command stores the placeholder
+  `agro-broker-placeholder` in the place of a token, because `gh` needs a value
+  there. The placeholder is public text and gives no access.
+
+A second run with the same account changes nothing.
+
+### Account and repositories
+
+- Each computer has one account. If you run setup with another account, that
+  account replaces the first account.
+- The account in a remote URL must have the same spelling as in `--account`,
+  with the same uppercase and lowercase letters. If the spelling differs, `git`
+  goes directly to GitHub without a login.
+- For a repository of another owner, `git` goes directly to GitHub. Public
+  repositories of other owners therefore work in `git` without the access
+  service.
+- `gh` has one socket for all requests. Each `gh` request on this computer goes
+  to the access service, also for a repository of another owner or for another
+  GitHub host.
+
+### Replace an existing login
+
+If the computer has a GitHub login, `agro access setup` exits `1` and changes
+nothing. The command names each place of a login and prints no token. The places
+are `gh`, the git credential helpers, `GH_TOKEN`, and `GITHUB_TOKEN`.
+
+1. If `GH_TOKEN` or `GITHUB_TOKEN` has a value, remove the variable from its
+   source. Then start a new shell. `--clear-logins` refuses to run while one of
+   the variables has a value.
+2. Run `agro access setup --account <account> --clear-logins`. The command
+   removes the `gh` login and the git credential helpers for GitHub. Then the
+   command does the setup. A general credential helper stays for other hosts, but `git`
+   does not use it for `github.com`.
+3. Revoke the old token at GitHub. The removal from the computer does not revoke
+   the token. For a browser login of `gh`, revoke **GitHub CLI** in
+   [Applications](https://github.com/settings/applications). For a personal
+   access token, delete the token in
+   [Personal access tokens](https://github.com/settings/tokens).
+
+   `agro access setup` does not check or remove an SSH key. An SSH key at GitHub
+   stays valid until you delete the key in
+   [SSH and GPG keys](https://github.com/settings/keys).
+
+### Remove the setup
+
+Run `agro access setup --remove`. The command removes the git include file, its
+`include.path` line, the `gh` socket setting, and the placeholder. The command
+does not restore an old login. To use a token again, do the
+[one-time login](#one-time-login) after the removal.
+
+### Limits
+
+- Content that a person or an agent copied stays copied after the access ends.
+- Root on the computer can use the access of the computer.
+- CI runs the code that an agent pushes. Review the workflows and the secrets of
+  a repository before you give a computer access to push.
+- A container on the computer gets no access, because the endpoints accept only
+  the login user. Do not mount `access.sock` in a container, and do not give the
+  host network to a container that you do not trust. A container process with the
+  user ID of the login user can then use the access.
+
+The endpoints, the flags, and the exit codes are in
+[GitHub access through Console](../lifecycle-commands.md#github-access-through-console-agro-access).
+
 ## One-time login
 
-Inside the sandbox, in a Herdr pane, run these commands in order:
+Use this login on each computer that Console does not connect to GitHub. Inside
+the sandbox, in a Herdr pane, run these commands in order:
 
 ```bash
 gh auth login       # authenticate the intended GitHub account
@@ -72,6 +175,18 @@ ssh -T git@github.com    # "Hi <user>! You've successfully authenticated…"
 ```
 
 ## Recovery and repair
+
+On a computer that Console connects:
+
+| Symptom | Command | Notes |
+|---|---|---|
+| `git` or `gh` reports status 503 | `agro access status` | Console has no connection to the computer, or too many requests are open. If the status shows no connection, connect the computer in Console. |
+| `agro access setup` exits `1` and names a login | `agro access setup --account <account> --clear-logins` | Revoke the old token at GitHub. See [Replace an existing login](#replace-an-existing-login). |
+| `git` asks for a user name or a password | `git remote -v` | The account in the URL has a different spelling than in `--account`, or another owner has the repository. Correct the URL with `git remote set-url`. |
+| A person or an agent ran `gh auth login` | `agro access setup --account <account> --clear-logins` | The login put a token back. Revoke the token at GitHub. |
+| Wrong account in `agro access status` | `agro access setup --account <account>` | The new account replaces the old account. |
+
+On each other computer:
 
 | Symptom | Command | Notes |
 |---|---|---|
