@@ -380,6 +380,8 @@ describe.skipIf(GH_BINARIES.length === 0)("agro access setup with gh", () => {
     const result = await access([...SETUP, "--clear-logins"]);
     expect(result.code).toBe(0);
     expect(result.stdout).toContain("Revoke the old token at GitHub");
+    expect(result.stdout).toContain("https://github.com/settings/tokens");
+    expect(result.stdout).toContain("https://github.com/settings/applications");
     expect(result.stdout).toContain(`kept credential.helper in ${gitconfig}`);
     const text = readFileSync(gitconfig, "utf8");
     expect(text).not.toContain("github.com");

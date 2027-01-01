@@ -104,7 +104,10 @@ function runSetup(args: SetupArgs, env: NodeJS.ProcessEnv): string[] {
   const { changed, clearedLogin, disabledHelpers } = setUpAccess(env, args.account, args.clearLogins);
   return [
     ...(clearedLogin
-      ? ["removed the GitHub login. Revoke the old token at GitHub: https://github.com/settings/tokens"]
+      ? [
+          "removed the GitHub login. Revoke the old token at GitHub: https://github.com/settings/tokens, " +
+            "or https://github.com/settings/applications for a browser login",
+        ]
       : []),
     ...disabledHelpers.map((helper) => `kept ${helper} for other hosts; git does not use it for github.com`),
     `git and gh ${changed ? "now" : "already"} use Console for the account ${args.account}`,
