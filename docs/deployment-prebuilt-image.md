@@ -96,8 +96,9 @@ starts `sandbox-main.sh`, which runs `entrypoint.sh` once. When
 healthcheck reports the container as unhealthy. To read the bootstrap log,
 run `docker logs <name>` on the host.
 
-To move a registry sandbox to a `mifunetu` brain and keep its home volume,
-follow [Removed verbs](lifecycle-commands.md#removed-verbs).
+To move a registry sandbox to a docker node with the profile `base`, `hand`, or
+`brain`, follow [Move a legacy sandbox to an agro node](node-migration.md).
+The procedure copies the home into a new host folder or keeps the home volume.
 
 ## VS Code
 

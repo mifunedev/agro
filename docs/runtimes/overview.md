@@ -21,6 +21,8 @@ agro node list                                       # every node
 
 See [The sandbox images](../deployment-prebuilt-image.md) and
 [Lifecycle commands → Removed verbs](../lifecycle-commands.md#removed-verbs).
+To move a registry sandbox to a node, follow
+[Move a legacy sandbox to an agro node](../node-migration.md).
 
 ## The Docker daemon
 
