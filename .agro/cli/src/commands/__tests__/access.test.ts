@@ -18,7 +18,7 @@ async function run(args: string[]) {
     started += 1;
     throw new Error("the helper must not start");
   };
-  const code = await runAccess(args, io, { startHelper });
+  const code = await runAccess(args, io, { startHelper, env: { HOME: "/nonexistent" } });
   return { code, stdout, stderr, started };
 }
 
@@ -32,12 +32,36 @@ describe("agro access", () => {
     expect(await run(args)).toEqual({
       code: 2,
       stdout: "",
-      stderr: `agro access: ${problem}; expected listen\n`,
+      stderr: `agro access: ${problem}; expected setup, status, listen\n`,
       started: 0,
     });
   });
 
-  it.each([[["--help"]], [["-h"]], [["listen", "--help"]], [["listen", CANARY, "-h"]]])("prints help for %j", async (args) => {
+  it.each([
+    ["setup"],
+    ["setup", "--clear-logins"],
+    ["setup", "--account"],
+    ["setup", "--account", ""],
+    ["setup", "--account", `${CANARY}/repo`],
+    ["setup", "--account", `-${CANARY}`],
+    ["setup", "--account", `${CANARY}-`],
+    ["setup", "--account", "canary--7f3a"],
+    ["setup", "--account", "a".repeat(40)],
+    ["setup", "--account", "acme", CANARY],
+    ["setup", "--account", "acme", `--${CANARY}`],
+    ["setup", "--account", "acme", "--remove"],
+    ["setup", "--remove", "--clear-logins"],
+    ["status", CANARY],
+    ["status", "--json", "--json"],
+    ["listen", CANARY],
+  ])("rejects the arguments %j %j %j %j", async (...args) => {
+    const result = await run(args);
+    expect(result).toMatchObject({ code: 2, stdout: "", started: 0 });
+    expect(result.stderr).toMatch(new RegExp(`^agro access ${args[0]}: .+\\n$`));
+    expect(result.stderr).not.toContain("canary");
+  });
+
+  it.each([[["--help"]], [["-h"]], [["listen", "--help"]], [["listen", CANARY, "-h"]], [["setup", "--account", "acme", "--help"]]])("prints help for %j", async (args) => {
     const result = await run(args);
     expect(result).toMatchObject({ code: 0, stderr: "", started: 0 });
     expect(result.stdout).toContain("agro access listen\n");

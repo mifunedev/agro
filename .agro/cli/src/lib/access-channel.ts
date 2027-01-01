@@ -53,8 +53,8 @@ type ReadText = (path: string) => string;
 
 const readSystemFile: ReadText = (path) => readFileSync(path, "utf8");
 
-function accessSocketPath(): string {
-  return join(resolveUserStateHome(), "run", "access.sock");
+export function accessSocketPath(env?: NodeJS.ProcessEnv, home?: string): string {
+  return join(resolveUserStateHome(env, home), "run", "access.sock");
 }
 
 function errorCode(error: unknown): string {
