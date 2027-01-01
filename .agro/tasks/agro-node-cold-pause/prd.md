@@ -51,7 +51,7 @@ Status: DRAFT
 
 ### US-004: Record the manual review evidence
 
-**Description:** As an operator, I want the command reference to describe `cold-pause` so that I know its authority, output, and limits.
+**Description:** As an operator, I want a transcript of the built CLI against a stub console so that I can confirm the requests, the output, and the exit statuses.
 
 **Acceptance Criteria:**
 
