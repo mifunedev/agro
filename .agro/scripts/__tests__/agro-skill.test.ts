@@ -27,7 +27,7 @@ describe("agro skill", () => {
     expect(description.length).toBeLessThanOrEqual(1024);
     expect(description).toContain("TRIGGER when:");
     expect(description).toContain("offload work to a node");
-    for (const verb of NODE_VERBS) expect(flatDescription, verb).toMatch(new RegExp(`\\b${verb}\\b`));
+    for (const verb of NODE_VERBS) expect(flatDescription, verb).toMatch(new RegExp(`(?<![\\w-])${verb}(?![\\w-])`));
     for (const route of ["/validate-agro", "/herdr", "/worktrees"]) expect(flatDescription).toContain(route);
     expect(flatDescription).toMatch(/AGRO validation[^.]*\/validate-agro/);
     expect(flatDescription).toMatch(/interactive process[^.]*\/herdr/);
@@ -140,6 +140,8 @@ describe("agro skill", () => {
     expect(node).toContain("agro node lifecycle <node>");
     expect(node).toContain("The `lifecycle` verb needs operator authority.");
     expect(node).toContain("agro node lifecycle <node> --idle-timeout <minutes|off|default> --operator");
+    expect(node).toContain("agro node cold-pause <node> --operator");
+    expect(node).toContain("The `cold-pause` verb needs operator authority.");
     expect(node).toContain("`--idle-timeout must be a whole number of minutes, off, or default`");
     const remedies = node.slice(node.indexOf("## Failure remedies"));
     const rows = remedies.split("\n").filter((line) => line.startsWith("|"));

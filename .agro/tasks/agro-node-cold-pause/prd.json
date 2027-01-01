@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1915-agro-node-cold-pause",
+  "description": "Add agro node cold-pause <hand> [--status] [--json], a CLI verb over the console Move to Cold API.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Add the cold pause calls to the console provider",
+      "description": "As a CLI maintainer, I want the console provider to read and request a cold move so that one typed source holds the contract.",
+      "acceptanceCriteria": [
+        "`coldPause(\"otter\")` sends `GET /api/nodes/otter`, then `GET /api/nodes/<uuid>/cold-pause`, and returns `id`, `index`, `alias`, `moveToCold`, `pauseId`, and `requestedAt`.",
+        "`requestColdPause(\"otter\")` sends the same two reads, then `POST /api/nodes/<uuid>/cold-pause` with the body `{ \"pauseId\": \"<uuid>\" }`, and returns `id`, `index`, `alias`, `status`, and `requestedAt`.",
+        "No test request sends an alias or an index to a `/cold-pause` path.",
+        "When `pauseId` is null, `requestColdPause` sends no `POST` and returns an error that names the hand.",
+        "A 403 `BRAIN_TOKEN_FORBIDDEN` or `BRAIN_TOKEN_TARGET_FORBIDDEN` on any of the three requests returns `cold-pause needs operator authority: rerun with --operator`.",
+        "Each of the 7 API refusals after `NOT_FOUND` returns the console line `HTTP <status> <code>: <message>` unchanged.",
+        "A 2xx body without the contract fields returns an error and no value.",
+        "`pnpm exec vitest run .agro/cli/src/lib/hands/__tests__/console-provider.test.ts` exits 0.",
+        "Typecheck passes."
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Executed by the advisor: vitest run console-provider.test.ts exit 0, 91 passed, covers criteria 1 to 7. Executed: pnpm run typecheck exit 0. Simplify pass 932426cf: shared HandIdentity type and handPath reuse; the advisor reran pnpm test exit 0 (5922 passed, 9 skipped), typecheck, build, and lint exit 0. Review repair 8aba23a7: executed by the advisor, pnpm test exit 0 (5922 passed, 9 skipped), typecheck, build, and lint exit 0.",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/lib/hands/console-provider.ts",
+        ".agro/cli/src/lib/hands/__tests__/console-provider.test.ts"
+      ],
+      "commit": "cd241796",
+      "rounds": 1
+    },
+    {
+      "id": "US-002",
+      "title": "Add the cold-pause verb",
+      "description": "As an operator, I want `agro node cold-pause <hand> [--status] [--json]` so that I can move a paused disk to cold storage before its cold delay ends.",
+      "acceptanceCriteria": [
+        "`agro node cold-pause <hand>` requests the move, prints one line with the hand and `requestedAt`, and exits 0.",
+        "`agro node cold-pause <hand> --status` sends only GET requests and prints four lines: `hand`, `move to cold`, `pause id`, and `requested at`.",
+        "`--json` prints one JSON line on stdout for each of the two forms.",
+        "An error prints nothing on stdout, prints one line on stderr, and exits 1, with and without `--json`.",
+        "A missing hand, a second hand, and an unknown flag each exit 1 and send no request.",
+        "`--provider docker` and `--provider exedev` exit 1 with `cold-pause applies only to console hands`.",
+        "Missing console credentials exit 2.",
+        "`agro node --help` and `agro --help` name `cold-pause`.",
+        "`pnpm exec vitest run .agro/cli/src` exits 0.",
+        "Typecheck passes."
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Executed by the advisor: vitest run .agro/cli/src in 2 shards exit 0, 3733 passed and 2 skipped, covers criteria 1 to 8. Executed: pnpm run typecheck exit 0.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/command-table.ts",
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts",
+        ".agro/cli/src/__tests__/cli-first-help.test.ts"
+      ],
+      "commit": "fd587b42"
+    },
+    {
+      "id": "US-003",
+      "title": "Document the verb",
+      "description": "As an operator, I want the command reference to describe `cold-pause` so that I know its authority, its output, and its limits.",
+      "acceptanceCriteria": [
+        "`docs/lifecycle-commands.md` gives the synopsis, the output, the authority, the exit status, and the wait after a request.",
+        "`.agro/skills/agro/references/node.md` names the verb and its authority.",
+        "`CHANGELOG.md` has one entry of 250 characters or less under `## [Unreleased]` `### Added`.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh` reports no new finding on the added lines.",
+        "`pnpm exec vitest run .agro/scripts/__tests__/agro-skill.test.ts` exits 0."
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "Executed by the advisor: vitest run agro-skill.test.ts exit 0; ste-check finding counts unchanged on all changed Markdown files; CHANGELOG entry is under 250 characters. Reasoned: the docs bullets hold the synopsis, output, authority, exit status, and wait. Review repair 8aba23a7: executed by the advisor, pnpm test exit 0 (5922 passed, 9 skipped), typecheck, build, and lint exit 0.",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        "docs/lifecycle-commands.md",
+        ".agro/skills/agro/references/node.md",
+        ".agro/scripts/__tests__/agro-skill.test.ts",
+        "CHANGELOG.md",
+        ".agro/skills/agro/SKILL.md"
+      ],
+      "commit": "ce3d4b4a",
+      "rounds": 1
+    },
+    {
+      "id": "US-004",
+      "title": "Record the manual review evidence",
+      "description": "As an operator, I want a transcript of the built CLI so that I can confirm the requests, the output, and the exit statuses.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/agro-node-cold-pause/evidence/manual-review.md` holds a transcript of the built `agro.js` against a local stub console.",
+        "The transcript shows an alias that resolves to a UUID before each `/cold-pause` request.",
+        "The transcript shows the request form, the `--status` form, the `--json` form, and two or more failure paths with exit statuses.",
+        "The run starts with a new temporary home, uses no real credential, and stops the stub."
+      ],
+      "priority": 4,
+      "passes": true,
+      "notes": "Inspected by the advisor: the transcript holds the request, --status, --json, and 4 CLI failure paths with exit statuses, and the request log shows the UUID on each CLI /cold-pause request. The worker executed the stub run; the advisor did not rerun it. Executed by the advisor: no stub process remains; pnpm test exit 0, 5922 passed and 9 skipped; typecheck, build, and lint exit 0. The advisor reran the CLI commands of the transcript on 932426cf with the same results.",
+      "dependsOn": [
+        "US-002",
+        "US-003"
+      ],
+      "files": [
+        ".agro/tasks/agro-node-cold-pause/evidence/manual-review.md"
+      ],
+      "commit": "c7bbf52e"
+    }
+  ],
+  "pr": 1916,
+  "reviewed": "dc7c0c88f0a138aac327cd580a9ec5440fe1b56e"
+}
