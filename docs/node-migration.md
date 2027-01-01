@@ -594,6 +594,12 @@ docker exec --user mifune "$NEW" readlink /home/sandbox
 **Rollback for a host folder:** `docker rm -f "$NEW"`, then `docker start "$NAME"`. The
 folder stays.
 
+**Check after the rollback for a host folder:** The block prints only `<sandbox> running`:
+
+```bash
+docker ps -a --filter "name=^/$NAME\$" --filter "name=^/$NEW\$" --format '{{.Names}} {{.State}}'
+```
+
 **Rollback for the kept volume:** [Restore the old sandbox](#restore-the-old-sandbox-on-the-kept-volume).
 Do not run `agro node destroy "$NEW"` without `--keep-volume`, because the command deletes the volume.
 
