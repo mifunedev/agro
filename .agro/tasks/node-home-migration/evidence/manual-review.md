@@ -1,8 +1,8 @@
 # Manual review, attempt 2: real migration runs of docs/node-migration.md
 
 **Result: in progress.** Runs A and B are complete. In both runs, step 7 found no missing or
-changed line, and the destroy of the old sandbox kept each marker in the node. Run C waits for
-the operator at step 4, lines 472-478.
+changed line, and the destroy of the old sandbox kept each marker in the node. Run C stopped
+at step 6, because the create failed after step 5 removed the old container.
 The record of the earlier blocked attempt is in
 [manual-review-attempt-1.md](manual-review-attempt-1.md).
 
@@ -22,7 +22,7 @@ The record of the earlier blocked attempt is in
 |---|---|---|
 | A, volume, no checkout, new host folder, `brain` | `scratch-a2` from attempt 1 | complete, with the destroy |
 | B, host folder, no checkout, new host folder, `base` | `scratch-b` | complete, with the destroy |
-| C, volume and checkout, kept volume, `brain` | `scratch-c` | stopped before lines 472-478 |
+| C, volume and checkout, kept volume, `brain` | `scratch-c` | stopped, the create at line 557 failed |
 | D | not assigned | none |
 
 ## Method
@@ -457,7 +457,7 @@ the backup did not exist.
 - For lines 214-217, the operator confirmed on 2027-01-01 that no other container uses
   `/tmp/scratch-nhm/run2/src/c-checkout`. A mount scan of all containers on the bind path that
   Docker Desktop shows finds only `scratch-c`. The worker did not do the scan.
-- The approval of the restore is pending.
+- The operator approved the restore of `scratch-c` in advance. The restore is not a part of this stage.
 
 ## Run C: page blocks
 
@@ -504,7 +504,16 @@ the backup did not exist.
 | 506-508 | Step 4, `target.content` | worker | 0 | no output |
 | 512-514 | Step 4, `target.meta` | worker | 0 | no output |
 | 520-521 | Step 4, target check | worker | 0 | `target verified` |
-| 472-478 | Step 4, first restore file | operator | not run | pending |
+| 472-478 | Step 4, first restore file | operator, non-interactive `bash -s` in `scratch-nhm-host`, 2027-01-01 | 0 | no output reported |
+| 480-483 | Step 4, second restore file | operator, same method | not reported | ran |
+| 489-493 | Step 4, restore file check | operator, same method | not reported | three lines: the image ID of `IMAGE`, `workspace /home/sandbox`, and `/tmp/scratch-nhm/run2/src/c-checkout /home/sandbox/harness`, check passed |
+| 496 | Step 4, mounts for the check | worker | 0 | `/home/sandbox` and `/home/sandbox/harness`, the same two mounts as in the output of lines 489-493 |
+| 538 | Step 5, release the volume | worker | 0 | `scratch-c` |
+| 544 | Step 5, check | worker | 0 | `scratch-c_workspace` |
+| 241-242 | Node name and public key, again before the create | worker | 0 | no output |
+| 557 | Step 6, create, with `--cpus 1 --memory 1g` added | worker | 1 | failed, output below |
+| 564 | Step 6, `agro update` | not run | none | the create failed and printed no `next:` line |
+| 569-573 | Step 6, check | operator | not run | the create failed |
 
 Output of lines 64-71:
 
@@ -545,12 +554,49 @@ container uses the volume `scratch-c_workspace`. The volume now also holds a cop
 `harness`. The registry entry, the checkout folder, and the backup are present. `home.tar` has
 228024320 bytes and `container.tar` has 1166583808 bytes, both with mode 600.
 
+## Run C: the create failed
+
+Immediately before line 557, the memory limit of `agro-sbx-local` was 11811160064. Output of
+line 557, exit status 1:
+
+```text
+agro node create: brain setup on scratch-c-n failed at step harness: docker exec failed with status 2: agro: warning: /etc/agro/sandbox is missing; detected the sandbox from /.dockerenv and SANDBOX_NAME. Upgrade the sandbox image.; the brain container stays; run agro node shell scratch-c-n --provider docker, then agro workspace create, then cd ~/.agro/workspaces/harness and agro harness install claude
+```
+
+The worker stopped, made no second attempt, and did not run the commands that the message names.
+
+Facts:
+
+- In the node, `agro` is `/home/mifune/.local/bin/agro` and prints 0.50.0. The node has no other
+  `agro` on its path.
+- In `.agro/cli/src/lib/hands/docker-provider.ts`, `installMissingAgro` installs no `agro` if the home
+  has one. `setUpBrain` then runs `agro workspace create` and `agro harness install claude` with the
+  `agro` of the home.
+- The step `workspace` completed. The step `harness` failed, and `~/.local/bin/claude` does not exist.
+
+Conclusion: the create of a brain uses the old `agro` of the home. With `agro` 0.50.0, the create
+fails before the `next:` line. The page gives the update at line 564 only after the create, and the
+version comes from the `next:` line. Thus the page has no step for this state except the rollback.
+The failure message shows only a warning, so the exact reason for status 2 in the step `harness` is
+not known. Runs A and B had no `agro` in the home and did not show this failure.
+
+State after the failure:
+
+| Object | State |
+|---|---|
+| `scratch-c-n` | running, no restart, 1 GiB, 1 CPU, image `ghcr.io/mifunedev/mifunetu:0.58.0` |
+| mounts of `scratch-c-n` | the volume `scratch-c_workspace` at `/home/mifune`, and the Docker socket |
+| container `scratch-c` | removed by step 5 |
+| registry entry | moved to `entry-retired` in the backup by step 5 |
+| network `scratch-c_default`, checkout folder, and backup | present |
+
 ## Run C: marker checksums
 
 | Time | Result |
 |---|---|
 | In `scratch-c`, before the move | 60 lines |
 | In the volume after `target verified` | 58 of 58 lines are equal. The worker did not read the two `abs-link` contents, because the link path exists only in a sandbox or a node. The list has the SHA-256 `dd065fffa44a54bce8b83f47f7314a9858d601ef279da8b1015df709ff578265`. |
+| In the node as `mifune`, after the failed create | 60 of 60 lines are equal, with the two `abs-link` contents. |
 
 ## Guard denials
 
@@ -558,7 +604,7 @@ None.
 
 ## CLI refusals
 
-None.
+Run C, line 557: see "Run C: the create failed".
 
 ## Commands that the page does not contain
 
@@ -579,10 +625,11 @@ None.
 | `--yes` on `agro node destroy scratch-b`, and a new list of `src/b-home` | Give the required flag without a terminal. Show that the destroy kept the old home folder. |
 | `git init`, `git config --local`, `git add`, `git commit`, the legacy install, `npm install`, and reads in `scratch-c` | Make and check the fixture `scratch-c`. |
 | `docker run --rm --network none` with the volume `scratch-c_workspace` as read-only, and `stat` on the backup | Compare the markers in the volume and record the state. |
+| `command -v agro`, `agro --version`, `ls`, `jq`, `git log`, and `ps` in `scratch-c-n`, and a read of the CLI source | Record the state and find the cause of the failed create. |
 
 ## Shapes and parts without a run
 
-- Run C after lines 520-521.
+- Run C after the failed create: line 564, the step 6 check, step 7, and the restore.
 - A `missing or changed` line, and a change that `agro update` makes.
 - Run D.
 - A node on the kept volume, the restore, and each rollback.
