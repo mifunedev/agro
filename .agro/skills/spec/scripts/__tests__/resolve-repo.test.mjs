@@ -122,6 +122,7 @@ describe("resolve-repo.sh decision table", () => {
     const result = resolve([], { STUB_USER: "octo", STUB_PAGES: "missing" });
     expect(result.status).toBe(0);
     expect(result.stdout).toBe("create octo/pages\n");
+    expect(result.stderr).toBe("");
     expect(result.calls.slice(0, 2)).toEqual(["api user --jq .login", "api repos/octo/pages"]);
   });
 
@@ -132,6 +133,7 @@ describe("resolve-repo.sh decision table", () => {
     const result = resolve([], { STUB_REPO_OWNER: "acme", ...env });
     expect(result.status).toBe(0);
     expect(result.stdout).toBe("create acme/pages\n");
+    expect(result.stderr).toBe("resolve-repo.sh: the owner acme comes from the current repository; --owner <login> overrides it\n");
     expect(result.calls.slice(0, 2)).toEqual(["api user --jq .login", "repo view --json owner --jq .owner.login"]);
   });
 });
