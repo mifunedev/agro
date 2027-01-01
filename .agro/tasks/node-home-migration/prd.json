@@ -67,7 +67,7 @@
       ],
       "priority": 3,
       "passes": false,
-      "notes": "",
+      "notes": "Links, CHANGELOG entry, and the one edit of § Removed verbs are in 7b02e8a2. Executed by the advisor: diff review; ste-check has no new finding in the six files; git diff --check exit 0; 179 of 180 tests in six files pass, and the one failure is the expected stale source: instructionSha256. Not accepted: two operator decisions are open (see blocked). No replay started, 0 USD spent.",
       "dependsOn": [
         "US-002"
       ],
@@ -82,5 +82,6 @@
       ]
     }
   ],
-  "pr": 1895
+  "pr": 1895,
+  "blocked": "Two operator decisions before the replay. (1) development at 3e03dc18 changed three hashed files and made the replay optional (#1903). A replay now goes stale at the merge of development, which the PR needs because CHANGELOG.md conflicts. Skip the replay (recommended), or merge development first and then replay under the 15 USD cap? (2) docs/lifecycle-commands.md lines 1811-1821 still tell the reader to mount the kept volume of a registered sandbox on a new brain without a backup. Add one sentence there that links docs/node-migration.md (recommended)? It is outside the approved edit of § Removed verbs."
 }
