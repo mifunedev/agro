@@ -51,7 +51,7 @@ Status: DRAFT
 
 ### US-004: Record the manual review evidence
 
-**Description:** As an operator, I want a transcript of the built CLI against a stub console so that I can confirm the requests, the output, and the exit statuses.
+**Description:** As an operator, I want a transcript of the built CLI so that I can confirm the requests, the output, and the exit statuses.
 
 **Acceptance Criteria:**
 
@@ -153,9 +153,9 @@ None
 
 Each lesson gives a claim, its evidence, and one outcome.
 
-- **The error for a paused hand named a false cause.** The console returns a null `pauseId` until it records a new pause as complete, and for each node when the platform accepts no move. Evidence: `cold-pause-status.repository.ts` at `17502f87` and code review finding 1. Outcome: fixed in this PR (`8aba23a7`).
+- **The error for a paused hand named a false cause.** The console returns a null `pauseId` until the console records a new pause as complete. An inactive platform also returns a null `pauseId` for each node. Evidence: `cold-pause-status.repository.ts` at `17502f87` and code review finding 1. Outcome: fixed in this PR (`8aba23a7`).
 - **The documentation used a refusal that the operator rarely sees.** An inactive platform returns a null `pauseId`, so the CLI stops before `503 COLD_PAUSE_INACTIVE`. Evidence: code review finding 2. Outcome: fixed in this PR (`8aba23a7`).
-- **`node.md` gave a check that cannot confirm a move.** `agro node list` shows no storage state. Evidence: code review finding 3. Outcome: fixed in this PR (`8aba23a7`).
+- **`node.md` gave a check that does not show a cold move.** `agro node list` shows no storage state. Evidence: code review finding 3. Outcome: fixed in this PR (`8aba23a7`).
 - **A hyphenated verb weakened an existing test.** `\bpause\b` also matches inside `cold-pause`. Evidence: code review finding 4. Outcome: fixed in this PR (`8aba23a7`).
 - **US-004 had the description of US-003.** Evidence: code review finding 5. Outcome: fixed in this PR (`dc7c0c88`).
 - **The simplify pass found repeated types and paths.** Evidence: four reviewers; efficiency and altitude reported no finding. Outcome: fixed in this PR (`932426cf`).
@@ -164,4 +164,4 @@ Each lesson gives a claim, its evidence, and one outcome.
 - **The CLI prints console strings without an escape.** The security review found no new vulnerability, and the other node verbs print the same strings. Outcome: dropped, because a correct fix belongs in the shared output path.
 - **Three concurrent test shards caused 5-second timeouts.** The failures were in `slack-wizard`, `slack-lock`, and `access-setup`. The full suite passes when it runs alone. Outcome: dropped as test load friction.
 - **The `/security-review` skill did not start.** The clone has no `origin/HEAD` ref. An independent agent reviewed the explicit range `origin/development...HEAD`. Outcome: dropped as tooling friction.
-- **The brief named a repository that does not resolve.** `mifunedev/harness` is not available on GitHub, so the work uses `mifunedev/agro`, the `origin` of the checkout. Outcome: dropped, because the PR body reports it.
+- **The brief named a repository that does not resolve.** `mifunedev/harness` is not available on GitHub, so the work uses `mifunedev/agro`, the `origin` of the checkout. Outcome: dropped, because the PR body reports the change of repository.

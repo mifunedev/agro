@@ -92,7 +92,7 @@
     {
       "id": "US-004",
       "title": "Record the manual review evidence",
-      "description": "As an operator, I want a transcript of the built CLI against a stub console so that I can confirm the requests, the output, and the exit statuses.",
+      "description": "As an operator, I want a transcript of the built CLI so that I can confirm the requests, the output, and the exit statuses.",
       "acceptanceCriteria": [
         "`.agro/tasks/agro-node-cold-pause/evidence/manual-review.md` holds a transcript of the built `agro.js` against a local stub console.",
         "The transcript shows an alias that resolves to a UUID before each `/cold-pause` request.",
