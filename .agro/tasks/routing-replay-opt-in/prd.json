@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "task/1902-routing-replay-opt-in",
+  "description": "Make the routing replay opt-in and define live spend for advisors.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Define live spend",
+      "description": "As an advisor, I want one definition of live spend so that a USD estimate of subscription tokens does not stop my run.",
+      "acceptanceCriteria": [
+        "`.agro/skills/delegate/SKILL.md` § Task lifecycle defines live spend as billed external node, infrastructure, or API spend. The examples are a cloud VM, a paid provider resource, and a billed external API.",
+        "The same paragraph states that the tokens of native subagents on a subscription are not live spend. A USD estimate of those tokens is also not live spend.",
+        "The same paragraph states that the advisor never sets `blocked` to get USD approval for a replay on subscription subagents.",
+        "The `delegate/SKILL.md` diff has one hunk, at the sentence \"If an action needs live spend\".",
+        "The escalation table in `.agro/skills/escalate/SKILL.md` names live spend and links to the definition in `/delegate`. The frontmatter does not change.",
+        "`bash .agro/scripts/link-providers.sh --check` exits 0."
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Executed on the task branch: delegate diff has 1 hunk; link-providers --check exit 0; vitest agro-skill + skill-shell-portability + prompt-miner-retirement 39/39 exit 0; ste-check on delegate shows the same 4 findings as before, escalate exit 0. Reasoned from the diff: definition, subscription exclusion, and blocked rule are in one paragraph; escalate frontmatter unchanged; link target heading exists.",
+      "dependsOn": [],
+      "files": [
+        ".agro/skills/delegate/SKILL.md",
+        ".agro/skills/escalate/SKILL.md"
+      ],
+      "commit": "2751b40da7fd5b11b3842c823f84e8f978f4f094"
+    },
+    {
+      "id": "US-002",
+      "title": "Make the observed replay opt-in",
+      "description": "As a contributor, I want the observed routing replay to run only on request. Then an unrelated edit to a hashed file does not fail `pnpm test`.",
+      "acceptanceCriteria": [
+        "`pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0 and reports the observed replay as skipped. Each grader and schema test runs.",
+        "`pnpm run eval:routing` runs the observed replay and exits 0 on the current record.",
+        "After an added byte in `docs/lifecycle-commands.md`, the first command exits 0. `pnpm run eval:routing` exits 1 with `stale source: instructionSha256`.",
+        "A unit test fails when the `eval:routing` script does not set the flag that the observed replay reads.",
+        "`git diff origin/development` shows no change to `cases.json`, `decisions.json`, `helpers/sandbox-routing.ts`, or one of the 13 hashed files.",
+        "`docs/contributing.md` § Routing replay states the purpose of the replay, when to run the replay, and when a run is live spend. The section also gives the steps to run the replay and to record the result.",
+        "`.agro/scripts/README.md` points to that section.",
+        "`CHANGELOG.md` `## [Unreleased]` has one line for the opt-in replay and one line for the live spend definition.",
+        "Typecheck passes."
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Executed on the task branch: vitest sandbox-routing exit 0, 33 passed and 1 skipped; pnpm run eval:routing exit 0, 34 passed; with an added newline in docs/lifecycle-commands.md the default run exit 0 and eval:routing exit 1 with stale source: instructionSha256, then restored; no diff in fixtures, helper, or hashed files; typecheck exit 0; ste-check on contributing.md and scripts README exit 0. Worker-executed: the new unit test failed before the script existed. Reasoned from the diff: docs section content, README pointer, 2 changelog lines. The docs steps for freeze, run, and build match the driver source; no replay ran. Round 1 repair (simplify and security pass): the docs section now gates the run on the credential in use, names Node 24, uses one run command, and gives the recovery steps. Executed: ste-check exit 0; eval:routing 34 passed; docs and sandbox-routing tests exit 0. Round 2 repair (code review): the default run grades decisions.json against cases.json, and only instruction freshness is opt-in. Executed: default 34 passed and 1 skipped; eval:routing 35 passed; changed cases.json and a wrong recorded route each fail the default run; a changed instruction file fails only eval:routing; typecheck exit 0.",
+      "dependsOn": [],
+      "files": [
+        ".agro/scripts/__tests__/sandbox-routing.test.ts",
+        "package.json",
+        "docs/contributing.md",
+        ".agro/scripts/README.md",
+        "CHANGELOG.md"
+      ],
+      "commit": "51eb4e746621b8abc780938af7da625734e45ae3",
+      "rounds": 2
+    },
+    {
+      "id": "US-003",
+      "title": "Capture the manual review evidence",
+      "description": "As a reviewer, I want a transcript of the default run and the opt-in run so that I can confirm the new behavior.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/routing-replay-opt-in/evidence/manual-review.md` holds the commands, the trimmed output, and the exit status of the default run and of `pnpm run eval:routing`.",
+        "The transcript holds both commands with a changed `docs/lifecycle-commands.md`, and the step that restores the file.",
+        "`git status --porcelain docs/lifecycle-commands.md` prints nothing after the story."
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "Executed: the advisor ran the same clean and changed-file runs for US-002, and the results match the transcript (exit 0, 0, 0, 1, then a clean status); ste-check exit 0; git status --porcelain docs/lifecycle-commands.md prints nothing. Round 1: the transcript has the new counts (34 and 1 skipped; 35), and the advisor observed the same results.",
+      "dependsOn": [
+        "US-001",
+        "US-002"
+      ],
+      "files": [
+        ".agro/tasks/routing-replay-opt-in/evidence/manual-review.md"
+      ],
+      "commit": "1c22d82cdc50a229908a6d18fe076f2fc3b3bc18",
+      "rounds": 1
+    }
+  ],
+  "pr": 1903,
+  "reviewed": "10efcb71e7ebf7aef21b6dc5080ddd31ef96cf89"
+}

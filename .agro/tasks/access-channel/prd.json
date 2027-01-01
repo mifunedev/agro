@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1904-access-channel",
+  "description": "The Hand side of the access connection: a helper and the channel of agro access issue.",
+  "review": true,
+  "pr": 1905,
+  "userStories": [
+    {
+      "id": "US-003",
+      "title": "Bind two Hand connections",
+      "description": "As an operator I need each connection tied to one current Hand assignment so a copied grant ID has no value.",
+      "acceptanceCriteria": [
+        "Check two distinct pinned development Hands and reject a swapped ID, stale assignment, wrong key or replayed channel.",
+        "Block the release if a narrow dialer cannot work without granting shell, remote forwarding or general tunneling to the broker."
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Both criteria executed on two real Console Hands (evidence/access-tests.md). The owner check of 8aa958917 is newer than that test; it was executed with a real sshd in a container.",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/",
+        ".agro/skills/agro/",
+        "docs/lifecycle-commands.md",
+        "CHANGELOG.md"
+      ],
+      "commit": "2108bf04a"
+    },
+    {
+      "id": "US-004",
+      "title": "Review the two-day experiment",
+      "description": "As a reviewer I want evidence before enabling a live provider.",
+      "acceptanceCriteria": [
+        "Timebox the initial fake-provider test to two working days. Record both connection identities and scrubbed success and denial traces.",
+        "Stop if verification depends on a guest claim, a guest bearer token, or a shared transport key inside the broker."
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Both criteria executed: the test ran on day one of the two-day timebox; identities and traces are in the Console evidence file. No guest claim, guest token or shared transport key is used.",
+      "dependsOn": [
+        "US-003"
+      ],
+      "files": [
+        ".agro/cli/",
+        ".agro/skills/agro/",
+        "docs/lifecycle-commands.md",
+        "CHANGELOG.md"
+      ],
+      "commit": "2108bf04a"
+    }
+  ],
+  "reviewed": "2108bf044aa183207be4e787adb835d55f868c7b"
+}

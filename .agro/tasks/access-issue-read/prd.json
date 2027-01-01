@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1900-access-issue-read",
+  "description": "One typed command that reads the number, title and state of one issue from a Hand without an access token.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Define one issue read",
+      "description": "As a Hand user I want one typed read command so I can get the title and state without supplying an access token.",
+      "acceptanceCriteria": [
+        "Test the schema against a fake service before wiring transport. Accept issue number 42 and reject URLs, arbitrary headers, alternate targets and methods.",
+        "Return number, title and state on stdout. Denial, transient failure and invalid input have distinct exits and no provider body."
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Accepted on c98086c2f, checked again on 2a49166db by the advisor on the development Hand. Executed: typecheck, typecheck:build, build:harness exit 0; pnpm test:scripts exit 1 with 5644 passed, 13 skipped, 7 failed: all 7 are the zsh baseline of the Hand. The same suite passes in CI. (a) Executed against a fake service: issue 42 in both formats with the exact request; 28 invalid inputs and 4 invalid verbs send no request and give the exact error. (b) Executed: number, title and state on stdout; exits 2 invalid, 3 denied, 4 unavailable, with fixed messages and no canary. Routing replay: 17 of 17, evidence/replay.md. No transport: a valid read exits 4 until US-003. After the merge of development, checked again on 7adfa44c3: typecheck, typecheck:build, build:harness exit 0; pnpm test exit 1 with 5647 passed, 14 skipped and the same 7 zsh failures. The advisor read the merge and the one-line repair.",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/",
+        ".agro/skills/agro/",
+        "docs/lifecycle-commands.md",
+        "CHANGELOG.md"
+      ],
+      "commit": "c98086c2fb5fb50783e09cdbf9a5cf83ebf4ce60"
+    }
+  ],
+  "pr": 1901,
+  "reviewed": "7adfa44c3750470814e7d39bbf9bdecaa4fb2966"
+}

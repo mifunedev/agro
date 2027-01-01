@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { AGRO_PRODUCT, resolveProduct } from "../lib/product.js";
-import { APP_VERBS, DOMAIN_VERBS, NODE_VERBS } from "../command-table.js";
+import { ACCESS_VERBS, APP_VERBS, DOMAIN_VERBS, NODE_VERBS } from "../command-table.js";
 
 vi.mock("../cli.js", async (importOriginal) => {
   const original = process.exit;
@@ -58,6 +58,7 @@ describe("cli-first help — the single agro identity", () => {
   it.each([
     ["app", APP_VERBS],
     ["domain", DOMAIN_VERBS],
+    ["access", ACCESS_VERBS],
   ] as const)("top-level help lists the %s noun with each verb on one line", (noun, verbs) => {
     const text = captureStdout(() => printAgroHelp(AGRO_PRODUCT));
     const lines = text.split("\n").filter((line) => line.startsWith(`  agro ${noun} `));

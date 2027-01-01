@@ -102,6 +102,7 @@ default.
 | `agro node list [--provider console\|exedev\|docker] [--all] [--json]` · `agro node create [--name <name>] [--spec <spec>] [--profile base\|hand\|brain] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes\|off\|default>] [--json] [--project <owner>/<repo> \| --clone <owner>/<repo>] [--desc "<text>"]` · `agro node create --provider docker [--name <name>] [--spec <spec>] [--profile base\|hand\|brain] [--cpus <n>] [--memory <size>] [--project <owner>/<repo> \| --clone <owner>/<repo>] [--desc "<text>"] [--volume <volume\|absolute path>] [--allow-host-home] [--harness <id>]` · `agro node describe <hand> "<text>"` · `agro node exec <hand> [--project <owner>/<repo>] -- <command...>` · `agro node fetch <hand> --project <owner>/<repo>` · `agro node fork <hand> [--spec <spec>] [--name <name>]` · `agro node fork <hand> --provider docker [--spec <spec>] [--cpus <n>] [--memory <size>] [--name <name>]` · `agro node recreate <hand> [--discard-container-changes] [--profile brain]` · `agro node update <hand> [--json]` · `agro node pause\|resume <hand>` · `agro node check [--ssh-key <uuid>]...` · `agro node lifecycle <hand> [--idle-timeout <minutes\|off\|default>] [--json]` · `--provider console\|exedev\|docker` · `--operator` | create and manage docker nodes, hands, and console VMs, and move projects to them over SSH — see below |
 | `agro app create [<app>] --node <node> --port <port>` · `agro app list --node <node>` · `agro app publish\|unpublish\|delete [<app>] --node <node>` · `agro app promote [<app>] --node <node> --to <fork>` · `--operator` · `--json` | manage the apps of a console node — see below |
 | `agro domain add <domain> --node <node> [--app <app>]` · `agro domain list --node <node>` · `agro domain verify\|remove <domain> --node <node>` · `--operator` · `--json` | manage the custom domains of a console app — see below |
+| `agro access issue <number> [--json]` · `agro access listen` | read one issue through the access service, or run the access helper of the node — see below |
 | `agro --help` · `agro --version` | usage and version |
 
 `agro <verb> -- <args>` forwards extra arguments to `docker compose`, e.g.
@@ -1754,6 +1755,58 @@ agro app promote web --node 4 --to 7 --operator
   `promote` prints the URL that it read before the promotion.
 - If a write has a network failure, the result is unknown. Run the `list` verb
   to read the state.
+
+## Issue read: `agro access`
+
+`agro access issue <number>` reads one issue through the access service. The
+command sends only the operation and the issue number. The access service
+selects the repository. The command takes no repository, URL, or access token.
+
+The command sends the request through the access helper of the node. If the
+helper does not run, or if Console has no connection to the helper, a valid read
+exits `4` and prints `this node has no access channel`.
+
+`agro access listen` runs the access helper in the foreground. Console starts
+the helper on a node. SIGTERM or SIGINT stops it.
+
+- The helper listens on `127.0.0.1:17893` for the connection from Console. It
+  opens no outbound connection and holds no token.
+- The helper accepts only a connection that the local account `agroaccess`
+  opened. It refuses each other connection, also from root, and keeps the
+  current connection. If the helper cannot find the owner, it refuses the
+  connection.
+- The helper cannot protect a port that it does not hold. A local program that
+  takes port 17893 before the helper starts can send reads as this computer
+  until the operator frees the port. Give local accounts only to trusted users.
+- The helper sends only a request number, the operation, and the issue number.
+- `agro access issue` reaches the helper through the socket
+  `${AGRO_HOME:-~/.agro}/run/access.sock`. Only the user of the helper and root
+  can open the socket. Run both commands as the same user with the same
+  `AGRO_HOME`.
+- A new connection from Console replaces the old connection. When a connection
+  closes, each waiting read exits `4`. The helper never sends a request again.
+- A read waits at most 15 seconds for its answer. At most 16 reads wait at the
+  same time. Each other read exits `4`.
+- The helper prints only the state of its connections.
+- If the port is in use or another helper has the socket, `agro access listen`
+  exits `1` and names the port or the socket.
+
+`<number>` is an integer from 1 to 2147483647, without a sign or a leading
+zero. The output is one line with the number, the state, and the title.
+`--json` prints one JSON object with `number`, `title`, and `state`. In the
+one-line output, the command prints control, line-separator, and bidirectional
+characters in the title as `\uXXXX`. To get the exact title, parse the `--json`
+output.
+
+| Exit | Meaning |
+|---|---|
+| `0` | The issue is on stdout. |
+| `2` | The input is invalid. The command sent no request. |
+| `3` | The access service denied the read. |
+| `4` | The node has no access channel, the access service is unavailable, or its answer is invalid. |
+
+A failure prints one fixed message on stderr and nothing on stdout. The message
+contains no text from the access service.
 
 ## Langfuse tracing: `agro config langfuse` and `agro langfuse`
 

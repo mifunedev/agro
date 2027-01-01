@@ -64,8 +64,24 @@ feeds to an interpreter. The interpreters are `node`, `python`, `perl`, `ruby`,
 secret-named variable, the hook denies the script.
 
 `deny-env-dump.sh` ignores a prose heredoc, such as a body for
-`gh pr create --body-file -`, `git commit -F -`, or `cat > file`. A template
-file such as `.example.env` stays readable.
+`gh pr create --body-file -`, `git commit -F -`, or `cat > file`.
+
+`deny-env-dump.sh` and `deny-secret-paths.sh` allow an env template only by its
+exact file name. The marker is `example`, `sample`, or `template`. The forms are:
+
+- The marker comes first: `.example.env`, `.example.<name>.env`, or `example.env`.
+- The marker comes last before `.env`: `<name>.example.env`.
+- The marker ends the name: `.env.example`, `.env.<name>.example`, or
+  `<name>.env.example`.
+
+The hooks deny each other env file name, such as `broker.env`,
+`.env.example.local`, and `.example.env.bak`. The hooks also deny a brace list
+in the file name. Write each template name in full. A template in a command does
+not exempt another secret path in the same command. `deny-env-dump.sh` needs
+`perl` to recognize a template. Without `perl`, the hook denies template reads.
+`deny-secret-paths.sh` allows a source or doc file such as `jest.env.js`. The
+`Read` rule `**/.env*` in `permissions.deny` also matches `.env.example`, so
+prefer the name `.example.env`.
 
 Wiring:
 
@@ -152,6 +168,27 @@ rights of its login user on that VM. The VM limits the damage to that VM. The VM
 provider holds this boundary, and AGRO does not enforce it. The boundary does not
 cover remote services that accept credentials stored on the VM. Do not run
 unattended agents on a personal laptop host. No mechanism blocks such a run.
+
+`/supervisor` reads `/etc/agro/dedicated-vm` as the operator statement that the
+machine is a dedicated VM. A container sandbox needs no such file.
+
+> **Warning.** Do not create this file on a personal laptop host. AGRO does not
+> verify the statement. Only the operator creates the file, one time per machine.
+
+To record the statement, the operator runs this command on the dedicated VM:
+
+```bash
+sudo install -D -m 0644 /dev/null /etc/agro/dedicated-vm
+```
+
+An existing dedicated VM also needs this file. The operator creates the file before
+the next supervised launch or restart of an advisor.
+
+To withdraw the statement, the operator removes the file:
+
+```bash
+sudo rm /etc/agro/dedicated-vm
+```
 
 **Docker socket (off by default).** The compose files mount no Docker socket.
 `access.dockerSocket: true` in `agro.json` adds

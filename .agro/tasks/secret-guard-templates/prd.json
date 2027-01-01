@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "bug/1906-secret-guard-templates",
+  "description": "The secret guard allows only exact env template names and denies each real env file.",
+  "review": true,
+  "pr": 1907,
+  "reviewed": "d40f7fa5d33f94592d61c6862a16e783d660b8ac",
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Allow env templates by exact name and deny each real env file",
+      "description": "As an operator, I want the secret guard to recognize an env template by its exact name so that agents can edit the tracked templates and can never open a real env file.",
+      "acceptanceCriteria": [
+        "`deny-secret-paths.sh` allows Read, Edit, and Write of `.example.env`, `deploy/vps/infra/.example.env`, `deploy/.example.broker.env`, `deploy/.example.connector.env`, `.env.example`, and `.env.local.example`.",
+        "`deny-env-dump.sh` allows `cat`, `grep`, `sed -i`, `cp` to a non-env path, `git diff`, `git add`, and `git show` of the same names, with quotes, an absolute path, a `$VAR/` directory, a `<rev>:` prefix, or a redirect after the name.",
+        "Both hooks deny `.env`, `.env.local`, `.env.production`, `.broker.env`, `.connector.env`, `broker.env`, `prod.env`, `.local.env`, `.env.example.local`, `.env.example.bak`, `.example.env.local`, `.example.env.bak`, `.env.template-prod`, `.myexample.env`, and `.example/.env`.",
+        "`deny-env-dump.sh` denies a command that names a template and a real secret path: `cat .example.env .env`, `cp .example.env .env`, `cat .example.env ~/.aws/credentials`, `cat .env>.example.env`, `cat {.example,}.env`, and `cat .example.env,.env`.",
+        "The search filters `*.example.env` and `.example.*.env` are allowed. The filters `*.env`, `.example*.env`, and `{.example.env,.env}` are denied.",
+        "A test proves that both hooks hold the same template pattern.",
+        "A test proves that no `permissions.deny` rule for `Read`, `Edit`, or `Write` in `.claude/settings.json` matches a template name that does not start with `.env`.",
+        "`deny-secret-paths.sh` allows a source or doc file such as `jest.env.js` and `src/vite.env.d.ts`, and denies `prod.env.bak`.",
+        "`deny-env-dump.sh` denies a real secret path in the directory part of a template path, such as `cat \".env\"$IFS/x/.example.env`.",
+        "Each deny case for a gap that this task closes fails on `90fc54fc` and passes after the change. The other deny cases pass on both. Each existing case of `hooks.test.ts` and `agy-hooks.test.ts` keeps its result.",
+        "`docs/security-considerations.md` states the exact template names. `CHANGELOG.md` has one entry under `## [Unreleased]` › `### Fixed`.",
+        "Typecheck passes."
+      ],
+      "priority": 1,
+      "passes": true,
+      "commit": "d40f7fa5",
+      "notes": "Executed by the advisor on the Hand at cb4b5f8a: hooks.test.ts and agy-hooks.test.ts exit 0, 599 passed, 6 skipped (baseline 489 passed, 6 skipped); pnpm typecheck exit 0. At d40f7fa5 (docs only): the env template and glob blocks exit 0, 126 passed; with the hooks of 90fc54fc, 43 of them fail. GitHub CI passed at cb4b5f8a. Executed by the two reviewers: comparison of the old and new hooks, no must-fix finding left. Reasoned: docs and CHANGELOG by reading the diff.",
+      "rounds": 1,
+      "dependsOn": [],
+      "files": [
+        ".agro/hooks/deny-secret-paths.sh",
+        ".agro/hooks/deny-env-dump.sh",
+        ".agro/scripts/__tests__/hooks.test.ts",
+        ".agro/scripts/__tests__/agy-hooks.test.ts",
+        "docs/security-considerations.md",
+        "CHANGELOG.md"
+      ]
+    }
+  ]
+}

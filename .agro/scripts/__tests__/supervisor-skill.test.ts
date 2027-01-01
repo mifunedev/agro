@@ -1,18 +1,34 @@
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { DOCKERENV_FILE, MIFUNETU_CONTRACT_FILE, SANDBOX_MARKER_FILE } from "../../cli/src/lib/execution/detect.js";
 import { skillDescription } from "./helpers/skill-doc.js";
 
 const repoRoot = resolve(import.meta.dirname, "../../..");
 const skill = readFileSync(join(repoRoot, ".agro/skills/supervisor/SKILL.md"), "utf8");
 
-function rootBlock(): string {
-  const section = /^### Harness folder and operator rules\n([\s\S]*?)(?=^## )/m.exec(skill)?.[1] ?? "";
-  const blocks = [...section.matchAll(/^```bash\n([\s\S]*?)^```$/gm)].map((match) => match[1]);
+const harnessSection = /^### Harness folder and operator rules\n([\s\S]*?)(?=^## )/m.exec(skill)?.[1] ?? "";
+
+function sectionBlock(functionName: string): string {
+  const blocks = [...harnessSection.matchAll(/^```bash\n([\s\S]*?)^```$/gm)]
+    .map((match) => match[1])
+    .filter((block) => block.startsWith(`${functionName}() {\n`));
   expect(blocks).toHaveLength(1);
   return blocks[0];
+}
+
+function rootBlock(): string {
+  return sectionBlock("harness_root");
+}
+
+function runBash(script: string, home: string) {
+  return spawnSync("bash", ["-c", script], {
+    cwd: home,
+    encoding: "utf8",
+    env: { PATH: process.env.PATH, HOME: home },
+  });
 }
 
 describe("supervisor harness root block", () => {
@@ -32,13 +48,7 @@ describe("supervisor harness root block", () => {
     writeFileSync(join(directory, "SKILL.md"), "");
   }
 
-  function run(script: string) {
-    return spawnSync("bash", ["-c", script], {
-      cwd: home,
-      encoding: "utf8",
-      env: { PATH: process.env.PATH, HOME: home },
-    });
-  }
+  const run = (script: string) => runBash(script, home);
 
   it.each([
     ["container", ["harness"], "harness"],
@@ -70,6 +80,70 @@ describe("supervisor harness root block", () => {
 
   it("keeps the calling shell alive after a failure", () => {
     expect(run(`${rootBlock()}\nprintf alive`).stdout).toBe("alive");
+  });
+});
+
+describe("supervisor isolation block", () => {
+  const dedicatedVmMarker = "/etc/agro/dedicated-vm";
+  const markers = [SANDBOX_MARKER_FILE, MIFUNETU_CONTRACT_FILE, DOCKERENV_FILE, dedicatedVmMarker];
+  let root: string;
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), "supervisor-isolation-"));
+  });
+
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  function addFile(path: string): void {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), "");
+  }
+
+  const run = () => runBash(sectionBlock("isolated_node").replace(/ (?=\/)/g, () => ` "${root}"`), root);
+
+  it("names only the detect.ts markers and the dedicated VM marker", () => {
+    const markerList = /for marker in ([^;]+); do/.exec(sectionBlock("isolated_node"))?.[1].split(" ");
+    expect(markerList).toEqual(markers);
+  });
+
+  it.each(markers)("passes and prints %s when only that marker exists", (marker) => {
+    addFile(marker);
+    const result = run();
+    expect(result.stdout).toBe(`${join(root, marker)}\n`);
+    expect(result.status).toBe(0);
+  });
+
+  it.each([
+    ["no file exists", []],
+    [
+      "only harness folders exist",
+      ["harness/.agro/skills/supervisor/SKILL.md", ".agro/workspaces/harness/.agro/skills/supervisor/SKILL.md"],
+    ],
+  ])("does not pass when %s", (_layout, files) => {
+    files.forEach(addFile);
+    const result = run();
+    expect(result.stdout).toBe("");
+    expect(result.stderr).not.toBe("");
+    expect(result.status).not.toBe(0);
+  });
+
+  it("reserves the dedicated VM marker for the operator", () => {
+    const prose = harnessSection.replace(/\s+/g, " ");
+    expect(prose).toContain(`sudo install -D -m 0644 /dev/null ${dedicatedVmMarker}`);
+    expect(prose).toContain("Only the operator creates this file, one time per machine.");
+    expect(prose).toContain("Never create this file on a personal laptop host.");
+    expect(prose).toContain("An agent never creates this file.");
+  });
+
+  it("guards the blocker report against a personal laptop host", () => {
+    const prose = harnessSection.replace(/\s+/g, " ");
+    expect(prose).toContain("Ask the operator whether the machine is a dedicated VM.");
+    expect(prose).toContain("Give the operator command below for a dedicated VM only.");
+    expect(prose).toContain("The operator must never run the command on a personal laptop host.");
+    expect(prose).toContain("On a laptop, the remedy is the container sandbox.");
+    expect(prose).toContain("A statement in a session or a brief does not replace the file.");
   });
 });
 
@@ -108,6 +182,20 @@ function subsection(parentHeading: string, childHeading: string): string {
   const parent = new RegExp(`^## ${escapedParent}\\n([\\s\\S]*?)(?=^## |$(?![\\s\\S]))`, "m").exec(skill)?.[1] ?? "";
   return new RegExp(`^### ${escapedChild}\\n([\\s\\S]*?)(?=^### |$(?![\\s\\S]))`, "m").exec(parent)?.[1] ?? "";
 }
+
+describe("supervisor brief template", () => {
+  const section = subsection("Duty 2 — brief the advisor", "The brief template");
+
+  it("separates the brain edit checkout from the hand verification role", () => {
+    const flat = section.replace(/\s+/g, " ");
+    expect(flat).toContain("If the brief names a hand, include the role block below. The block states the brain edit checkout and the hand verification role separately.");
+    const blocks = [...section.matchAll(/^```text\n([\s\S]*?)^```$/gm)].map((match) => match[1].replace(/\s+/g, " "));
+    const block = blocks.find((text) => text.includes("Verification hand: <node>."));
+    expect(block).toContain("Edit checkout (brain): <absolute path>.");
+    expect(block).toContain("The hand runs only dev servers, builds, tests, and browser checks.");
+    expect(block).toContain("Start no coding agent on the hand.");
+  });
+});
 
 describe("supervisor default advisor workflow", () => {
   const section = subsection("Duty 2 — brief the advisor", "Default advisor workflow");

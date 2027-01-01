@@ -110,16 +110,40 @@ compares exact paths. See
 [the node user](../../../docs/lifecycle-commands.md#the-node-user-mifune-and-sandbox).
 The `harnessRoot` value in `~/.agro/config.json` does not change this rule.
 
-**Isolation check.** Never supervise on a personal laptop host. Before each
-launch, confirm that the current machine is an isolated node:
+**Isolation check.** Never supervise on a personal laptop host. Run the `isolated_node`
+block on the current node before each launch:
 
-1. Look for a container marker: `/etc/agro/sandbox` or `/.dockerenv`. If either
-   file exists, the machine is an isolated node.
-2. If neither file exists, require an operator statement that the machine is a
-   dedicated VM. A harness folder proves nothing, because a laptop host has the
-   same folder.
-3. Without that statement, do not launch. Stop and report the blocker through
-   § Duty 5.
+```bash
+isolated_node() {
+  local marker
+  for marker in /etc/agro/sandbox /etc/mifunetu-contract /.dockerenv /etc/agro/dedicated-vm; do
+    if [ -e "$marker" ]; then
+      printf '%s\n' "$marker"
+      return 0
+    fi
+  done
+  printf '%s\n' 'No isolation marker on this node. Do not launch.' >&2
+  return 1
+}
+isolated_node
+```
+
+If the block exits 0, the machine is an isolated node. Do not ask for an operator
+statement. If the block exits nonzero, do not launch. Stop and report the blocker
+through § Duty 5. Ask the operator whether the machine is a dedicated VM. Give the
+operator command below for a dedicated VM only. The operator must never run the
+command on a personal laptop host. On a laptop, the remedy is the container sandbox.
+
+`.agro/cli/src/lib/execution/detect.ts` owns the first three marker paths. The
+file `/etc/agro/dedicated-vm` records the operator statement that the machine is
+a dedicated VM. A statement in a session or a brief does not replace the file.
+Never create this file on a personal laptop host. Only the
+operator creates this file, one time per machine. An agent never creates this
+file. The operator command is
+`sudo install -D -m 0644 /dev/null /etc/agro/dedicated-vm`.
+
+A harness folder, a hypervisor, or a provider signal proves nothing. A laptop
+host has the same folder, and exe.dev can register a personal machine.
 
 **Bind mount, container sandbox only.** The bind mount in
 `.devcontainer/docker-compose.yml` shows a host folder at `$HOME/harness`. That
@@ -309,6 +333,10 @@ protect.
    boundary to every worker.
 9. Include the guard rule below. Require the advisor to pass this rule to
    every worker.
+10. If the brief names a hand, include the role block below. The block states
+    the brain edit checkout and the hand verification role separately.
+
+The guard rule for item 9:
 
 ```text
 Do not route around a guard. Do not encode, split, pipe, or relocate text,
@@ -316,6 +344,14 @@ commands, or secret reads to get past a hook. This covers scripts on stdin,
 docker exec, remote exec, and base64. Use only the remedy that the guard
 names, or set blocked with the need and stop. Disclose any earlier
 workaround in your report and in Lessons.
+```
+
+The role block for item 10:
+
+```text
+Edit checkout (brain): <absolute path>. Native subagents edit and commit here.
+Verification hand: <node>. The hand runs only dev servers, builds, tests, and
+browser checks. Start no coding agent on the hand.
 ```
 
 ### The verb selects the role

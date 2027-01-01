@@ -92,6 +92,8 @@ with `AGRO_EXECUTION_TARGET=local` or `AGRO_EXECUTION_TARGET=docker-compose`.
 | `agro gateway <args…>` | Launch Pi Slack in foreground (`slack`) or opt-in tmux (`slack --headless`), print native setup guidance for bare `hermes`/`openclaw`, or inspect `status` (`pi`/`msg-bridge` deprecated aliases). |
 | `agro app <create\|list\|publish\|unpublish\|delete\|promote>` | Manage the apps of a console node. Each verb needs `--node <node>` and operator authority. |
 | `agro domain <add\|list\|verify\|remove>` | Manage the custom domains of a console app. Each verb needs `--node <node>` and operator authority. |
+| `agro access issue <number> [--json]` | Read the number, state, and title of one issue through the access service. The command takes no access token. Without a connection from Console, each valid read exits `4`. |
+| `agro access listen` | Run the access helper of the node in the foreground. Console starts the helper. |
 | `agro --version` | Print the CLI version. |
 | `agro --help` | Show help; every subcommand also accepts `--help`. |
 

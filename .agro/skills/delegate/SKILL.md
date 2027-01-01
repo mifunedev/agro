@@ -32,8 +32,13 @@ ownership and resets the block counter.
 Run `bash .agro/skills/delegate/scripts/next.sh` to print the current state.
 Do the next action of that state, then run the script again. The run stops
 only at `done`, `blocked`, or `none`. If an action needs live spend, set
-`blocked` in `prd.json` and ask the operator. To ask the operator a question
-during the run, set `blocked` in `prd.json` with the question as the reason.
+`blocked` in `prd.json` and ask the operator. Live spend means billed external
+node, infrastructure, or API spend, for example a cloud VM, a paid provider
+resource, or a billed external API. Tokens of native subagents on a
+subscription are not live spend. A USD estimate of those tokens is not live
+spend. Never set `blocked` to get USD approval for a replay on subscription
+subagents. To ask the operator a question during the run, set `blocked` in
+`prd.json` with the question as the reason.
 The Stop hook allows the stop at `blocked`.
 
 The tracker conversion turns the review step on by default: it writes
@@ -182,7 +187,39 @@ Write one record for each story before dispatch. Keep only these fields:
 | Model and reason | The requested model, or the provider default, and the reason |
 
 Run the baseline, the worker verification, and the acceptance commands directly
-in the execution directory.
+in the execution directory. Exception: when the task uses a hand, follow
+§ Brain and hand.
+
+## Brain and hand
+
+When the task uses a hand, do these steps for each story:
+
+1. Set the execution directory to the checkout or worktree on the brain. A
+   native subagent edits and commits there.
+2. If the story used a worktree, the advisor brings the commit onto the task
+   branch (§ Waves).
+3. The advisor, not the worker, pushes the task branch to `hand-<node>`. Follow
+   [Put a project on an existing node](../agro/references/node.md#put-a-project-on-an-existing-node).
+   Run the push with `git -C <task checkout>`. The task checkout is the checkout
+   or worktree that holds the task branch. The project path of that procedure
+   can push the wrong HEAD.
+   This push goes to the hand, not to `origin`, so the push rule of `next.sh`
+   does not apply.
+   If the push fails, stop and report. Never force the push. Never reset the
+   node.
+4. If the node does not have the task branch checked out, the advisor runs
+   `agro node exec <node> --project <owner>/<repo> -- git switch <branch>` with
+   the task branch. If the switch fails, stop and report.
+5. The advisor confirms that the node HEAD equals HEAD of the task checkout.
+6. If the project needs dependencies, the advisor first installs them on the
+   node with
+   `agro node exec <node> --project <owner>/<repo> -- <install command>`.
+   Then the advisor runs the dev server, the build, the tests, and the browser
+   checks with `agro node exec <node> --project <owner>/<repo> -- <command>`.
+7. If a check fails, repair the story on the brain (§ Repair).
+
+Never start a coding-agent worker on a hand, for example `claude -p` or a tmux
+worker wrapper.
 
 ## Waves
 
