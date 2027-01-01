@@ -7,7 +7,8 @@ Result of the negative tests: the archive check finds changed content, a changed
 file. At `37775735`, the check wrongly passed for four empty lists. Commit `e173012a` corrects the check,
 and the retest passes.
 
-Result for `scratch-r2`: the run stopped before lines 126-128, which the operator runs.
+Result for `scratch-r2`: steps 1 to 4 and the step 6 create command pass for the new host folder. The run
+stopped before the step 6 check, which the operator runs. Step 7 and the rollback have no run yet.
 
 The line ranges refer to `docs/node-migration.md` at commit `b7c682c8`, unless a row names another
 commit.
@@ -315,7 +316,69 @@ Page blocks at `37775735`:
 |---|---|---|---|
 | Setup, read the values | 64-71 | worker | pass, the host folder, an empty checkout, and the mount `/home/sandbox` |
 | 1, Host and tools, first block | 116-121 | worker | pass, no `STOP` line |
-| 1, Host and tools, second block | 126-128 | nobody | not run, waits for the operator |
+| 1, Host and tools, second block | 126-128 | operator | pass. Run by the operator on 2027-01-01, login bash shell in scratch-nhm-host, output: no variable |
+
+The operator runs lines 126-128 one time for each run, with no carry-over from `scratch-r1`.
+
+The next blocks ran at commit `e173012a`. The worker ran each block with an exit status in this table:
+
+| Step | Lines | Output | Exit status | Result |
+|---|---|---|---|---|
+| 1, Registry entry, first block | 135-142 | five values `true` | 0 | pass |
+| 1, Registry entry, second block | 147-150 | the image ID and `scratch-r2` | 0 | pass |
+| 1, Paths, first block | 156-167 | `no checkout` | 0 | pass |
+| 1, Paths, second block | 172-179 | none | 0 | pass |
+| 1, Paths, third block | 183-186 | none | 0 | pass |
+| 1, Mounts, first block | 192-194 | `bind  /home/sandbox` | 0 | pass |
+| 1, Mounts, second block | 206-208 | none | 0 | pass as written. See the findings. |
+| 1, Target, host folder | 220-226 | none | 0 | pass |
+| 1, Target, kept volume | 230-233 | | | skipped: the target is a host folder |
+| 1, Node name | 237-240 | none | 0 | pass |
+| 1, Existing node | 246-249 | none | 0 | pass |
+| 1, Owner | 255-258 | `1000 /src` | 0 | pass |
+| 1, Hidden files | 265-267 | | | skipped: no checkout |
+| 1, Git | 271-275 | none | 0 | pass |
+| 1, Free space | 285-289 | source 253772 KiB, available 940483060 KiB | 0 | pass |
+| 1, Memory budget | 297-307 | `2661` | 0 | pass for a node of 1 GiB |
+| 1, Settings | 321-323 | timezone UTC, no Docker socket, no SSH, no Hermes dashboard | 0 | pass |
+| 2, Command | 331-333 | `scratch-r2` | 0 | pass |
+| 2, Check | 337-339 | `exited` | 0 | pass |
+| 3, Folder and entry | 349-353 | none | 0 | pass |
+| 3, Entry checksums | 357-360 | none | 0 | pass |
+| 3, Entry check | 364-367 | `entry verified` | 0 | pass |
+| 3, Source content | 371-375 | 16367 lines | 0 | pass |
+| 3, Source meta | 379-384 | 20141 lines | 0 | pass |
+| 3, Archive | 388-391 | none | 0 | pass |
+| 3, Extraction | 395-398 | none | 0 | pass |
+| 3, Archive content | 402-406 | none | 0 | pass |
+| 3, Archive meta | 408-412 | none | 0 | pass |
+| 3, Archive check | 416-420 | `archive verified` | 0 | pass |
+| 3, Temporary volume | 425-427 | `scratch-r2-archive-check` | 0 | pass |
+| 4, Host folder | 438-442 | none | 0 | pass, after `archive verified` |
+| 4, Kept volume, all blocks | 454-457, 461-464, 469-475, 477-480, 486-490, and 492-494 | | | skipped: the target is a host folder |
+| 4, Target content | 502-506 | none | 0 | pass |
+| 4, Target meta | 508-512 | none | 0 | pass |
+| 4, Target check | 516-519 | `target verified` | 0 | pass |
+| 5, all blocks | 534-536 and 540-542 | | | skipped: the target is a host folder |
+| 6, Command | 553-555 | see below | 0 | pass |
+| 6, Update | 560-562 | | | skipped: step 1 found no `agro` in the home |
+| 6, Check | 566-570 | | | not run, waits for the operator |
+
+Deviation: the worker added `--cpus 1 --memory 1g` to the step 6 command. The page permits these options.
+The command printed:
+
+```text
+name: scratch-r2-n
+status: running
+size: 1c/1g
+ssh host: -
+home folder: /tmp/scratch-nhm/run2/.agro/nodes/scratch-r2-n
+```
+
+After step 4 and before step 6, the worker read the markers in the source home and in the target. Each of
+the seven marker files has the SHA-256 of the marker table in both folders. In the target, the three
+symlinks have the targets of the table, the hard link pair has the link count 2, `private` has the mode 700,
+and `exe` has the mode 755.
 
 ## Commands outside the page
 
@@ -346,6 +409,8 @@ Page blocks at `37775735`:
     `ls`, `id`, and `docker inspect --format` read the state.
 13. For the retest, two `cp` commands replaced the archive lists in `scratch-neg`. `ls` read the file sizes
     in `scratch-neg2`.
+14. For `scratch-r2`, three `docker run` commands with `find` read the markers in the source home and in
+    the target, with read-only mounts. `docker ps` and `docker volume ls` read the state.
 
 ## Findings
 
@@ -358,12 +423,18 @@ Page blocks at `37775735`:
   volume, step 5 removes that container, so step 6 has more memory than the block prints.
 - Step 7 found no difference. This run thus used no row of the table of permitted differences.
 - Before commit `e173012a`, the archive check passed for four empty lists. See test e and the retest.
+- For `scratch-r2`, lines 206-208 printed no name, although `scratch-r2` mounts the home folder. On this
+  Docker host, the filter thus cannot find another container that uses a home in a host folder. The page asks
+  the operator for a confirmation only for a checkout. The worker made this home folder for `scratch-r2` only.
 
 ## State after the stop
 
 - The container `scratch-r1` exists, with the status `exited`. The node `scratch-r1-n` does not exist.
-- The container `scratch-r2` runs, with the network `scratch-r2_default`. The node `scratch-r2-n` and its
-  folder do not exist.
+- The container `scratch-r2` exists, with the status `exited`. Its network, its registry entry, and its home
+  folder stay.
+- The node `scratch-r2-n` runs with the home folder `/tmp/scratch-nhm/run2/.agro/nodes/scratch-r2-n`.
+- The backup folder of `scratch-r2` holds the verified archive, the lists, and a copy of the registry entry.
+  The volume `scratch-r2-archive-check` does not exist.
 - The folders `scratch-neg` and `scratch-neg2` stay in `/tmp/scratch-nhm/run2/agro-migration`. The folder
   `scratch-neg` holds a copy of the archive. The test volume does not exist.
 - The volume `scratch-r1_workspace` holds each old file, the copy of the checkout, and the added test
