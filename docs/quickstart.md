@@ -96,7 +96,10 @@ The sandbox now works. The next sections are optional.
 Local sandbox use needs no GitHub account. A push, a new repository, and a pull
 request need one. Provider login does not give repository access.
 
-Do these steps in a Herdr pane, in this order:
+If Console connects this computer to GitHub, do not run the commands below. Follow
+[A computer that Console connects](./integrations/github.md#a-computer-that-console-connects).
+
+On each other computer, do these steps in a Herdr pane, in this order:
 
 1. Run `gh auth login`.
 2. Run `gh auth setup-git`.

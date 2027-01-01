@@ -24,8 +24,12 @@ while [ $# -gt 0 ]; do
 done
 
 if [ -z "$owner" ]; then
-  owner="$(gh api user --jq .login 2>&1)" || fail "gh api user failed: $owner"
-  [ -n "$owner" ] || fail "gh api user returned no login"
+  owner="$(gh api user --jq .login 2>/dev/null)" || owner=""
+  if [ -z "$owner" ]; then
+    owner="$(gh repo view --json owner --jq .owner.login 2>/dev/null)" || owner=""
+    [ -n "$owner" ] || fail "gh api user and gh repo view gave no login; pass --owner <login>"
+    echo "resolve-repo.sh: the owner $owner comes from the current repository; --owner <login> overrides it" >&2
+  fi
 fi
 
 commit_state() {

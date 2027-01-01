@@ -1,95 +1,70 @@
-import { ACCESS_VERBS, isHelpFlag, isOneOf } from "../command-table.js";
+import { parseArgs } from "node:util";
+import { ACCESS_VERBS, isHelpFlag, isOneOf, type ParseResult } from "../command-table.js";
 import {
   ACCESS_PORT,
   AccessHelperError,
-  localAccessChannel,
+  GIT_PORT,
   startAccessHelper,
   type AccessHelper,
   type AccessHelperOptions,
 } from "../lib/access-channel.js";
 import {
-  issueReadRequest,
-  MAX_ISSUE_NUMBER,
-  NoAccessChannelError,
-  parseIssueNumber,
-  parseIssueReadAnswer,
-  type AccessChannel,
-  type AccessIssue,
-} from "../lib/access-schema.js";
+  AccessSetupError,
+  isGithubAccount,
+  proxyExceptions,
+  readAccessStatus,
+  removeAccess,
+  REVOKE_ADVICE,
+  setUpAccess,
+  type AccessStatus,
+} from "../lib/access-setup.js";
 import type { ConsoleIO } from "../lib/console-api.js";
 import { PROCESS_IO } from "../lib/console-noun-args.js";
 
 export interface AccessDeps {
-  channel: AccessChannel;
   startHelper: (options: AccessHelperOptions) => Promise<AccessHelper>;
   signals: Pick<NodeJS.EventEmitter, "on" | "off">;
+  env: NodeJS.ProcessEnv;
 }
 
-const EXIT_NOT_STARTED = 1;
+type SetupArgs = { remove: true } | { remove: false; account: string; clearLogins: boolean };
+
+const EXIT_FAILED = 1;
 const EXIT_INVALID = 2;
-const EXIT_DENIED = 3;
-const EXIT_UNAVAILABLE = 4;
 const STOP_SIGNALS = ["SIGTERM", "SIGINT"] as const;
 
-const DEFAULT_DEPS: AccessDeps = {
-  channel: localAccessChannel(),
-  startHelper: startAccessHelper,
-  signals: process,
-};
+const DEFAULT_DEPS: AccessDeps = { startHelper: startAccessHelper, signals: process, env: process.env };
 
 function accessHelp(bin: string): string {
   return `Usage:
-  ${bin} access issue <number> [--json]
+  ${bin} access setup --account <account> [--clear-logins]
+  ${bin} access setup --remove
+  ${bin} access status [--json]
   ${bin} access listen
 
-\`issue\` reads the number, the state, and the title of one issue. <number> is
-an integer from 1 to ${MAX_ISSUE_NUMBER}. The access service selects the
-repository. The command takes no repository, URL, or access token.
-\`--json\` prints one JSON object with number, title, and state.
+\`setup\` connects git and gh on this node to the access helper. The node needs
+no GitHub token. <account> is the GitHub user or organization that owns the
+repositories. If a GitHub login exists, the command changes nothing and prints
+where the login is.
+  --clear-logins  remove the github.com logins of gh and git, then continue
+  --remove        remove the settings that \`setup\` wrote
+
+\`status\` shows if the helper runs, if Console is connected, and if git and gh
+are set up. --json prints one object.
 
 \`listen\` runs the access helper in the foreground until SIGTERM or SIGINT.
 Console starts the helper on a node and connects to 127.0.0.1:${ACCESS_PORT}.
-\`issue\` reaches the helper through \${AGRO_HOME:-~/.agro}/run/access.sock.
+The helper sends the requests of git and gh through that connection:
+  git  the HTTP proxy 127.0.0.1:${GIT_PORT}, only for http://github.com/
+  gh   the socket \${AGRO_HOME:-~/.agro}/run/access.sock
+The helper removes each access token from a request. Without a connection
+from Console, git and gh get status 503.
 
-Exit status of \`issue\`:
-  0  the issue is on stdout
-  ${EXIT_INVALID}  the input is invalid, and no request was sent
-  ${EXIT_DENIED}  the access service denied the read
-  ${EXIT_UNAVAILABLE}  the node has no access channel, the access service is unavailable,
-     or its answer is invalid
-
-Exit status of \`listen\`:
-  0  a signal stopped the helper
-  ${EXIT_NOT_STARTED}  the helper did not start
+Exit status:
+  0  success; for \`status\`, all four parts are ready
+  ${EXIT_FAILED}  the command failed or refused, or a part is not ready
   ${EXIT_INVALID}  the input is invalid
 `;
-}
-
-type Parsed = { ok: true; number: number; json: boolean } | { ok: false; error: string };
-
-function parseIssueArgs(tokens: string[]): Parsed {
-  const flags = tokens.filter((token) => token.startsWith("-"));
-  const operands = tokens.filter((token) => !token.startsWith("-"));
-  if (flags.some((flag) => flag !== "--json")) return { ok: false, error: "unknown flag; only --json is valid" };
-  if (flags.length > 1) return { ok: false, error: "--json given twice" };
-  if (operands.length === 0) return { ok: false, error: "<number> is required" };
-  if (operands.length > 1) return { ok: false, error: "unexpected argument; give one issue number" };
-  const number = parseIssueNumber(operands[0]);
-  if (number === undefined) {
-    return { ok: false, error: `<number> must be an integer from 1 to ${MAX_ISSUE_NUMBER}` };
-  }
-  return { ok: true, number, json: flags.length === 1 };
-}
-
-function escapeControls(text: string): string {
-  return text.replace(
-    /[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/gu,
-    (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
-  );
-}
-
-function render({ number, title, state }: AccessIssue, json: boolean): string {
-  return escapeControls(json ? JSON.stringify({ number, title, state }) : `${number} ${state} ${title}`);
 }
 
 async function runHelper({ startHelper, signals }: AccessDeps, log: (line: string) => void): Promise<void> {
@@ -105,6 +80,50 @@ async function runHelper({ startHelper, signals }: AccessDeps, log: (line: strin
   } finally {
     for (const signal of STOP_SIGNALS) signals.off(signal, stop);
   }
+}
+
+function parseSetupArgs(args: string[]): ParseResult<SetupArgs> {
+  const usage = { ok: false, error: "expected --account <account> [--clear-logins], or --remove" } as const;
+  try {
+    const { values } = parseArgs({
+      args,
+      options: { account: { type: "string" }, "clear-logins": { type: "boolean" }, remove: { type: "boolean" } },
+    });
+    const { account, remove, "clear-logins": clearLogins = false } = values;
+    if (remove) return account === undefined && !clearLogins ? { ok: true, args: { remove } } : usage;
+    if (account === undefined) return usage;
+    if (!isGithubAccount(account)) return { ok: false, error: "--account needs the name of a GitHub account" };
+    return { ok: true, args: { remove: false, account, clearLogins } };
+  } catch {
+    return usage;
+  }
+}
+
+function runSetup(args: SetupArgs, env: NodeJS.ProcessEnv): string[] {
+  if (args.remove) {
+    return [removeAccess(env) ? "removed the settings of git and gh" : "nothing to remove"];
+  }
+  const { changed, clearedLogin, disabledHelpers } = setUpAccess(env, args.account, args.clearLogins);
+  return [
+    ...(clearedLogin ? [`removed the GitHub login. ${REVOKE_ADVICE}`] : []),
+    ...disabledHelpers.map((helper) => `kept ${helper} for other hosts; git does not use it for github.com`),
+    `git and gh ${changed ? "now" : "already"} use Console for the account ${args.account}`,
+  ];
+}
+
+function statusText(status: AccessStatus, exceptions: string[], bin: string): string {
+  const { helper, connector, git, gh, account } = status;
+  const setup = `not set up; run \`${bin} access setup --account ${account ?? "<account>"}\``;
+  const gitProblem =
+    exceptions.length > 0 ? `not set up; remove the entry for github.com from ${exceptions.join(" and ")}` : setup;
+  const rows = [
+    ["helper", helper ? "running" : `not running; connect this computer in Console, or run \`${bin} access listen\``],
+    ["connector", connector ? "live" : `not live; connect this computer in Console, then run \`${bin} access status\``],
+    ["git", git ? "set up" : gitProblem],
+    ["gh", gh ? "set up" : setup],
+    ["account", account ?? "-"],
+  ];
+  return rows.map(([name, text]) => `${name.padEnd(11)}${text}\n`).join("");
 }
 
 export async function runAccess(
@@ -133,34 +152,28 @@ export async function runAccess(
   }
 
   const prefix = `${bin} access ${verb}`;
-  if (verb === "listen") {
-    if (rest.length > 0) return fail(prefix, "the command takes no argument", EXIT_INVALID);
-    try {
-      await runHelper(deps, (line) => io.stdout(`${prefix}: ${line}\n`));
-      return 0;
-    } catch (error) {
-      if (error instanceof AccessHelperError) return fail(prefix, error.message, EXIT_NOT_STARTED);
-      throw error;
-    }
-  }
-
-  const parsed = parseIssueArgs(rest);
-  if (!parsed.ok) return fail(prefix, parsed.error, EXIT_INVALID);
-
-  const request = issueReadRequest(parsed.number);
-  let answer: unknown;
+  const print = (line: string): void => io.stdout(`${prefix}: ${line}\n`);
   try {
-    answer = await deps.channel(request);
+    if (verb === "setup") {
+      const parsed = parseSetupArgs(rest);
+      if (!parsed.ok) return fail(prefix, parsed.error, EXIT_INVALID);
+      for (const line of runSetup(parsed.args, deps.env)) print(line);
+      return 0;
+    }
+    if (verb === "status") {
+      const json = rest[0] === "--json";
+      if (rest.length > (json ? 1 : 0)) return fail(prefix, "the command takes only --json", EXIT_INVALID);
+      const status = await readAccessStatus(deps.env);
+      io.stdout(json ? `${JSON.stringify(status)}\n` : statusText(status, proxyExceptions(deps.env), bin));
+      return status.helper && status.connector && status.git && status.gh ? 0 : EXIT_FAILED;
+    }
+    if (rest.length > 0) return fail(prefix, "the command takes no argument", EXIT_INVALID);
+    await runHelper(deps, print);
+    return 0;
   } catch (error) {
-    const problem = error instanceof NoAccessChannelError ? "this node has no access channel" : "the access service is unavailable";
-    return fail(prefix, problem, EXIT_UNAVAILABLE);
+    if (error instanceof AccessHelperError || error instanceof AccessSetupError) {
+      return fail(prefix, error.message, EXIT_FAILED);
+    }
+    throw error;
   }
-  const result = parseIssueReadAnswer(answer, parsed.number);
-  if (!result.ok) {
-    return result.error === "denied"
-      ? fail(prefix, "the access service denied the read", EXIT_DENIED)
-      : fail(prefix, "the access service is unavailable", EXIT_UNAVAILABLE);
-  }
-  io.stdout(`${render(result.issue, parsed.json)}\n`);
-  return 0;
 }

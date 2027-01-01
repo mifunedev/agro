@@ -61,7 +61,12 @@ esac
 
 gh_status="$status_x"
 gh_detail="not authenticated — run: gh auth login"
-if _agro_has_binary gh && gh auth status -h github.com >/dev/null 2>&1; then
+if _agro_has_binary gh && [ -z "${GH_TOKEN:-}${GITHUB_TOKEN:-}" ] \
+  && grep -qE '^[[:space:]]*oauth_token: agro-broker-placeholder[[:space:]]*$' \
+    "${GH_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/gh}/hosts.yml" 2>/dev/null; then
+  gh_status="$status_ok"
+  gh_detail="connected through Console"
+elif _agro_has_binary gh && gh auth status -h github.com >/dev/null 2>&1; then
   gh_user=$(gh api user --jq .login 2>/dev/null)
   if [ -n "$gh_user" ]; then
     gh_status="$status_ok"

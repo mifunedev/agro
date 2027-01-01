@@ -68,7 +68,12 @@ function resolveTool(name: string): string {
   return found;
 }
 
-function renderBanner(shell: string[], pid1Comm = "docker-init"): string {
+interface GhFixture {
+  storedToken: string;
+  env?: Record<string, string>;
+}
+
+function renderBanner(shell: string[], pid1Comm = "docker-init", gh?: GhFixture): string {
   const root = mkdtempSync(path.join(tmpdir(), "agro-banner-"));
   try {
     const home = path.join(root, "home");
@@ -81,6 +86,17 @@ function renderBanner(shell: string[], pid1Comm = "docker-init"): string {
     const claude = path.join(stubs, "claude");
     writeFileSync(claude, "#!/bin/sh\nexit 0\n");
     chmodSync(claude, 0o755);
+    const ghCalls = path.join(root, "gh-calls");
+    writeFileSync(ghCalls, "");
+    if (gh) {
+      const ghStub = path.join(stubs, "gh");
+      writeFileSync(
+        ghStub,
+        `#!/bin/sh\necho "$*" >> ${JSON.stringify(ghCalls)}\n[ "$1" = api ] && echo octo\nexit 0\n`,
+      );
+      chmodSync(ghStub, 0o755);
+      writeFileSync(path.join(root, "hosts.yml"), `github.com:\n    oauth_token: ${gh.storedToken}\n`);
+    }
     const script = [
       "alias claude='claude --dangerously-skip-permissions'",
       "alias codex='codex --dangerously-bypass-approvals-and-sandbox'",
@@ -98,10 +114,12 @@ function renderBanner(shell: string[], pid1Comm = "docker-init"): string {
         SANDBOX_NAME: "banner-test",
         TZ: "UTC",
         AGRO_PID1_COMM_FILE: pid1CommFile,
+        GH_CONFIG_DIR: root,
+        ...gh?.env,
       },
     });
     expect(result.status, result.stderr).toBe(0);
-    return result.stdout;
+    return `${result.stdout}${readFileSync(ghCalls, "utf-8").replace(/^(?=.)/gm, "gh call: ")}`;
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -136,6 +154,24 @@ describe.each(shells)("interactive %s banner harness detection", (_name, shell) 
 
   it("reports a harness without a binary as not installed", () => {
     expect(onboardingLine(output, "pi")).toBe("[✗] pi not installed — run: agro harness install pi");
+  });
+
+  it("reports the Console placeholder without a gh call", () => {
+    const placeholder = "agro-broker-placeholder";
+    const connected = renderBanner(shell, "docker-init", { storedToken: placeholder });
+    expect(onboardingLine(connected, "gh")).toBe("[✓] gh connected through Console");
+    expect(connected).not.toContain("gh call:");
+    expect(connected).not.toContain(placeholder);
+  });
+
+  it.each([
+    ["a personal login", { storedToken: "fake-personal" }],
+    ["GH_TOKEN over the placeholder", { storedToken: "agro-broker-placeholder", env: { GH_TOKEN: "fake" } }],
+    ["GITHUB_TOKEN over the placeholder", { storedToken: "agro-broker-placeholder", env: { GITHUB_TOKEN: "fake" } }],
+  ])("reports the gh user for %s", (_case, gh) => {
+    const personal = renderBanner(shell, "docker-init", gh);
+    expect(onboardingLine(personal, "gh")).toBe("[✓] gh authenticated as octo");
+    expect(personal).toContain("gh call: auth status -h github.com\n");
   });
 
   it("lists only commands with a binary and the host recovery log command under Compose init", () => {
