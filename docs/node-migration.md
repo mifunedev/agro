@@ -30,7 +30,8 @@ The operator selects one target:
    [operator work](#operator-work-after-acceptance).
 4. The backup holds logins and keys. Do not print a file of the sandbox, a `.env`
    file, or a full list from the backup. Do not run `docker inspect` without `--format`,
-   and do not run `compose config` without the filter in step 4.
+   and do not run `compose config` without the filter in step 4. Without `--log-driver none`,
+   Docker copies the output of a `docker run`, which holds logins, to its container log.
 5. Until the operator accepts the result, run no `agro node destroy <name>` for the
    old name. For a registry entry, that command runs `down -v` and deletes the home
    volume and the entry.
@@ -117,7 +118,7 @@ no file. If that check fails, stop and report the failure to the operator.
 command -v jq docker agro
 [ ! -e /etc/agro/sandbox ] || echo "STOP: this is a sandbox"
 [ ! -e /etc/mifunetu-contract ] || echo "STOP: this is a node"
-agro node --help | grep -e --allow-host-home || echo "STOP: agro is too old for a host folder"
+agro node --help | grep -e --allow-host-home || echo "STOP: the CLI is too old for a host folder"
 ```
 
 **Check:** The block prints three paths, then one or more lines with `--allow-host-home`, and no
@@ -256,7 +257,7 @@ docker ps -a --filter "name=^/$NEW\$" --format '{{.Names}}'
 ### Owner and git
 
 ```bash
-docker run --rm --network none --user 0 -v "$HOME_SOURCE:/src:ro" ${CHECKOUT:+-v "$CHECKOUT:/src/harness:ro"} \
+docker run --rm --log-driver none --network none --user 0 -v "$HOME_SOURCE:/src:ro" ${CHECKOUT:+-v "$CHECKOUT:/src/harness:ro"} \
   --entrypoint stat "$IMAGE" -c '%u %n' /src ${CHECKOUT:+/src/harness}
 ```
 
@@ -266,19 +267,20 @@ the sandbox did. One archive and one list thus hold both.
 If `CHECKOUT` is not empty, look for files that the checkout hides:
 
 ```bash
-docker run --rm --network none --user 0 -v "$HOME_SOURCE:/src:ro" --entrypoint ls "$IMAGE" -A /src/harness
+docker run --rm --log-driver none --network none --user 0 -v "$HOME_SOURCE:/src:ro" --entrypoint ls "$IMAGE" -A /src/harness
 ```
 
 **Check:** The block prints nothing.
 
 ```bash
-docker run --rm --network none --user 0 -v "$HOME_SOURCE:/src:ro" ${CHECKOUT:+-v "$CHECKOUT:/src/harness:ro"} \
+docker run --rm --log-driver none --network none --user 0 -v "$HOME_SOURCE:/src:ro" ${CHECKOUT:+-v "$CHECKOUT:/src/harness:ro"} \
   --entrypoint find "$IMAGE" /src -maxdepth 5 -path /src/harness/.git -type f -print \
   -o -path /src/harness/.git/objects/info/alternates -size +0 -print -o -path /src/.local/bin/agro -print
 ```
 
-**Check:** The block prints nothing, or only `/src/.local/bin/agro`. In that case the home has its
-own `agro`, and step 6 has one more command. These lines are stop conditions:
+**Check:** The block prints nothing, or only `/src/.local/bin/agro`. If the block prints
+`/src/.local/bin/agro`, the home has its own `agro`, and step 6 has one more command.
+These lines are stop conditions:
 
 - `/src/harness/.git`: the harness folder is a linked git worktree.
 - `/src/harness/.git/objects/info/alternates`: the repository borrows objects from another path.
@@ -286,7 +288,7 @@ own `agro`, and step 6 has one more command. These lines are stop conditions:
 ### Free space and settings
 
 ```bash
-docker run --rm --network none --user 0 -v "$HOME_SOURCE:/src:ro" ${CHECKOUT:+-v "$CHECKOUT:/src/harness:ro"} \
+docker run --rm --log-driver none --network none --user 0 -v "$HOME_SOURCE:/src:ro" ${CHECKOUT:+-v "$CHECKOUT:/src/harness:ro"} \
   --entrypoint du "$IMAGE" -sk /src
 df -Pk "$HOME"
 ```
@@ -358,21 +360,21 @@ cp -a "$ENTRY" "$BACKUP/entry"
 List the checksum of each file of the entry:
 
 ```bash
-(umask 077 && docker run --rm --network none --user 0 -v "$ENTRY:/src:ro" -w /src --entrypoint find "$IMAGE" \
+(umask 077 && docker run --rm --log-driver none --network none --user 0 -v "$ENTRY:/src:ro" -w /src --entrypoint find "$IMAGE" \
   . -type f -exec sha256sum {} + > "$BACKUP/entry.sha256")
 ```
 
 **Check:** The copy has the same checksums, and the block prints `entry verified`:
 
 ```bash
-docker run --rm -i --network none --user 0 -v "$BACKUP/entry:/src:ro" -w /src --entrypoint sha256sum "$IMAGE" \
+docker run --rm -i --log-driver none --network none --user 0 -v "$BACKUP/entry:/src:ro" -w /src --entrypoint sha256sum "$IMAGE" \
   --check --strict --quiet < "$BACKUP/entry.sha256" && echo "entry verified"
 ```
 
 **Command:** Make two lists of the source. `source.content` lists the checksum of each file:
 
 ```bash
-(umask 077 && docker run --rm --network none --user 0 -v "$HOME_SOURCE:/src:ro" ${CHECKOUT:+-v "$CHECKOUT:/src/harness:ro"} \
+(umask 077 && docker run --rm --log-driver none --network none --user 0 -v "$HOME_SOURCE:/src:ro" ${CHECKOUT:+-v "$CHECKOUT:/src/harness:ro"} \
   -w /src --entrypoint find "$IMAGE" . -type f -exec sha256sum {} + > "$BACKUP/source.content") &&
 LC_ALL=C sort -o "$BACKUP/source.content" "$BACKUP/source.content" && wc -l "$BACKUP/source.content"
 ```
@@ -380,7 +382,7 @@ LC_ALL=C sort -o "$BACKUP/source.content" "$BACKUP/source.content" && wc -l "$BA
 `source.meta` lists each type, mode, owner, group, hard link count, and symlink target:
 
 ```bash
-(umask 077 && docker run --rm --network none --user 0 -v "$HOME_SOURCE:/src:ro" ${CHECKOUT:+-v "$CHECKOUT:/src/harness:ro"} \
+(umask 077 && docker run --rm --log-driver none --network none --user 0 -v "$HOME_SOURCE:/src:ro" ${CHECKOUT:+-v "$CHECKOUT:/src/harness:ro"} \
   -w /src --entrypoint find "$IMAGE" . -type d -printf '%y %m %U:%G %p\n' \
   -o ! -type s -printf '%y %m %U:%G links=%n %p -> %l\n' > "$BACKUP/source.meta") &&
 LC_ALL=C sort -o "$BACKUP/source.meta" "$BACKUP/source.meta" && wc -l "$BACKUP/source.meta"
@@ -389,27 +391,27 @@ LC_ALL=C sort -o "$BACKUP/source.meta" "$BACKUP/source.meta" && wc -l "$BACKUP/s
 Make the archive. `tar` skips each socket and prints `socket ignored`:
 
 ```bash
-(umask 077 && docker run --rm --network none --user 0 -v "$HOME_SOURCE:/src:ro" ${CHECKOUT:+-v "$CHECKOUT:/src/harness:ro"} \
+(umask 077 && docker run --rm --log-driver none --network none --user 0 -v "$HOME_SOURCE:/src:ro" ${CHECKOUT:+-v "$CHECKOUT:/src/harness:ro"} \
   --entrypoint tar "$IMAGE" --numeric-owner -cf - -C /src . > "$BACKUP/home.tar")
 ```
 
 Extract the archive into the new temporary volume `<name>-archive-check`:
 
 ```bash
-docker run --rm -i --network none --user 0 -v "$CHECK_VOLUME:/to" --entrypoint tar "$IMAGE" \
+docker run --rm -i --log-driver none --network none --user 0 -v "$CHECK_VOLUME:/to" --entrypoint tar "$IMAGE" \
   -xpf - --numeric-owner -C /to < "$BACKUP/home.tar"
 ```
 
 Make the same two lists of the extracted files:
 
 ```bash
-(umask 077 && docker run --rm --network none --user 0 -v "$CHECK_VOLUME:/src:ro" -w /src --entrypoint find "$IMAGE" \
+(umask 077 && docker run --rm --log-driver none --network none --user 0 -v "$CHECK_VOLUME:/src:ro" -w /src --entrypoint find "$IMAGE" \
   . -type f -exec sha256sum {} + > "$BACKUP/archive.content") &&
 LC_ALL=C sort -o "$BACKUP/archive.content" "$BACKUP/archive.content"
 ```
 
 ```bash
-(umask 077 && docker run --rm --network none --user 0 -v "$CHECK_VOLUME:/src:ro" -w /src --entrypoint find "$IMAGE" \
+(umask 077 && docker run --rm --log-driver none --network none --user 0 -v "$CHECK_VOLUME:/src:ro" -w /src --entrypoint find "$IMAGE" \
   . -type d -printf '%y %m %U:%G %p\n' -o ! -type s -printf '%y %m %U:%G links=%n %p -> %l\n' > "$BACKUP/archive.meta") &&
 LC_ALL=C sort -o "$BACKUP/archive.meta" "$BACKUP/archive.meta"
 ```
@@ -439,8 +441,8 @@ temporary volume also stays for the operator.
 **Command:** Extract the archive into the new folder:
 
 ```bash
-mkdir -p "$TARGET" &&
-docker run --rm -i --network none --user 0 -v "$TARGET:/to" --entrypoint tar "$IMAGE" \
+(umask 077 && mkdir -p "$TARGET") &&
+docker run --rm -i --log-driver none --network none --user 0 -v "$TARGET:/to" --entrypoint tar "$IMAGE" \
   -xpf - --numeric-owner -C /to < "$BACKUP/home.tar"
 ```
 
@@ -462,7 +464,7 @@ tar -tf "$BACKUP/container.tar" >/dev/null && echo "container saved"
 If `CHECKOUT` is not empty, copy the checkout into the empty `harness` folder of the volume:
 
 ```bash
-docker run --rm -i --network none --user 0 -v "$TARGET:/to" --entrypoint tar "$IMAGE" \
+docker run --rm -i --log-driver none --network none --user 0 -v "$TARGET:/to" --entrypoint tar "$IMAGE" \
   -xpf - --numeric-owner -C /to ./harness < "$BACKUP/home.tar"
 ```
 
@@ -483,7 +485,7 @@ jq -n --arg source "$CHECKOUT" --arg target "$OLD_HOME/harness" '{services: {san
 ```
 
 **Check:** The first block prints the image, and one line for each mount in the output of the second
-block. For a home in a volume, the source in the home line is `workspace`, the Compose key of the
+block. The source in the home line is `workspace`, the Compose key of the
 volume `<sandbox>_workspace`. The filter hides each secret:
 
 ```bash
@@ -503,13 +505,13 @@ docker inspect --format '{{range .Mounts}}{{println .Destination}}{{end}}' "$NAM
 These blocks write only to the backup folder:
 
 ```bash
-(umask 077 && docker run --rm --network none --user 0 -v "$TARGET:/src:ro" -w /src --entrypoint find "$IMAGE" \
+(umask 077 && docker run --rm --log-driver none --network none --user 0 -v "$TARGET:/src:ro" -w /src --entrypoint find "$IMAGE" \
   . -type f -exec sha256sum {} + > "$BACKUP/target.content") &&
 LC_ALL=C sort -o "$BACKUP/target.content" "$BACKUP/target.content"
 ```
 
 ```bash
-(umask 077 && docker run --rm --network none --user 0 -v "$TARGET:/src:ro" -w /src --entrypoint find "$IMAGE" \
+(umask 077 && docker run --rm --log-driver none --network none --user 0 -v "$TARGET:/src:ro" -w /src --entrypoint find "$IMAGE" \
   . -type d -printf '%y %m %U:%G %p\n' -o ! -type s -printf '%y %m %U:%G links=%n %p -> %l\n' > "$BACKUP/target.meta") &&
 LC_ALL=C sort -o "$BACKUP/target.meta" "$BACKUP/target.meta"
 ```
@@ -549,7 +551,7 @@ docker volume inspect --format '{{.Name}}' "$TARGET" && [ ! -e "$ENTRY" ]
 ## Step 6: Create the node
 
 Give the full `--volume` value. Without `--volume`, `create` refuses a non-empty default
-folder. Add `--cpus <n>` and `--memory <N>g` to set the size.
+folder. If step 1 selected a smaller size, add `--memory <N>g`.
 
 **Command:**
 
@@ -611,13 +613,13 @@ This step writes only to the backup folder.
 deletes a file during the read, run the block again:
 
 ```bash
-(umask 077 && docker run --rm --network none --user 0 -v "$TARGET:/src:ro" -w /src --entrypoint find "$IMAGE" \
+(umask 077 && docker run --rm --log-driver none --network none --user 0 -v "$TARGET:/src:ro" -w /src --entrypoint find "$IMAGE" \
   . -type f -exec sha256sum {} + > "$BACKUP/after.content") &&
 LC_ALL=C sort -o "$BACKUP/after.content" "$BACKUP/after.content"
 ```
 
 ```bash
-(umask 077 && docker run --rm --network none --user 0 -v "$TARGET:/src:ro" -w /src --entrypoint find "$IMAGE" \
+(umask 077 && docker run --rm --log-driver none --network none --user 0 -v "$TARGET:/src:ro" -w /src --entrypoint find "$IMAGE" \
   . -type d -printf '%y %m %U:%G %p\n' -o ! -type s -printf '%y %m %U:%G links=%n %p -> %l\n' > "$BACKUP/after.meta") &&
 LC_ALL=C sort -o "$BACKUP/after.meta" "$BACKUP/after.meta"
 ```
@@ -653,13 +655,13 @@ sed -E 's/ -> .*//; s/^[^.]*(\.\/[^/]*(\/[^/]*)?).*$/\1/' "$BACKUP/new.content" 
 For a host folder, also list the old home and the old checkout again:
 
 ```bash
-(umask 077 && docker run --rm --network none --user 0 -v "$HOME_SOURCE:/src:ro" ${CHECKOUT:+-v "$CHECKOUT:/src/harness:ro"} \
+(umask 077 && docker run --rm --log-driver none --network none --user 0 -v "$HOME_SOURCE:/src:ro" ${CHECKOUT:+-v "$CHECKOUT:/src/harness:ro"} \
   -w /src --entrypoint find "$IMAGE" . -type f -exec sha256sum {} + > "$BACKUP/source-after.content") &&
 LC_ALL=C sort -o "$BACKUP/source-after.content" "$BACKUP/source-after.content"
 ```
 
 ```bash
-(umask 077 && docker run --rm --network none --user 0 -v "$HOME_SOURCE:/src:ro" ${CHECKOUT:+-v "$CHECKOUT:/src/harness:ro"} \
+(umask 077 && docker run --rm --log-driver none --network none --user 0 -v "$HOME_SOURCE:/src:ro" ${CHECKOUT:+-v "$CHECKOUT:/src/harness:ro"} \
   -w /src --entrypoint find "$IMAGE" . -type d -printf '%y %m %U:%G %p\n' \
   -o ! -type s -printf '%y %m %U:%G links=%n %p -> %l\n' > "$BACKUP/source-after.meta") &&
 LC_ALL=C sort -o "$BACKUP/source-after.meta" "$BACKUP/source-after.meta"
@@ -708,7 +710,7 @@ Use the setup block with the values from step 1. `$BACKUP/image` holds the image
 2. Save the current state.
 
    ```bash
-   (umask 077 && docker run --rm --network none --user 0 -v "$TARGET:/src:ro" --entrypoint tar "$IMAGE" \
+   (umask 077 && docker run --rm --log-driver none --network none --user 0 -v "$TARGET:/src:ro" --entrypoint tar "$IMAGE" \
      --numeric-owner -cf - -C /src . > "$BACKUP/node-home.tar")
    ```
 
@@ -723,20 +725,20 @@ Use the setup block with the values from step 1. `$BACKUP/image` holds the image
 3. Restore the volume.
 
    ```bash
-   docker run --rm -i --network none --user 0 -v "$TARGET:/to" --entrypoint tar "$IMAGE" \
+   docker run --rm -i --log-driver none --network none --user 0 -v "$TARGET:/to" --entrypoint tar "$IMAGE" \
      -xpf - --numeric-owner -C /to < "$BACKUP/home.tar"
    ```
 
    List the restored files:
 
    ```bash
-   (umask 077 && docker run --rm --network none --user 0 -v "$TARGET:/src:ro" -w /src --entrypoint find "$IMAGE" \
+   (umask 077 && docker run --rm --log-driver none --network none --user 0 -v "$TARGET:/src:ro" -w /src --entrypoint find "$IMAGE" \
      . -type f -exec sha256sum {} + > "$BACKUP/restored.content") &&
    LC_ALL=C sort -o "$BACKUP/restored.content" "$BACKUP/restored.content"
    ```
 
    ```bash
-   (umask 077 && docker run --rm --network none --user 0 -v "$TARGET:/src:ro" -w /src --entrypoint find "$IMAGE" \
+   (umask 077 && docker run --rm --log-driver none --network none --user 0 -v "$TARGET:/src:ro" -w /src --entrypoint find "$IMAGE" \
      . -type d -printf '%y %m %U:%G %p\n' -o ! -type s -printf '%y %m %U:%G links=%n %p -> %l\n' > "$BACKUP/restored.meta") &&
    LC_ALL=C sort -o "$BACKUP/restored.meta" "$BACKUP/restored.meta"
    ```
@@ -767,8 +769,8 @@ Use the setup block with the values from step 1. `$BACKUP/image` holds the image
      -f "$BACKUP/compose.json" up -d --no-build)
    ```
 
-   **Check:** The output shows `running` and each mount from the check in step 4. For a home in a
-   volume, the home line is `volume <sandbox>_workspace <OLD_HOME>`. Another volume name is a stop
+   **Check:** The output shows `running` and each mount from the check in step 4. The
+   home line is `volume <sandbox>_workspace <OLD_HOME>`. Another volume name is a stop
    condition, because a new empty volume has the same destination:
 
    ```bash
