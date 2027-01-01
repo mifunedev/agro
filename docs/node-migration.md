@@ -557,12 +557,31 @@ folder. Add `--cpus <n>` and `--memory <N>g` to set the size.
 agro node create --provider docker --name "$NEW" --profile "$PROFILE" --volume "$TARGET"
 ```
 
-If step 1 printed `/src/.local/bin/agro`, also run the `next:` command from the output
-in the node. `<version>` is the version in the `next:` line:
+If step 1 printed `/src/.local/bin/agro` and the create succeeds, also run the `next:` command
+from the output in the node. `<version>` is the version in the `next:` line:
 
 ```bash
 docker exec --user mifune "$NEW" agro update --version <version>
 ```
+
+If step 1 printed `/src/.local/bin/agro`, the profile is `brain`, and the create fails with
+`brain setup on <name> failed at step harness`, do not stop and do not run the create again. The
+create uses the old `agro` of the home, and a version before 0.55.0 cannot install a harness for
+`mifune`. The container stays. Update `agro` in the node. Here, `<version>` is the output of
+`agro --version` on the host:
+
+```bash
+docker exec --user mifune "$NEW" agro update --version <version>
+```
+
+Then install the harness:
+
+```bash
+docker exec --user mifune --workdir /home/mifune/.agro/workspaces/harness "$NEW" agro harness install claude
+```
+
+Continue with the check below. If one of these two commands fails, or if the create fails at
+another step, use the rollback of this step.
 
 **Check:** The commands print `mifune`, `/home/mifune`, and `/home/mifune`:
 
