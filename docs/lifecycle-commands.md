@@ -158,11 +158,9 @@ sandbox, for example `agro-sbx-local`, uses these paths on the host:
 - To read the container log, run `docker logs <name>`. `docker logs` is a
   recovery path.
 - To change the baselayer or apply a configuration change, move the sandbox
-  to a node. For a baselayer change, first run
-  `agro update --version <target>` on the host. For each of the two changes,
-  follow [Move a legacy sandbox to an agro node](node-migration.md).
-  The procedure makes a backup before the move and compares checksums after
-  the move.
+  to a node as [Move a legacy sandbox to an agro node](node-migration.md)
+  states. For a baselayer change, first run `agro update --version <target>` on
+  the host.
 
 ## How a verb finds your sandbox
 
@@ -1862,9 +1860,9 @@ brain, also only on the host:
 
 For a hand or a base, `agro node destroy` asks a yes or no question.
 
-To move a registered sandbox to a node, follow
-[Move a legacy sandbox to an agro node](node-migration.md), because this
-paragraph makes no backup.
+`agro node destroy --keep-volume` makes no backup. To move a registry sandbox
+to a node, follow [Move a legacy sandbox to an agro node](node-migration.md).
+
 With `--keep-volume`, both commands keep the home volume. For a registered
 sandbox, the command runs `docker-compose.sh down` without `-v` and removes
 the registry entry. For a brain, the command removes only the container. Mount
