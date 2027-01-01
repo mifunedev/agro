@@ -1862,6 +1862,9 @@ brain, also only on the host:
 
 For a hand or a base, `agro node destroy` asks a yes or no question.
 
+To move a registered sandbox to a node, follow
+[Move a legacy sandbox to an agro node](node-migration.md), because this
+paragraph makes no backup.
 With `--keep-volume`, both commands keep the home volume. For a registered
 sandbox, the command runs `docker-compose.sh down` without `-v` and removes
 the registry entry. For a brain, the command removes only the container. Mount
