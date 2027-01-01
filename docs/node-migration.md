@@ -203,13 +203,16 @@ condition:
 | `bind  <OLD_HOME>/harness` | `CHECKOUT` is not empty. |
 | `bind  /var/run/docker.sock` or `bind  /run/docker.sock` | optional |
 
+If the home is a named volume, list the containers that use the volume:
+
 ```bash
 docker ps -a --filter "volume=$HOME_SOURCE" --format '{{.Names}}'
 ```
 
 **Check:** The block prints no name other than the name of the sandbox.
 
-If `CHECKOUT` is not empty, ask the operator to confirm that no other container uses the checkout.
+If the home is a host folder, or `CHECKOUT` is not empty, ask the operator to confirm that no other
+container uses that folder. If both conditions apply, ask for a confirmation for each folder.
 On Docker Desktop, the `volume` filter of `docker ps` does not find a bind mount by its host path.
 Continue only after the operator confirms.
 
