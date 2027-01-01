@@ -159,6 +159,133 @@ describe("console provider lifecycle", () => {
   });
 });
 
+describe("console provider cold pause", () => {
+  const PAUSE_ID = "0b9d5f6e-3c1a-4e57-8a42-9d7c6b5a4f10";
+  const REQUESTED_AT = "2026-12-01T10:00:00.000Z";
+  const AUTHORITY_LINE = "cold-pause needs operator authority: rerun with --operator";
+  const COLD_PATH = `/api/nodes/${UUID}/cold-pause`;
+  const PAUSED_NODE: Reply = { status: 200, body: { node: { id: UUID, orgIndex: 7, alias: "otter", status: "paused" } } };
+  const ACCEPTED: Reply = { status: 202, body: { id: UUID, status: "paused", requestedAt: REQUESTED_AT } };
+  const READS = [
+    { method: "GET", path: "/api/nodes/otter", body: undefined },
+    { method: "GET", path: COLD_PATH, body: undefined },
+  ];
+  const POST = { method: "POST", path: COLD_PATH, body: { pauseId: PAUSE_ID } };
+  const NO_STATE = { ok: false, error: "the console response has no cold pause state" };
+
+  function state(overrides: Record<string, unknown> = {}): Reply {
+    return { status: 200, body: { id: UUID, moveToCold: "available", pauseId: PAUSE_ID, requestedAt: null, ...overrides } };
+  }
+  const UNAVAILABLE = state({ moveToCold: "unavailable", pauseId: null });
+
+  it("resolves the ref, then reads the cold pause by UUID", async () => {
+    const { provider, requests } = fakeConsole([PAUSED_NODE, state({ moveToCold: "requested", requestedAt: REQUESTED_AT })]);
+    expect(await provider.coldPause("otter")).toEqual({
+      ok: true,
+      value: { id: UUID, index: 7, alias: "otter", moveToCold: "requested", pauseId: PAUSE_ID, requestedAt: REQUESTED_AT },
+    });
+    expect(requests).toEqual(READS);
+  });
+
+  it("reads an unavailable move of a hand without an index or an alias", async () => {
+    const { provider } = fakeConsole([{ status: 200, body: { id: UUID, status: "running" } }, UNAVAILABLE]);
+    expect(await provider.coldPause(UUID)).toEqual({
+      ok: true,
+      value: { id: UUID, index: null, alias: null, moveToCold: "unavailable", pauseId: null, requestedAt: null },
+    });
+  });
+
+  it.each([
+    ["available", null],
+    ["requested", REQUESTED_AT],
+  ])("posts the pause id by UUID when the move is %s", async (moveToCold, requestedAt) => {
+    const { provider, requests } = fakeConsole([PAUSED_NODE, state({ moveToCold, requestedAt }), ACCEPTED]);
+    expect(await provider.requestColdPause("otter")).toEqual({
+      ok: true,
+      value: { id: UUID, index: 7, alias: "otter", status: "paused", requestedAt: REQUESTED_AT },
+    });
+    expect(requests).toEqual([...READS, POST]);
+  });
+
+  it.each([["7"], ["#7"], ["otter"]])("sends only the UUID to the cold pause path for %s", async (ref) => {
+    const { provider, requests } = fakeConsole([PAUSED_NODE, state(), ACCEPTED]);
+    await provider.requestColdPause(ref);
+    expect(requests.slice(1).map(({ path }) => path)).toEqual([COLD_PATH, COLD_PATH]);
+  });
+
+  it.each([
+    ["a running hand", NODE_REPLY, "hand otter is running: cold-pause needs a paused hand"],
+    [
+      "a paused hand",
+      PAUSED_NODE,
+      "hand otter cannot move to cold storage: its disk is already cold, its move already started, or this pause does not allow a move",
+    ],
+  ])("sends no POST without a pause id for %s", async (_name, node, error) => {
+    const { provider, requests } = fakeConsole([node, UNAVAILABLE]);
+    expect(await provider.requestColdPause("otter")).toEqual({ ok: false, error });
+    expect(requests).toEqual(READS);
+  });
+
+  describe.each([["BRAIN_TOKEN_FORBIDDEN"], ["BRAIN_TOKEN_TARGET_FORBIDDEN"]])("on %s", (code) => {
+    const refused: Reply = { status: 403, body: { error: { code, message: "forbidden" } } };
+    it.each([
+      ["resolve", []],
+      ["read", [PAUSED_NODE]],
+      ["request", [PAUSED_NODE, state()]],
+    ])("names operator authority when the %s step is refused", async (_step, before) => {
+      const { provider, requests } = fakeConsole([...before, refused]);
+      expect(await provider.requestColdPause("otter")).toEqual({ ok: false, error: AUTHORITY_LINE });
+      expect(requests).toHaveLength(before.length + 1);
+    });
+
+    it("names operator authority for coldPause", async () => {
+      const { provider } = fakeConsole([PAUSED_NODE, refused]);
+      expect(await provider.coldPause("otter")).toEqual({ ok: false, error: AUTHORITY_LINE });
+    });
+  });
+
+  it.each([
+    [409, "NODE_DISPOSABLE"],
+    [409, "NODE_NOT_PAUSED"],
+    [409, "COLD_PAUSE_CHANGED"],
+    [503, "COLD_PAUSE_INACTIVE"],
+    [409, "COLD_PAUSE_ALREADY_STARTED"],
+    [409, "NODE_OPERATION_CONFLICT"],
+    [409, "COLD_PAUSE_NOT_READY"],
+  ])("returns the console line for HTTP %s %s unchanged and does not retry", async (status, code) => {
+    const { provider, requests } = fakeConsole([PAUSED_NODE, state(), { status, body: { error: "refused", code } }]);
+    expect(await provider.requestColdPause("otter")).toEqual({ ok: false, error: `HTTP ${status} ${code}: refused` });
+    expect(requests).toEqual([...READS, POST]);
+  });
+
+  it("stops when the resolve step fails", async () => {
+    const { provider, requests } = fakeConsole([{ status: 404, body: { code: "NOT_FOUND" } }]);
+    expect(await provider.requestColdPause("otter")).toEqual({ ok: false, error: "HTTP 404 NOT_FOUND" });
+    expect(requests).toHaveLength(1);
+  });
+
+  it.each([
+    ["an empty body", { status: 200, body: {} }],
+    ["an unknown moveToCold", state({ moveToCold: "later" })],
+    ["available without a pause id", state({ pauseId: null })],
+    ["requested without a pause id", state({ moveToCold: "requested", pauseId: null })],
+  ])("refuses a state with %s", async (_name, reply) => {
+    const read = fakeConsole([PAUSED_NODE, reply]);
+    expect(await read.provider.coldPause("otter")).toEqual(NO_STATE);
+    const request = fakeConsole([PAUSED_NODE, reply]);
+    expect(await request.provider.requestColdPause("otter")).toEqual(NO_STATE);
+    expect(request.requests).toEqual(READS);
+  });
+
+  it.each([
+    ["status", { id: UUID, requestedAt: REQUESTED_AT }],
+    ["requestedAt", { id: UUID, status: "paused" }],
+  ])("refuses a request reply without %s", async (_name, body) => {
+    const { provider } = fakeConsole([PAUSED_NODE, state(), { status: 202, body }]);
+    expect(await provider.requestColdPause("otter")).toEqual(NO_STATE);
+  });
+});
+
 describe("console provider setIdleTimeout", () => {
   it.each([
     [90, 90],

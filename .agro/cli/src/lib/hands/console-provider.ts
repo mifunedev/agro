@@ -22,7 +22,8 @@ const DESTROY_ADMIN_LINE = "destroy needs the admin role in agro-console";
 const SPEC_TOO_SMALL_LINE = "the desktop needs at least n4 (4 GB); use --spec n4 or larger (n8 recommended)";
 const DESKTOP_MIN_SPEC_GB = 4;
 const NO_LIFECYCLE = "the console response has no lifecycle settings";
-const OPERATOR_AUTHORITY_LINE = "lifecycle needs operator authority: rerun with --operator";
+const NO_COLD_PAUSE = "the console response has no cold pause state";
+const MOVE_TO_COLD_STATES = ["available", "requested", "unavailable"] as const;
 const BRAIN_AUTHORITY_REFUSALS: readonly string[] = ["BRAIN_TOKEN_FORBIDDEN", "BRAIN_TOKEN_TARGET_FORBIDDEN"];
 const LIFECYCLE_SETTING_OUT_OF_RANGE = "LIFECYCLE_SETTING_OUT_OF_RANGE";
 const HAND_DESKTOP_TOOLS = ["agro", "docker", "desktop"];
@@ -71,6 +72,25 @@ export interface HandLifecycle {
   lastAutoPauseAt: string | null;
 }
 
+export type MoveToCold = (typeof MOVE_TO_COLD_STATES)[number];
+
+export interface HandColdPause {
+  id: string;
+  index: number | null;
+  alias: string | null;
+  moveToCold: MoveToCold;
+  pauseId: string | null;
+  requestedAt: string | null;
+}
+
+export interface HandColdPauseRequest {
+  id: string;
+  index: number | null;
+  alias: string | null;
+  status: string;
+  requestedAt: string;
+}
+
 export interface DesktopState {
   status: string | null;
   rdpListening: boolean;
@@ -89,6 +109,8 @@ export interface ConsoleHandProvider extends HandProvider {
   awaitDesktop(id: string, wait: DesktopWait): Promise<DesktopState>;
   lifecycle(ref: string): Promise<HandOutcome<HandLifecycle>>;
   setIdleTimeout(ref: string, minutes: IdleTimeoutSetting): Promise<HandOutcome<HandLifecycle>>;
+  coldPause(ref: string): Promise<HandOutcome<HandColdPause>>;
+  requestColdPause(ref: string): Promise<HandOutcome<HandColdPauseRequest>>;
 }
 
 export interface LocalSshKey {
@@ -131,6 +153,10 @@ export function isOperatorRefusal(result: { status?: number; code?: string }): b
   return result.status === 403 && result.code !== undefined && BRAIN_AUTHORITY_REFUSALS.includes(result.code);
 }
 
+function operatorFailure(verb: "lifecycle" | "cold-pause"): (failed: Extract<ApiResult, { ok: false }>) => string {
+  return (failed) => (isOperatorRefusal(failed) ? `${verb} needs operator authority: rerun with --operator` : failed.message);
+}
+
 function isOutOfRange(result: { status?: number; code?: string }): boolean {
   return result.status === 422 && result.code === LIFECYCLE_SETTING_OUT_OF_RANGE;
 }
@@ -144,15 +170,17 @@ function toIdleMinutesRange(value: unknown): IdleMinutesRange | undefined {
   return { min, max, canDisable: record?.canDisable === true, default: fallback };
 }
 
+function handIdentity(node: ConsoleNode): { id: string; index: number | null; alias: string | null } {
+  return { id: node.id, index: node.orgIndex === null ? null : Number(node.orgIndex), alias: node.alias };
+}
+
 function toHandLifecycle(node: ConsoleNode, body: unknown): HandLifecycle | undefined {
   const view = asRecord(body);
   const tier = asText(view?.tier);
   const idleMinutes = toIdleMinutesRange(asRecord(view?.caps)?.idleMinutes);
   if (tier === null || idleMinutes === undefined) return undefined;
   return {
-    id: node.id,
-    index: node.orgIndex === null ? null : Number(node.orgIndex),
-    alias: node.alias,
+    ...handIdentity(node),
     tier,
     autoPauseApplies: view?.autoPauseApplies === true,
     idleTimeoutMinutes: asNumber(asRecord(view?.effective)?.idleTimeoutMinutes),
@@ -160,6 +188,28 @@ function toHandLifecycle(node: ConsoleNode, body: unknown): HandLifecycle | unde
     idleMinutes,
     lastAutoPauseAt: asText(view?.lastAutoPauseAt),
   };
+}
+
+function toHandColdPause(node: ConsoleNode, body: unknown): HandColdPause | undefined {
+  const view = asRecord(body);
+  const moveToCold = MOVE_TO_COLD_STATES.find((state) => state === view?.moveToCold);
+  const pauseId = asText(view?.pauseId);
+  if (moveToCold === undefined || (moveToCold !== "unavailable" && pauseId === null)) return undefined;
+  return { ...handIdentity(node), moveToCold, pauseId, requestedAt: asText(view?.requestedAt) };
+}
+
+function toHandColdPauseRequest(node: ConsoleNode, body: unknown): HandColdPauseRequest | undefined {
+  const view = asRecord(body);
+  const status = asText(view?.status);
+  const requestedAt = asText(view?.requestedAt);
+  if (status === null || requestedAt === null) return undefined;
+  return { ...handIdentity(node), status, requestedAt };
+}
+
+function noPauseIdLine(ref: string, status: string): string {
+  return status === "paused"
+    ? `hand ${ref} cannot move to cold storage: its disk is already cold, its move already started, or this pause does not allow a move`
+    : `hand ${ref} is ${status}: cold-pause needs a paused hand`;
 }
 
 function toDesktopState(body: unknown): DesktopState {
@@ -282,7 +332,8 @@ export function createConsoleProvider(
     ref: string,
     patch: { minutes: IdleTimeoutSetting } | undefined,
   ): Promise<HandOutcome<HandLifecycle>> {
-    const read = await readNode(ref, (failed) => (isOperatorRefusal(failed) ? OPERATOR_AUTHORITY_LINE : failed.message));
+    const failure = operatorFailure("lifecycle");
+    const read = await readNode(ref, failure);
     if (!read.ok) return read;
     const node = read.value;
     const path = `/api/nodes/${encodeURIComponent(node.id)}/lifecycle`;
@@ -291,14 +342,26 @@ export function createConsoleProvider(
         ? await callApi(deps, config, "GET", path)
         : await callApi(deps, config, "PATCH", path, { idleTimeoutMinutes: patch.minutes });
     if (!result.ok) {
-      if (isOperatorRefusal(result)) return { ok: false, error: OPERATOR_AUTHORITY_LINE };
       if (patch !== undefined && isOutOfRange(result)) {
         return { ok: false, error: outOfRangeLine(patch.minutes, `hand ${ref}`, normalizeHandRef(ref)) };
       }
-      return { ok: false, error: result.message };
+      return { ok: false, error: failure(result) };
     }
     const lifecycle = toHandLifecycle(node, result.body);
     return lifecycle === undefined ? { ok: false, error: NO_LIFECYCLE } : { ok: true, value: lifecycle };
+  }
+
+  const coldPauseFailure = operatorFailure("cold-pause");
+  const coldPausePath = (node: ConsoleNode) => `/api/nodes/${encodeURIComponent(node.id)}/cold-pause`;
+
+  async function readColdPause(ref: string): Promise<HandOutcome<{ node: ConsoleNode; coldPause: HandColdPause }>> {
+    const read = await readNode(ref, coldPauseFailure);
+    if (!read.ok) return read;
+    const node = read.value;
+    const result = await callApi(deps, config, "GET", coldPausePath(node));
+    if (!result.ok) return { ok: false, error: coldPauseFailure(result) };
+    const coldPause = toHandColdPause(node, result.body);
+    return coldPause === undefined ? { ok: false, error: NO_COLD_PAUSE } : { ok: true, value: { node, coldPause } };
   }
 
   async function act(ref: string, verb: "pause" | "resume"): Promise<HandOutcome<void>> {
@@ -396,6 +459,21 @@ export function createConsoleProvider(
 
     lifecycle: (ref) => lifecycleCall(ref, undefined),
     setIdleTimeout: (ref, minutes) => lifecycleCall(ref, { minutes }),
+    async coldPause(ref) {
+      const read = await readColdPause(ref);
+      return read.ok ? { ok: true, value: read.value.coldPause } : read;
+    },
+    async requestColdPause(ref) {
+      const read = await readColdPause(ref);
+      if (!read.ok) return read;
+      const { node, coldPause } = read.value;
+      const { pauseId } = coldPause;
+      if (pauseId === null) return { ok: false, error: noPauseIdLine(ref, node.status) };
+      const result = await callApi(deps, config, "POST", coldPausePath(node), { pauseId });
+      if (!result.ok) return { ok: false, error: coldPauseFailure(result) };
+      const requested = toHandColdPauseRequest(node, result.body);
+      return requested === undefined ? { ok: false, error: NO_COLD_PAUSE } : { ok: true, value: requested };
+    },
     pause: (ref) => act(ref, "pause"),
     resume: (ref) => act(ref, "resume"),
     async destroy(ref) {
