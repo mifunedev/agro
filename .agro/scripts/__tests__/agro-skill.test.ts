@@ -140,6 +140,8 @@ describe("agro skill", () => {
     expect(node).toContain("agro node lifecycle <node>");
     expect(node).toContain("The `lifecycle` verb needs operator authority.");
     expect(node).toContain("agro node lifecycle <node> --idle-timeout <minutes|off|default> --operator");
+    expect(node).toContain("agro node cold-pause <node> --operator");
+    expect(node).toContain("The `cold-pause` verb needs operator authority.");
     expect(node).toContain("`--idle-timeout must be a whole number of minutes, off, or default`");
     const remedies = node.slice(node.indexOf("## Failure remedies"));
     const rows = remedies.split("\n").filter((line) => line.startsWith("|"));

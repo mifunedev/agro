@@ -99,7 +99,7 @@ default.
 | `agro tool setup t3-mobile <enable\|pair\|disable\|status>` | reach T3 Code from a phone over Tailscale Serve — see below |
 | `agro workspace create [<name>] [--path <dir>] [--ref <ref>] [--json]` · `agro workspace list [--json]` | create and list host AGRO workspaces under `~/.agro/workspaces/` — see below |
 | `agro auth login [--url <url>]` · `agro auth status` · `agro auth logout` · `agro auth token` | sign in to agro-console and manage the console token — see below |
-| `agro node list [--provider console\|exedev\|docker] [--all] [--json]` · `agro node create [--name <name>] [--spec <spec>] [--profile base\|hand\|brain] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes\|off\|default>] [--json] [--project <owner>/<repo> \| --clone <owner>/<repo>] [--desc "<text>"]` · `agro node create --provider docker [--name <name>] [--spec <spec>] [--profile base\|hand\|brain] [--cpus <n>] [--memory <size>] [--project <owner>/<repo> \| --clone <owner>/<repo>] [--desc "<text>"] [--volume <volume\|absolute path>] [--allow-host-home] [--harness <id>]` · `agro node describe <hand> "<text>"` · `agro node exec <hand> [--project <owner>/<repo>] -- <command...>` · `agro node fetch <hand> --project <owner>/<repo>` · `agro node fork <hand> [--spec <spec>] [--name <name>]` · `agro node fork <hand> --provider docker [--spec <spec>] [--cpus <n>] [--memory <size>] [--name <name>]` · `agro node recreate <hand> [--discard-container-changes] [--profile brain]` · `agro node update <hand> [--json]` · `agro node pause\|resume <hand>` · `agro node check [--ssh-key <uuid>]...` · `agro node lifecycle <hand> [--idle-timeout <minutes\|off\|default>] [--json]` · `--provider console\|exedev\|docker` · `--operator` | create and manage docker nodes, hands, and console VMs, and move projects to them over SSH — see below |
+| `agro node list [--provider console\|exedev\|docker] [--all] [--json]` · `agro node create [--name <name>] [--spec <spec>] [--profile base\|hand\|brain] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes\|off\|default>] [--json] [--project <owner>/<repo> \| --clone <owner>/<repo>] [--desc "<text>"]` · `agro node create --provider docker [--name <name>] [--spec <spec>] [--profile base\|hand\|brain] [--cpus <n>] [--memory <size>] [--project <owner>/<repo> \| --clone <owner>/<repo>] [--desc "<text>"] [--volume <volume\|absolute path>] [--allow-host-home] [--harness <id>]` · `agro node describe <hand> "<text>"` · `agro node exec <hand> [--project <owner>/<repo>] -- <command...>` · `agro node fetch <hand> --project <owner>/<repo>` · `agro node fork <hand> [--spec <spec>] [--name <name>]` · `agro node fork <hand> --provider docker [--spec <spec>] [--cpus <n>] [--memory <size>] [--name <name>]` · `agro node recreate <hand> [--discard-container-changes] [--profile brain]` · `agro node update <hand> [--json]` · `agro node pause\|resume <hand>` · `agro node cold-pause <hand> [--status] [--json]` · `agro node check [--ssh-key <uuid>]...` · `agro node lifecycle <hand> [--idle-timeout <minutes\|off\|default>] [--json]` · `--provider console\|exedev\|docker` · `--operator` | create and manage docker nodes, hands, and console VMs, and move projects to them over SSH — see below |
 | `agro app create [<app>] --node <node> --port <port>` · `agro app list --node <node>` · `agro app publish\|unpublish\|delete [<app>] --node <node>` · `agro app promote [<app>] --node <node> --to <fork>` · `--operator` · `--json` | manage the apps of a console node — see below |
 | `agro domain add <domain> --node <node> [--app <app>]` · `agro domain list --node <node>` · `agro domain verify\|remove <domain> --node <node>` · `--operator` · `--json` | manage the custom domains of a console app — see below |
 | `agro access setup --account <account> [--clear-logins]` · `agro access setup --remove` · `agro access status [--json]` · `agro access listen` | set up and check `git` and `gh` without a GitHub token on the node, or run the access helper of the node — see below |
@@ -111,8 +111,8 @@ default.
 ### Node verbs
 
 `agro node <verb>` holds each node verb: `list`, `create`, `fork`,
-`recreate`, `update`, `pause`, `resume`, `destroy`, `describe`, `exec`,
-`fetch`, `check`, `lifecycle`, and `shell`.
+`recreate`, `update`, `pause`, `resume`, `cold-pause`, `destroy`, `describe`,
+`exec`, `fetch`, `check`, `lifecycle`, and `shell`.
 
 `agro node destroy <name>` selects its target by the name:
 
@@ -1047,6 +1047,29 @@ agro node update web --json   # one JSON line
   `create` does and prints the same lines. Otherwise, the command prints the
   job id and tells you to run `agro node list` to find the fork.
 - `pause` and `resume` call the matching console route.
+- `cold-pause <hand>` requests the move of a paused hand to cold storage before
+  its cold delay ends. `<hand>` is an index, an alias, or a UUID. The command
+  resolves `<hand>` to the UUID and reads the pause id before it sends the
+  request. The command prints
+  `requested cold storage for hand <hand> at <requestedAt>`.
+- `cold-pause` needs operator authority. With brain authority, the command
+  prints `cold-pause needs operator authority: rerun with --operator` and
+  exits 1.
+- The move starts at a later console check. The console runs a check every
+  5 minutes, and the move can wait with no time limit. The command has no
+  cancel action. A resume before the move starts ends the request. While the
+  move runs, the console refuses a resume. A repeated request for the same pause
+  keeps the first `requestedAt`.
+- `cold-pause <hand> --status` sends only GET requests and prints four lines:
+  `hand`, `move to cold`, `pause id`, and `requested at`. The value of
+  `move to cold` is `available`, `requested`, or `unavailable`.
+- `cold-pause --json` prints one JSON line with `id`, `index`, `alias`,
+  `status`, and `requestedAt`. With `--status --json`, the keys are `id`,
+  `index`, `alias`, `moveToCold`, `pauseId`, and `requestedAt`.
+- `cold-pause` exits 0 on success. A console refusal, a request for a hand that
+  is not paused, or a bad argument exits 1. Missing console credentials exit 2.
+  For a console refusal such as HTTP 409 `COLD_PAUSE_CHANGED` or HTTP 503
+  `COLD_PAUSE_INACTIVE`, the command prints the console line.
 - If the console returns HTTP 403 to `destroy` without an error code, the
   command prints `destroy needs the admin role in agro-console`. For other
   HTTP 403 responses, the command prints the console message and exits 1.
@@ -1061,8 +1084,8 @@ agro node update web --json   # one JSON line
   the org credit. The credit line never changes the exit status.
 - `--docker`, `--t3`, `--code-server`, `--desktop`, `--disposable`,
   `--ssh-key`, `--count`, `--idle-timeout`, `--json` on `create`, and the
-  `check` and `lifecycle` verbs apply only to console hands. The exe.dev and
-  docker providers refuse them and exit 1.
+  `check`, `lifecycle`, and `cold-pause` verbs apply only to console hands. The
+  exe.dev and docker providers refuse them and exit 1.
 - The console and docker providers take the profiles `base`, `hand`, and
   `brain`. The default is `hand`. On the console, each app flag requires
   `brain`. A docker `base` has no sshd and no `agro` CLI. A console `base`
@@ -1589,10 +1612,10 @@ agro node update web --json   # one JSON line
 - The two brain guards apply only to a brain in a container. One guard
   compares the host name, and the other guard compares the container id. A
   brain in host mode can give a hand the host name of the brain.
-- The docker provider refuses `--operator`, the `check` and `lifecycle` verbs,
-  and the console-only `create` flags: `--disposable`, `--docker`, `--t3`,
-  `--code-server`, `--desktop`, `--ssh-key`, `--count`, `--idle-timeout`, and
-  `--json`. Each refusal exits 1.
+- The docker provider refuses `--operator`, the `check`, `lifecycle`, and
+  `cold-pause` verbs, and the console-only `create` flags: `--disposable`,
+  `--docker`, `--t3`, `--code-server`, `--desktop`, `--ssh-key`, `--count`,
+  `--idle-timeout`, and `--json`. Each refusal exits 1.
 - Docker hands have no disk or IO caps, no GPUs, no desktop, and no Docker
   inside the hand. The provider uses only the local Docker host, not a remote
   Docker host.

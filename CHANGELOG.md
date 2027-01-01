@@ -10,6 +10,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ### Added
 
+- Add `agro node cold-pause <hand>` to request the move of a paused console node to cold storage, and `--status` to read its state ([#1916](https://github.com/mifunedev/agro/pull/1916)).
 - Accept an absolute host path in `agro node create --provider docker --volume` to use an existing host folder as the home of the node ([#1893](https://github.com/mifunedev/agro/pull/1893)).
 - Add `--allow-host-home` to `agro node create --provider docker` to permit a whole host home in `--volume` ([#1893](https://github.com/mifunedev/agro/pull/1893)).
 - Add `docs/node-migration.md`, a procedure that moves a legacy sandbox to an agro node with a backup and a checksum comparison ([#1895](https://github.com/mifunedev/agro/pull/1895)).

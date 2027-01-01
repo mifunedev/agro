@@ -6,15 +6,14 @@ description: |
   runs. TRIGGER when: asked to run, choose, or explain one of these commands or
   an AGRO node; asked where to run a build, a test, or a dev server; asked to
   offload work to a node; asked to list, create, fork, recreate, update, pause,
-  resume, destroy, describe, check, shell into, exec on, fetch from, or set the
-  lifecycle of a node; asked to install a tool or a harness, start a gateway,
-  or create a host workspace. Do NOT trigger on the word AGRO alone, for
-  example an edit to this repository. Do NOT trigger for agro auth or agro
-  config: use installed help. For the usage of an installed tool, use its
-  skill, for example /agent-browser. For AGRO validation, use
-  /validate-agro. For interactive processes, use /herdr. For checkout
-  isolation, use /worktrees. For the lifecycle of a persistent Docker
-  workspace, use the lifecycle docs.
+  resume, cold-pause, destroy, describe, check, shell into, exec on, fetch from,
+  or set the lifecycle of a node; asked to install a tool or a harness, start a
+  gateway, or create a host workspace. Do NOT trigger on the word AGRO alone,
+  for example an edit to this repository. Do NOT trigger for agro auth or agro
+  config: use installed help. For the usage of an installed tool, use its skill,
+  for example /agent-browser. For AGRO validation, use /validate-agro. For
+  interactive processes, use /herdr. For checkout isolation, use /worktrees. For
+  the lifecycle of a persistent Docker workspace, use the lifecycle docs.
 license: MIT
 ---
 
