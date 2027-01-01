@@ -3,8 +3,8 @@
 **Result: in progress.** Runs A and B are complete. In both runs, step 7 found no missing or
 changed line, and the destroy of the old sandbox kept each marker in the node. In run C, the
 create of the brain failed, and the new branch of step 6 at page commit `558bf063` completed the
-setup. Step 7 of run C passed, and restore steps 1 to 4 put each old file back. Run C waits for
-the operator at restore step 5, lines 759-762.
+setup. Step 7 of run C passed, and the restore started the old sandbox with each marker. Run C
+is complete. Run D waits for the operator at step 1, lines 126-128.
 The record of the earlier blocked attempt is in
 [manual-review-attempt-1.md](manual-review-attempt-1.md).
 
@@ -13,7 +13,7 @@ The record of the earlier blocked attempt is in
 | Item | Observed value |
 |---|---|
 | Date | 2027-01-01 |
-| Page commit | `0b262d8d` for runs A and B, and for run C up to the failed create. `558bf063` for the continuation of run C. |
+| Page commit | `0b262d8d` for runs A and B, and for run C up to the failed create. `558bf063` for the continuation of run C and for run D. |
 | Docker host of the page | container `scratch-nhm-host`, user `node`, uid 1000, home `/tmp/scratch-nhm/run2` |
 | Docker client and server | 29.10.2 and 29.9.3 |
 | Current CLI | `agro` 0.58.0 in `/tmp/scratch-nhm/run2/bin`, not on the default `PATH` |
@@ -24,8 +24,8 @@ The record of the earlier blocked attempt is in
 |---|---|---|
 | A, volume, no checkout, new host folder, `brain` | `scratch-a2` from attempt 1 | complete, with the destroy |
 | B, host folder, no checkout, new host folder, `base` | `scratch-b` | complete, with the destroy |
-| C, volume and checkout, kept volume, `brain` | `scratch-c` | step 7 and restore steps 1 to 4 complete, stopped before lines 759-762 |
-| D | not assigned | none |
+| C, volume and checkout, kept volume, `brain` | `scratch-c` | complete, with the restore |
+| D, host folder and checkout, new host folder, `base` | `scratch-d` | stopped before lines 126-128 |
 
 ## Method
 
@@ -630,7 +630,9 @@ The rows before this section use the page at `0b262d8d`. The worker did not run 
 | 741-742 | Restore step 3, check | worker | 0 | only `comparison complete` |
 | 750 | Restore step 4, registry entry | worker | 0 | no output |
 | 753 | Restore step 4, check | worker | 0 | no output |
-| 759-762 | Restore step 5, start | operator | not run | pending |
+| 759-762 | Restore step 5, start | operator, 2027-01-01 | 0 | Compose created and started `scratch-c` |
+| 768-770 | Restore step 5, check | operator, 2027-01-01 | 0 | running, with both mounts, check passed |
+| 768-770 | Restore step 5, check, again | worker | 0 | `running`, `volume scratch-c_workspace /home/sandbox`, `bind  /home/sandbox/harness` |
 
 Output of line 574:
 
@@ -714,6 +716,96 @@ The lists `restored.content` and `restored.meta` have 18882 and 23342 lines. The
 | In the node as `mifune`, after line 580 | 60 of 60 lines are equal, with the two `abs-link` contents. |
 | In the node as `mifune`, after step 7 and before the restore | 60 of 60 lines are equal, with the two `abs-link` contents. |
 | In the volume, after restore step 4 | 58 of 58 lines are equal. The two `abs-link` contents are not readable there. |
+| In the restored sandbox `scratch-c`, as `sandbox` | 60 of 60 lines are equal, with the two `abs-link` contents. |
+
+## Run C: end
+
+The restored `scratch-c` was `healthy` with no restart and used the image of `IMAGE`. The bind mount at
+`/home/sandbox/harness` is the checkout: the folder has the commit and the `nhm-harness` markers of
+`c-checkout`. `~/.local/bin/agro` printed 0.50.0, the version before the update. After the check, the page
+gives one more fact: the new container does not have the software that was outside the home. The worker did not examine
+that software.
+
+The advisor directed the removal after the markers passed. Before the removal, only `scratch-c` used the
+volume and the network, and both had the Compose project `scratch-c`.
+
+| Command | Exit | Result |
+|---|---|---|
+| `docker rm -f scratch-c` | 0 | `scratch-c` |
+| `docker volume rm scratch-c_workspace` | 0 | `scratch-c_workspace` |
+| `docker network rm scratch-c_default` | 0 | `scratch-c_default` |
+
+The backup, the registry entry `scratch-c`, and the checkout folder are present.
+
+## Run D: fixture, not part of the page
+
+The folders `src/d-home` and `src/d-checkout`, the names `scratch-d` and `scratch-d-n`, the target, and
+the backup did not exist. `SANDBOX_NAME` had no value.
+
+1. The worker made the checkout `/tmp/scratch-nhm/run2/src/d-checkout` with `git init`, one `README.md`,
+   and one commit, with an invented local git identity.
+2. Legacy install, exit status 0:
+
+   ```bash
+   ~/old/node_modules/.bin/agro sandbox install docker --name scratch-d --yes --image=ghcr.io/mifunedev/agro:0.50.0 --home-mount /tmp/scratch-nhm/run2/src/d-home --checkout /tmp/scratch-nhm/run2/src/d-checkout
+   ```
+
+   The container became `healthy` with no restart. The mounts are the two folders at `/home/sandbox` and
+   `/home/sandbox/harness`. The help of CLI 0.50.0 has no flag for a CPU or memory limit, so
+   `scratch-d` has no limit. `scratch-b` also had none.
+3. The legacy sandbox filled the checkout with its own harness files, as in run C. `git status --short`
+   showed 30 lines after the markers.
+4. The marker commands of attempt 1, "Run A: setup", item 3, ran as the user `sandbox` with exit status 0.
+   The list has 60 lines. Each line is equal to the list of `scratch-a2`. The sorted list has the SHA-256
+   `6e4d68b13d95faa1645d78907816132ea52bf5f12bcff2210e331387bde4410b`.
+5. The home has no `agro`.
+
+## Run D: answers
+
+- The assignment gives a new host folder at the default path of the page as the target.
+- The assignment gives the profile `base`.
+- The assignment does not say that the work in the sandbox can stop, and gives no size for the create.
+- The confirmation that no other container uses the home folder or the checkout is pending.
+
+A read-only mount list of all containers supports this confirmation. Only `scratch-d` mounts `d-home` and
+`d-checkout` directly. `scratch-nhm-host`, the Docker host of this test, mounts the parent folder
+`/tmp/scratch-nhm/run2`. The other containers mount only named volumes and the Docker socket.
+
+## Run D: page blocks
+
+| Lines | Block | Run by | Exit | Result |
+|---|---|---|---|---|
+| 64-71 | Setup, read | worker | 0 | values below |
+| 86-98 | Setup, filled | worker | 0 | in front of each block |
+| 116-121 | Step 1, Host and tools, first block | worker | 0 | same output as in run A, check passed |
+| 126-128 | Step 1, Host and tools, second block | operator | not run | pending |
+
+Output of lines 64-71:
+
+```text
+ENTRY='/tmp/scratch-nhm/run2/.agro/sandboxes/scratch-d'
+HOME_SOURCE='/tmp/scratch-nhm/run2/src/d-home'
+CHECKOUT='/tmp/scratch-nhm/run2/src/d-checkout'
+IMAGE=sha256:58f624e9cc3d067d14ffc09a23e8c95086c1dceda68d7ee27c3b5739a2f64fed
+mount /home/sandbox
+mount /home/sandbox/harness
+```
+
+Filled setup block, lines 86-98:
+
+```bash
+NAME=scratch-d
+NEW=scratch-d-n
+PROFILE=base
+TARGET=/tmp/scratch-nhm/run2/.agro/nodes/scratch-d-n
+ENTRY='/tmp/scratch-nhm/run2/.agro/sandboxes/scratch-d'
+HOME_SOURCE='/tmp/scratch-nhm/run2/src/d-home'
+CHECKOUT='/tmp/scratch-nhm/run2/src/d-checkout'
+OLD_HOME=/home/sandbox
+IMAGE=sha256:58f624e9cc3d067d14ffc09a23e8c95086c1dceda68d7ee27c3b5739a2f64fed
+BACKUP="$HOME/agro-migration/$NAME"
+CHECK_VOLUME="$NAME-archive-check"
+```
 
 ## Guard denials
 
@@ -746,12 +838,16 @@ Run C, line 557: see "Run C: the create failed".
 | In the continuation of run C, `command -v agro`, `agro --version`, and `ls` in `scratch-c-n`, and the marker reads | Record the version before and after the update, the state, and the markers. |
 | `agro harness status claude` in `scratch-c-n`, run by the advisor | Find the cause of status 2. |
 | `wc -l` and `grep` on the lists of step 7, `docker run --rm --network none` with the volume as read-only, and `sha256sum --check` on the registry entry | Classify each line, compare the markers, look for sockets, and record the state after restore step 4. |
+| `git log`, `agro --version`, and the marker reads in the restored `scratch-c`, and `docker inspect --format` on its volume and network | Compare the markers and find each user of the objects before the removal. |
+| `docker rm -f scratch-c`, `docker volume rm scratch-c_workspace`, `docker network rm scratch-c_default` | Remove the objects of run C, as the advisor directed. |
+| `git init`, `git commit`, the legacy install and its `--help`, and the marker commands for `scratch-d` | Make the fixture `scratch-d`. |
+| `docker inspect --format` on the mounts of all containers | Support the operator confirmation for run D. |
 
 ## Shapes and parts without a run
 
-- Run C after restore step 4: the start of the old sandbox, lines 759-769.
+- The software outside the home after the restore of run C.
 - Line 564, `agro update` after a successful create.
 - A brain create on a new host folder with an old `agro` in the home.
 - The `missing or changed` rows of step 7 other than the row of `@mifune/agro`.
-- Run D.
+- Run D after lines 116-121.
 - The rollback for a host folder.
