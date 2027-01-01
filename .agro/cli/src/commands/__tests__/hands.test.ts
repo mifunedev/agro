@@ -3346,6 +3346,144 @@ describe("agro hands lifecycle", () => {
   });
 });
 
+describe("agro hands cold-pause", () => {
+  const UUID = "6f1c2a9e-0d4b-4c41-9a51-3f2b8e7d1c00";
+  const PAUSE_ID = "0b9d5f6e-3c1a-4e57-8a42-9d7c6b5a4f10";
+  const REQUESTED_AT = "2026-12-01T10:00:00.000Z";
+  const COLD_URL = `https://brain-console.example/api/nodes/${UUID}/cold-pause`;
+  const READS = ["GET https://brain-console.example/api/nodes/quiet-otter", `GET ${COLD_URL}`];
+  const NODE: Reply = { status: 200, body: { node: { id: UUID, orgIndex: 96, alias: "quiet-otter", status: "paused" } } };
+  const AVAILABLE: Reply = { status: 200, body: { id: UUID, moveToCold: "available", pauseId: PAUSE_ID, requestedAt: null } };
+  const REQUESTED: Reply = { status: 200, body: { id: UUID, moveToCold: "requested", pauseId: PAUSE_ID, requestedAt: REQUESTED_AT } };
+  const UNAVAILABLE: Reply = { status: 200, body: { id: UUID, moveToCold: "unavailable", pauseId: null, requestedAt: null } };
+  const ACCEPTED: Reply = { status: 202, body: { id: UUID, status: "paused", requestedAt: REQUESTED_AT } };
+  const route = (calls: Recorded[]) => calls.map((c) => `${c.method} ${c.url}`);
+
+  it("lists cold-pause after resume and states its behavior in the help", () => {
+    expect(HANDS_VERBS[HANDS_VERBS.indexOf("resume") + 1]).toBe("cold-pause");
+    const help = handsHelp("agro");
+    expect(help).toContain("  agro node resume <hand>\n  agro node cold-pause <hand> [--status] [--json]\n");
+    const paragraph = help.split("\n\n").find((part) => part.startsWith("`cold-pause` "))?.replace(/\s+/g, " ");
+    for (const text of [
+      "`--status` sends only GET requests",
+      "no time limit",
+      "needs operator authority",
+      "applies only to console hands",
+      "moveToCold",
+    ]) {
+      expect(paragraph).toContain(text);
+    }
+  });
+
+  it("requests the move by uuid and prints one line", async () => {
+    const h = harness([NODE, AVAILABLE, ACCEPTED]);
+    expect(await runHands(["cold-pause", "quiet-otter"], h.io, h.deps)).toBe(0);
+    expect(route(h.calls)).toEqual([...READS, `POST ${COLD_URL}`]);
+    expect(h.calls[2].body).toEqual({ pauseId: PAUSE_ID });
+    expect(h.stdout()).toBe(`requested cold storage for hand quiet-otter at ${REQUESTED_AT}\n`);
+    expect(h.stderr()).toBe("");
+  });
+
+  it("uses the operator login with --operator", async () => {
+    const h = harness([NODE, AVAILABLE, ACCEPTED]);
+    const deps = { ...h.deps, readCredentials: credentials("cred") };
+    expect(await runHands(["cold-pause", "96", "--operator"], h.io, deps)).toBe(0);
+    expect(route(h.calls)).toEqual([
+      "GET https://login.example/api/nodes/96",
+      `GET https://login.example/api/nodes/${UUID}/cold-pause`,
+      `POST https://login.example/api/nodes/${UUID}/cold-pause`,
+    ]);
+  });
+
+  it.each([
+    [NODE, REQUESTED, `hand: #96 quiet-otter\nmove to cold: requested\npause id: ${PAUSE_ID}\nrequested at: ${REQUESTED_AT}\n`],
+    [
+      { status: 200, body: { id: UUID, status: "running" } },
+      UNAVAILABLE,
+      "hand: - -\nmove to cold: unavailable\npause id: -\nrequested at: -\n",
+    ],
+  ] as [Reply, Reply, string][])("prints four lines with --status and sends only GET requests", async (node, state, text) => {
+    const h = harness([node, state]);
+    expect(await runHands(["cold-pause", "--status", "quiet-otter"], h.io, h.deps)).toBe(0);
+    expect(route(h.calls)).toEqual(READS);
+    expect(h.stdout()).toBe(text);
+    expect(h.stderr()).toBe("");
+  });
+
+  it.each([
+    [[], [NODE, AVAILABLE, ACCEPTED], `"status":"paused","requestedAt":"${REQUESTED_AT}"`],
+    [["--status"], [NODE, AVAILABLE], `"moveToCold":"available","pauseId":"${PAUSE_ID}","requestedAt":null`],
+  ] as [string[], Reply[], string][])("prints one JSON line for %j", async (flags, replies, fields) => {
+    const h = harness([...replies]);
+    expect(await runHands(["cold-pause", "quiet-otter", ...flags, "--json"], h.io, h.deps)).toBe(0);
+    expect(h.stdout()).toBe(`{"id":"${UUID}","index":96,"alias":"quiet-otter",${fields}}\n`);
+    expect(h.stderr()).toBe("");
+  });
+
+  it.each([
+    [
+      "the brain-authority 403",
+      [NODE, { status: 403, body: { code: "BRAIN_TOKEN_FORBIDDEN", error: "forbidden" } }],
+      ["--status"],
+      "cold-pause needs operator authority: rerun with --operator",
+    ],
+    [
+      "a hand that is not paused",
+      [{ status: 200, body: { id: UUID, status: "running" } }, UNAVAILABLE],
+      [],
+      "hand 96 is running: cold-pause needs a paused hand",
+    ],
+    [
+      "a console refusal",
+      [NODE, AVAILABLE, { status: 409, body: { code: "COLD_PAUSE_CHANGED", error: "The pause changed" } }],
+      [],
+      "HTTP 409 COLD_PAUSE_CHANGED: The pause changed",
+    ],
+  ] as [string, Reply[], string[], string][])("prints %s as one stderr line and an empty stdout", async (_, replies, flags, line) => {
+    for (const json of [[], ["--json"]]) {
+      const h = harness([...replies]);
+      expect(await runHands(["cold-pause", "96", ...flags, ...json], h.io, h.deps)).toBe(1);
+      expect(h.stdout()).toBe("");
+      expect(h.stderr()).toBe(`agro node cold-pause: ${line}\n`);
+    }
+  });
+
+  it.each([
+    [[], HAND_MISSING],
+    [["4", "5"], "takes exactly one hand"],
+    [["4", "--all"], 'unknown flag "--all"'],
+    [["4", "--idle-timeout", "30"], 'unknown flag "--idle-timeout"'],
+  ])("refuses %j before the credential lookup", async (args, message) => {
+    const h = harness([NODE], { readFile: brainFiles({}).readFile, readCredentials: noCredentials });
+    expect(await runHands(["--operator", "cold-pause", ...args], h.io, h.deps)).toBe(1);
+    expect(h.stdout()).toBe("");
+    expect(h.stderr()).toBe(`agro node cold-pause: ${message}\n`);
+    expect(h.calls).toEqual([]);
+  });
+
+  it.each([[[]], [["--status"]]])("exits 2 without console credentials for %j", async (flags) => {
+    const h = harness([NODE], { readFile: brainFiles({}).readFile, readCredentials: noCredentials });
+    expect(await runHands(["--operator", "cold-pause", "96", ...flags], h.io, h.deps)).toBe(2);
+    expect(h.stderr()).toBe(`${CONSOLE_CONFIG_MISSING}\n`);
+    expect(h.calls).toEqual([]);
+  });
+
+  it.each([["docker"], ["exedev"]])("refuses --provider %s before any provider command or request", async (provider) => {
+    const runs: string[][] = [];
+    const h = harness([NODE], {
+      run: (command, commandArgs) => {
+        runs.push([command, ...commandArgs]);
+        return { status: 0, stdout: "{}" };
+      },
+    });
+    expect(await runHands(["--provider", provider, "cold-pause", "box"], h.io, h.deps)).toBe(1);
+    expect(h.stdout()).toBe("");
+    expect(h.stderr()).toBe("agro node cold-pause: cold-pause applies only to console hands\n");
+    expect(runs).toEqual([]);
+    expect(h.calls).toEqual([]);
+  });
+});
+
 describe("agro hands argument validation without credentials", () => {
   const IDLE_ERROR = "--idle-timeout must be a whole number of minutes, off, or default";
   const loggedOut = () => harness([{ status: 200, body: {} }], { readFile: brainFiles({}).readFile, readCredentials: noCredentials });

@@ -145,7 +145,7 @@ Usage:
   ${bin} compose config         Print the resolved docker compose configuration
   ${bin} egress <args...>       Read the egress proxy log or reload its allowlist (log|reload)
   ${bin} workspace <args...>    Create and list host AGRO workspaces (create|list)
-  ${bin} node <args...>         Manage nodes (list|create|fork|recreate|update|pause|resume|destroy|describe|exec|fetch|check|lifecycle|shell)
+  ${bin} node <args...>         Manage nodes (list|create|fork|recreate|update|pause|resume|cold-pause|destroy|describe|exec|fetch|check|lifecycle|shell)
   ${bin} auth <args...>         Sign in to agro-console (login|status|logout|token)
   ${bin} app <args...>          Manage the apps of a console node (${APP_VERBS.join("|")})
   ${bin} domain <args...>       Manage the custom domains of a console app (${DOMAIN_VERBS.join("|")})

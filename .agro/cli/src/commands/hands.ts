@@ -30,6 +30,7 @@ import {
   type ConsoleHandRequest,
   type DesktopState,
   type DesktopWait,
+  type HandColdPause,
   type HandLifecycle,
   type IdleTimeoutSetting,
   type LocalSshKey,
@@ -251,6 +252,7 @@ Usage:
   ${bin} node update <hand> [--json]
   ${bin} node pause <hand>
   ${bin} node resume <hand>
+  ${bin} node cold-pause <hand> [--status] [--json]
   ${bin} node destroy <name> [--yes] [--keep-volume]
   ${bin} node describe <hand> "<text>"
   ${bin} node exec <hand> [--project <owner>/<repo>] -- <command...>
@@ -442,6 +444,16 @@ timeout of the new hand with brain or operator authority. With \`default\`,
 value other than a whole number of minutes greater than 0, \`off\`, or
 \`default\` exits 1 and sends no request. \`lifecycle\` and
 \`--idle-timeout\` apply only to console hands.
+
+\`cold-pause\` requests the move of a paused hand to cold storage before its
+cold delay ends. It reads the pause id first, then sends the request for
+that pause. \`--status\` sends only GET requests and prints four lines: hand,
+move to cold, pause id, and requested at. The move starts at a later
+console check and can wait with no time limit. A resume before the move
+starts ends the request. With \`--json\`, \`cold-pause\` prints one JSON line
+with id, index, alias, status, and requestedAt. With \`--status --json\`, the
+keys are id, index, alias, moveToCold, pauseId, and requestedAt.
+\`cold-pause\` needs operator authority and applies only to console hands.
 
 \`check\` applies only to console hands. It sends only GET requests and
 creates nothing. \`check\` prints one line for each check and exits 0 only
@@ -2141,10 +2153,14 @@ function autoPauseState(lifecycle: HandLifecycle): string {
   return `after ${minutes} min idle${lifecycle.storedIdleTimeoutMinutes === null ? " (console default)" : ""}`;
 }
 
+function handIdentityLine(hand: { index: number | null; alias: string | null }): string {
+  return `hand: ${hand.index === null ? "-" : `#${hand.index}`} ${hand.alias ?? "-"}\n`;
+}
+
 function lifecycleLines(lifecycle: HandLifecycle): string {
   const { min, max, canDisable } = lifecycle.idleMinutes;
   return (
-    `hand: ${lifecycle.index === null ? "-" : `#${lifecycle.index}`} ${lifecycle.alias ?? "-"}\n` +
+    handIdentityLine(lifecycle) +
     `tier: ${lifecycle.tier}\n` +
     `auto-pause: ${autoPauseState(lifecycle)}\n` +
     `range: ${min}-${max} min, ${canDisable ? "off allowed" : "off not allowed"}\n` +
@@ -2157,6 +2173,37 @@ async function runLifecycle(args: LifecycleArgs, io: HandsIO, provider: ConsoleH
   const result = idleTimeout === undefined ? await provider.lifecycle(ref) : await provider.setIdleTimeout(ref, idleTimeout);
   if (!result.ok) return failed(io, prefix, result.error);
   io.stdout(json ? `${JSON.stringify(result.value)}\n` : lifecycleLines(result.value));
+  return 0;
+}
+
+function coldPauseLines(coldPause: HandColdPause): string {
+  return (
+    handIdentityLine(coldPause) +
+    `move to cold: ${coldPause.moveToCold}\n` +
+    `pause id: ${coldPause.pauseId ?? "-"}\n` +
+    `requested at: ${coldPause.requestedAt ?? "-"}\n`
+  );
+}
+
+async function runColdPause(
+  ref: string,
+  tokens: string[],
+  io: HandsIO,
+  provider: ConsoleHandProvider,
+  prefix: string,
+): Promise<number> {
+  const json = tokens.includes("--json");
+  if (tokens.includes("--status")) {
+    const read = await provider.coldPause(ref);
+    if (!read.ok) return failed(io, prefix, read.error);
+    io.stdout(json ? `${JSON.stringify(read.value)}\n` : coldPauseLines(read.value));
+    return 0;
+  }
+  const requested = await provider.requestColdPause(ref);
+  if (!requested.ok) return failed(io, prefix, requested.error);
+  io.stdout(
+    json ? `${JSON.stringify(requested.value)}\n` : `requested cold storage for hand ${ref} at ${requested.value.requestedAt}\n`,
+  );
   return 0;
 }
 
@@ -2356,7 +2403,7 @@ export async function runHands(
       io.stderr(`${prefix}: --operator applies only to console hands\n`);
       return 1;
     }
-    if (verb === "check" || verb === "lifecycle") {
+    if (verb === "check" || verb === "lifecycle" || verb === "cold-pause") {
       io.stderr(`${prefix}: ${verb} applies only to console hands\n`);
       return 1;
     }
@@ -2381,6 +2428,11 @@ export async function runHands(
     if (!parsed.ok) return failed(io, prefix, parsed.error);
     const session = openConsoleOrReport(io, deps, flag.operator, prefix);
     return session.ok ? runLifecycle(parsed.args, session.io, session.provider, prefix) : 2;
+  } else if (verb === "cold-pause") {
+    const parsed = oneHand(rest, ["--status", "--json"]);
+    if (!parsed.ok) return failed(io, prefix, parsed.error);
+    const session = openConsoleOrReport(io, deps, flag.operator, prefix);
+    return session.ok ? runColdPause(parsed.ref, rest, session.io, session.provider, prefix) : 2;
   } else if (verb === "check") {
     const session = openConsoleOrReport(io, deps, flag.operator, prefix);
     return session.ok ? runCheck(rest, session.io, deps, session.config, session.authority, session.keyPath, prefix) : 2;
