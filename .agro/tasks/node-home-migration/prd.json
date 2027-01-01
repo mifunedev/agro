@@ -67,7 +67,7 @@
       ],
       "priority": 3,
       "passes": true,
-      "notes": "Operator decisions 2027-01-01: (1) No replay. #1903 makes the replay optional for this change, and no routing change and no cases.json change is in scope. (2) Add one sentence that links docs/node-migration.md at docs/lifecycle-commands.md lines 1811-1821. Commits: 7b02e8a2 (links), ab8fa084 (merge of development), f03e64a1 (sentence). Executed: each of the four docs and § Removed verbs links the page; the search finds no other copy of the steps, and the kept-volume paragraph of the destroy policy now links the page; CHANGELOG.md differs from development only by the #1895 entry (183 characters); ste-check gives the same 4 findings as development in docs/lifecycle-commands.md and no new finding elsewhere; git diff --check exit 0; six test files pass (182 passed, 1 skipped). Review repair 61550a71 shortens the three link texts; the links and criteria stay met.",
+      "notes": "Operator decisions 2027-01-01: (1) No replay. #1903 makes the replay optional for this change, and no routing change and no cases.json change is in scope. (2) Add one sentence that links docs/node-migration.md at docs/lifecycle-commands.md lines 1811-1821. Commits: 7b02e8a2 (links), ab8fa084 (merge of development), f03e64a1 (sentence). Executed: each of the four docs and § Removed verbs links the page; the search finds no other copy of the steps, and the kept-volume paragraph of the destroy policy now links the page; CHANGELOG.md differs from development only by the #1895 entry (183 characters); ste-check gives the same 4 findings as development in docs/lifecycle-commands.md and no new finding elsewhere; git diff --check exit 0; six test files pass (182 passed, 1 skipped). Review repair 61550a71 shortens the three link texts; the links and criteria stay met. Operator decision 2027-01-01, through the supervisor: approved a local merge of origin/development, a rerun of the checks, the push of the branch, and gh pr ready on green CI. The operator merges the PR.",
       "dependsOn": [
         "US-002"
       ],
@@ -84,6 +84,5 @@
     }
   ],
   "pr": 1895,
-  "reviewed": "ed3c80f9d22120e2d6d6841b2eecec888ccac92b",
-  "blocked": "Operator direction: stop before the push. Decision needed: approve a local merge of development (90eadd1f, conflict in CHANGELOG.md), a rerun of the checks, and then the push of task/1894-node-home-migration."
+  "reviewed": "ed3c80f9d22120e2d6d6841b2eecec888ccac92b"
 }
