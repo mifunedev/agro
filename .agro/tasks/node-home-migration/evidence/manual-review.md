@@ -1,8 +1,8 @@
 # Manual review, attempt 2: real migration runs of docs/node-migration.md
 
-**Result: in progress.** Run A is complete. Step 7 found no missing or changed line, and the
-destroy of the old sandbox kept each marker in the node. Run B waits for the operator at
-step 6, lines 569-573.
+**Result: in progress.** Runs A and B are complete. In both runs, step 7 found no missing or
+changed line, and the destroy of the old sandbox kept each marker in the node. Run C waits for
+the operator at step 1, lines 126-128.
 The record of the earlier blocked attempt is in
 [manual-review-attempt-1.md](manual-review-attempt-1.md).
 
@@ -21,8 +21,9 @@ The record of the earlier blocked attempt is in
 | Run | Setup | Page steps |
 |---|---|---|
 | A, volume, no checkout, new host folder, `brain` | `scratch-a2` from attempt 1 | complete, with the destroy |
-| B, host folder, no checkout, new host folder, `base` | `scratch-b` | stopped before lines 569-573 |
-| C, D | not assigned | none |
+| B, host folder, no checkout, new host folder, `base` | `scratch-b` | complete, with the destroy |
+| C, volume and checkout, kept volume, `brain` | `scratch-c` | stopped before lines 126-128 |
+| D | not assigned | none |
 
 ## Method
 
@@ -321,7 +322,14 @@ because the commands and the paths are the same. The sorted list has the SHA-256
 | 538, 544 | Step 5 | not run | none | the page skips step 5 for a host folder |
 | 557 | Step 6, create, with `--cpus 1 --memory 1g` added | worker | 0 | output below |
 | 564 | Step 6, `agro update` | not run | none | the home had no own `agro` |
-| 569-573 | Step 6, check | operator | not run | pending |
+| 569-573 | Step 6, check | operator, on the Docker host, 2027-01-01 | 0 | `mifune`, `/home/mifune`, `/home/mifune`, check passed |
+| 589-591 | Step 7, `after.content` | worker | 0 | no output |
+| 595-597 | Step 7, `after.meta` | worker | 0 | no output |
+| 603-605 | Step 7, `missing or changed` | worker | 0 | 0 lines in `lost.content`, 0 lines in `lost.meta` |
+| 611-613 | Step 7, `added or changed` | worker | 0 | no output, 0 lines in `new.content`, 0 lines in `new.meta` |
+| 631-633 | Step 7, old home, content | worker | 0 | no output |
+| 637-640 | Step 7, old home, metadata | worker | 0 | no output |
+| 646-647 | Step 7, old home check | worker | 0 | `source unchanged` |
 
 Output of lines 64-71:
 
@@ -372,6 +380,118 @@ and one mount, the host folder at `/home/mifune`. The container `scratch-b` has 
 | In `scratch-b`, before the move | 60 lines |
 | In the host folder after `target verified`, before the create | 58 of 58 lines are equal. The worker did not read the two `abs-link` contents, because the link path exists only in a node. |
 | In the host folder after the create | The 58 lines are equal. The list has the SHA-256 `dd065fffa44a54bce8b83f47f7314a9858d601ef279da8b1015df709ff578265`. |
+| In the host folder after step 7 | The 58 lines are equal. |
+| In the node as `mifune` after step 7 | 60 of 60 lines are equal, with the two `abs-link` contents. |
+| In the node as `mifune` after the destroy | 60 of 60 lines are equal. |
+
+## Run B: step 7, classification
+
+The lists `source.content`, `after.content`, and `source-after.content` have 16381 lines each.
+The lists `source.meta`, `after.meta`, and `source-after.meta` have 20160 lines each. No line is
+missing, changed, or added. The `base` node added no file to the home.
+
+## Run B: end
+
+The operator directed the destroy of `scratch-b` after step 7. Before the destroy, the container
+and the network had the Compose project `scratch-b`, and the registry entry had that name.
+
+| Lines | Command | Run by | Exit | Result |
+|---|---|---|---|---|
+| 762 | `agro node destroy scratch-b --yes` | worker, for the operator | 0 | output below |
+| 575 | `docker rm -f scratch-b-n` | worker | 0 | `scratch-b-n` |
+
+```text
+ Container scratch-b Stopping
+ Container scratch-b Stopped
+ Container scratch-b Removing
+ Container scratch-b Removed
+ Network scratch-b_default Removing
+ Network scratch-b_default Removed
+removed the sandbox entry /tmp/scratch-nhm/run2/.agro/sandboxes/scratch-b
+```
+
+| Object | State after the destroy |
+|---|---|
+| container, registry entry, and network of `scratch-b` | gone |
+| old home folder `src/b-home` | present, a new list is equal to `source.content` and `source.meta` |
+| node `scratch-b-n` | running |
+| target folder and backup folder | present |
+
+After `docker rm -f scratch-b-n`, the target folder was present with the 21 marker files.
+
+## Run C: fixture, not part of the page
+
+The names `scratch-c` and `scratch-c-n`, the volume `scratch-c_workspace`, the checkout folder, and
+the backup did not exist.
+
+1. The worker made the checkout `/tmp/scratch-nhm/run2/src/c-checkout` with `git init`, one
+   `README.md`, and one commit. The worker invented the local git identity.
+2. Legacy install, exit status 0:
+
+   ```bash
+   ~/old/node_modules/.bin/agro sandbox install docker --name scratch-c --yes --image=ghcr.io/mifunedev/agro:0.50.0 --checkout /tmp/scratch-nhm/run2/src/c-checkout
+   ```
+
+   The container became `healthy` with no restart. The mounts are the volume
+   `scratch-c_workspace` at `/home/sandbox` and a bind mount at `/home/sandbox/harness`. Docker
+   Desktop shows another source path for the bind mount. The commit and the git identity in
+   `~/harness` show that the mount is the checkout.
+3. The legacy sandbox filled the checkout with the files of its own harness and replaced the content
+   of `README.md`. `git status --short` showed 30 lines after the markers. The change came
+   before the migration and is not a result of the page.
+4. The marker commands of attempt 1, "Run A: setup", item 3, ran as the user `sandbox` with exit
+   status 0. The `nhm-harness` markers are in the checkout.
+5. `npm install -g --prefix "$HOME/.local" @mifune/agro@0.50.0` ran as the user `sandbox` with exit
+   status 0. `~/.local/bin/agro` is a link and prints version 0.50.0. The install also made `~/.npm`.
+   Runs A and B had no `agro` in the home, so this state is a test of line 564.
+6. The marker list after the last change has 60 lines. Each line is equal to the list of `scratch-a2`.
+   The sorted list has the SHA-256
+   `6e4d68b13d95faa1645d78907816132ea52bf5f12bcff2210e331387bde4410b`.
+
+## Run C: operator answers
+
+- The target is the kept volume `scratch-c_workspace`.
+- The operator approved the profile `brain`.
+- The work in the sandbox can stop.
+- The size for the create is `--cpus 1 --memory 1g`.
+- The confirmation that no other container uses the checkout is pending.
+- The approval of the restore is pending.
+
+## Run C: page blocks
+
+| Lines | Block | Run by | Exit | Result |
+|---|---|---|---|---|
+| 64-71 | Setup, read | worker | 0 | values below |
+| 86-98 | Setup, filled | worker | 0 | in front of each block |
+| 116-121 | Step 1, Host and tools, first block | worker | 0 | same output as in run A, check passed |
+| 126-128 | Step 1, Host and tools, second block | operator | not run | pending |
+
+Output of lines 64-71:
+
+```text
+ENTRY='/tmp/scratch-nhm/run2/.agro/sandboxes/scratch-c'
+HOME_SOURCE='scratch-c_workspace'
+CHECKOUT='/tmp/scratch-nhm/run2/src/c-checkout'
+IMAGE=sha256:58f624e9cc3d067d14ffc09a23e8c95086c1dceda68d7ee27c3b5739a2f64fed
+mount /home/sandbox
+mount /home/sandbox/harness
+```
+
+Filled setup block, lines 86-98:
+
+```bash
+NAME=scratch-c
+NEW=scratch-c-n
+PROFILE=brain
+TARGET=scratch-c_workspace
+ENTRY='/tmp/scratch-nhm/run2/.agro/sandboxes/scratch-c'
+HOME_SOURCE='scratch-c_workspace'
+CHECKOUT='/tmp/scratch-nhm/run2/src/c-checkout'
+OLD_HOME=/home/sandbox
+IMAGE=sha256:58f624e9cc3d067d14ffc09a23e8c95086c1dceda68d7ee27c3b5739a2f64fed
+BACKUP="$HOME/agro-migration/$NAME"
+CHECK_VOLUME="$NAME-archive-check"
+```
 
 ## Guard denials
 
@@ -397,10 +517,12 @@ None.
 | `docker inspect --format`, `docker volume ls`, `docker network ls`, `ls`, and `jq` before and after the destroy | Confirm the owner of each object and record what stayed. |
 | `agro sandbox install docker` with the legacy CLI, and the marker commands | Make the fixture `scratch-b`. |
 | In run B, the same marker reads and `docker inspect --format` reads as in run A | Compare the markers and record the state. |
+| `--yes` on `agro node destroy scratch-b`, and a new list of `src/b-home` | Give the required flag without a terminal. Show that the destroy kept the old home folder. |
+| `git init`, `git config --local`, `git add`, `git commit`, the legacy install, `npm install`, and reads in `scratch-c` | Make and check the fixture `scratch-c`. |
 
 ## Shapes and parts without a run
 
-- Run B after line 557: the step 6 check and step 7.
+- Run C after lines 116-121.
 - A `missing or changed` line, and a change that `agro update` makes.
-- Runs C and D.
+- Run D.
 - The kept volume, the restore, and each rollback.
