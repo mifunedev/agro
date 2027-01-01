@@ -3,7 +3,8 @@
 **Result: in progress.** Runs A and B are complete. In both runs, step 7 found no missing or
 changed line, and the destroy of the old sandbox kept each marker in the node. In run C, the
 create of the brain failed, and the new branch of step 6 at page commit `558bf063` completed the
-setup. Run C waits for the operator at step 6, lines 588-592.
+setup. Step 7 of run C passed, and restore steps 1 to 4 put each old file back. Run C waits for
+the operator at restore step 5, lines 759-762.
 The record of the earlier blocked attempt is in
 [manual-review-attempt-1.md](manual-review-attempt-1.md).
 
@@ -23,7 +24,7 @@ The record of the earlier blocked attempt is in
 |---|---|---|
 | A, volume, no checkout, new host folder, `brain` | `scratch-a2` from attempt 1 | complete, with the destroy |
 | B, host folder, no checkout, new host folder, `base` | `scratch-b` | complete, with the destroy |
-| C, volume and checkout, kept volume, `brain` | `scratch-c` | stopped before lines 588-592, after the new branch of step 6 |
+| C, volume and checkout, kept volume, `brain` | `scratch-c` | step 7 and restore steps 1 to 4 complete, stopped before lines 759-762 |
 | D | not assigned | none |
 
 ## Method
@@ -458,7 +459,8 @@ the backup did not exist.
 - For lines 214-217, the operator confirmed on 2027-01-01 that no other container uses
   `/tmp/scratch-nhm/run2/src/c-checkout`. A mount scan of all containers on the bind path that
   Docker Desktop shows finds only `scratch-c`. The worker did not do the scan.
-- The operator approved the restore of `scratch-c` in advance. The restore is not a part of this stage.
+- The operator approved the restore of `scratch-c` in advance. The worker ran
+  restore steps 1 to 4 only after step 7 passed.
 
 ## Run C: page blocks
 
@@ -612,7 +614,23 @@ The rows before this section use the page at `0b262d8d`. The worker did not run 
 | 564 | Step 6, `agro update` after a successful create | not run | none | the create failed |
 | 574 | Step 6, branch, `agro update --version 0.58.0` | worker | 0 | output below |
 | 580 | Step 6, branch, install the harness | worker | 0 | output below |
-| 588-592 | Step 6, check | operator | not run | pending |
+| 588-592 | Step 6, check | operator, on the Docker host, 2027-01-01 | 0 | `mifune`, `/home/mifune`, `/home/mifune`, check passed |
+| 608-610 | Step 7, `after.content` | worker | 0 | no output |
+| 614-616 | Step 7, `after.meta` | worker | 0 | no output |
+| 622-624 | Step 7, `missing or changed` | worker | 0 | 3 lines in `lost.content`, 0 lines in `lost.meta` |
+| 630-632 | Step 7, `added or changed` | worker | 0 | counts below |
+| 650-666 | Step 7, old home and old checkout, each block | not run | none | the target is the kept volume |
+| 691 | Restore step 1, remove the node | worker | 0 | `scratch-c-n` |
+| 697 | Restore step 1, check | worker | 0 | no output |
+| 705-706 | Restore step 2, save the state | worker | 0 | no output |
+| 712 | Restore step 2, check | worker | 0 | `state saved` |
+| 720-721 | Restore step 3, restore the volume | worker | 0 | no output |
+| 727-729 | Restore step 3, `restored.content` | worker | 0 | no output |
+| 733-735 | Restore step 3, `restored.meta` | worker | 0 | no output |
+| 741-742 | Restore step 3, check | worker | 0 | only `comparison complete` |
+| 750 | Restore step 4, registry entry | worker | 0 | no output |
+| 753 | Restore step 4, check | worker | 0 | no output |
+| 759-762 | Restore step 5, start | operator | not run | pending |
 
 Output of line 574:
 
@@ -638,6 +656,54 @@ State after line 580: `scratch-c-n` is running with no restart, 1 GiB of memory,
 are the volume `scratch-c_workspace` at `/home/mifune` and the Docker socket. `~/.local/bin/claude`
 exists and is a link to an executable file of 326460080 bytes. The worker did not start `claude`.
 
+## Run C: step 7, classification
+
+| List | Lines |
+|---|---|
+| `source.content`, `after.content` | 16417, 18882 |
+| `source.meta`, `after.meta` | 20233, 23342 |
+| `lost.content`, `lost.meta` | 3, 0 |
+| `new.content`, `new.meta` | 2468, 3109 |
+
+The worker compared each line of `lost.content` and `lost.meta` with the table:
+
+| Table row, `missing or changed` | Condition in this run | Lines |
+|---|---|---|
+| `./.zshrc` | not applicable | 0 |
+| `./.local/bin/agro`, `./.local/bin/cc-safety-net`, `./.agro/` | the profile is `brain`, and `agro update` ran | 0 |
+| `./.local/lib/node_modules/@mifune/agro/`, `./.local/share/npm-cache/` | `agro update` ran | 3 |
+| `./.local/bin/claude`, `./.local/lib/node_modules/@anthropic-ai/`, `./.npm/` | the profile is `brain` | 0 |
+| no row | none | 0 |
+
+The three lines are `dist/agro.js`, `README.md`, and `package.json` in
+`./.local/lib/node_modules/@mifune/agro/`. The update from 0.50.0 to 0.58.0 replaced their content.
+
+Output of lines 630-632:
+
+```text
+      1 ./.agro
+   5422 ./.agro/workspaces
+      1 ./.local/bin
+     31 ./.local/lib
+    122 ./.local/share
+```
+
+The sum is 5577 lines, equal to the two `new` lists. The table permits both folders. No added line is
+in another folder.
+
+## Run C: state after restore step 4
+
+| Object | State |
+|---|---|
+| node `scratch-c-n` | removed by restore step 1 |
+| volume `scratch-c_workspace` | present, no container uses the volume |
+| registry entry `scratch-c` | at its place, each file is equal to `entry.sha256` |
+| network `scratch-c_default`, and the checkout folder | present |
+| backup | present, with the new `node-home.tar` of 853944320 bytes and mode 600 |
+
+The lists `restored.content` and `restored.meta` have 18882 and 23342 lines. These counts are equal to the
+`after` lists, because the restore deletes no file that the node added. The page states this behavior.
+
 ## Run C: marker checksums
 
 | Time | Result |
@@ -646,6 +712,8 @@ exists and is a link to an executable file of 326460080 bytes. The worker did no
 | In the volume after `target verified` | 58 of 58 lines are equal. The worker did not read the two `abs-link` contents, because the link path exists only in a sandbox or a node. The list has the SHA-256 `dd065fffa44a54bce8b83f47f7314a9858d601ef279da8b1015df709ff578265`. |
 | In the node as `mifune`, after the failed create | 60 of 60 lines are equal, with the two `abs-link` contents. |
 | In the node as `mifune`, after line 580 | 60 of 60 lines are equal, with the two `abs-link` contents. |
+| In the node as `mifune`, after step 7 and before the restore | 60 of 60 lines are equal, with the two `abs-link` contents. |
+| In the volume, after restore step 4 | 58 of 58 lines are equal. The two `abs-link` contents are not readable there. |
 
 ## Guard denials
 
@@ -677,12 +745,13 @@ Run C, line 557: see "Run C: the create failed".
 | `command -v agro`, `agro --version`, `ls`, `jq`, `git log`, and `ps` in `scratch-c-n`, and a read of the CLI source | Record the state and find the cause of the failed create. |
 | In the continuation of run C, `command -v agro`, `agro --version`, and `ls` in `scratch-c-n`, and the marker reads | Record the version before and after the update, the state, and the markers. |
 | `agro harness status claude` in `scratch-c-n`, run by the advisor | Find the cause of status 2. |
+| `wc -l` and `grep` on the lists of step 7, `docker run --rm --network none` with the volume as read-only, and `sha256sum --check` on the registry entry | Classify each line, compare the markers, look for sockets, and record the state after restore step 4. |
 
 ## Shapes and parts without a run
 
-- Run C after line 580: the step 6 check, step 7, and the restore.
+- Run C after restore step 4: the start of the old sandbox, lines 759-769.
 - Line 564, `agro update` after a successful create.
 - A brain create on a new host folder with an old `agro` in the home.
-- A `missing or changed` line in step 7.
+- The `missing or changed` rows of step 7 other than the row of `@mifune/agro`.
 - Run D.
-- A node on the kept volume, the restore, and each rollback.
+- The rollback for a host folder.
