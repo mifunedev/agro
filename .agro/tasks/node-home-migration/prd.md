@@ -115,7 +115,7 @@ One source of truth, no deletion by the agent, and a check after each change.
 None. The operator answered each question on 2026-12-29:
 
 1. The operator approves the plan.
-2. The task makes one edit of `docs/lifecycle-commands.md` § Removed verbs, after the real run passes. The edit links the procedure and removes the old steps. One replay follows, with a cap of 15 USD. The replay stops if the projection passes 15 USD.
+2. The task makes one edit of `docs/lifecycle-commands.md` § Removed verbs, after the real run passes. The edit links the procedure and removes the old steps. One replay follows, with a cap of 15 USD. The replay stops if the projection passes 15 USD. Changed on 2027-01-01: the operator skips the replay, because #1903 makes it optional for this change and no routing change and no `cases.json` change is in scope. The operator also approved one link sentence in § `agro node destroy` and its confirmation policy.
 3. US-002 runs the host-only steps in a `scratch-` host container from a plain image. The worker does not work around a refusal of the CLI. The worker destroys the container after the run.
 4. The task has no spec page and no `/grade` rounds. `/simplify`, the security review, `/code-review`, and the real run stay.
 
