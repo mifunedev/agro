@@ -352,9 +352,9 @@ Any other value exits 1 with `--idle-timeout must be a whole number of minutes, 
 The console refuses a value outside the range of the node tier.
 Only console nodes support `lifecycle`.
 To request the move of a paused console node to cold storage before its cold delay ends, run `agro node cold-pause <node> --operator`.
-To read the state of the move without a request, add `--status`.
+To confirm the request, or to read the state of the move without a request, run `agro node cold-pause <node> --status --operator`.
 The `cold-pause` verb needs operator authority. Only console nodes support `cold-pause`.
-Confirm the resulting state with `agro node list`.
+After `pause`, `resume`, or `destroy`, confirm the resulting state with `agro node list`.
 Never destroy an unrelated node or a borrowed VM. A base under the exception is not an unrelated node.
 
 ## Failure remedies

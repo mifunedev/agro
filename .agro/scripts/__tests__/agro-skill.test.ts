@@ -27,7 +27,7 @@ describe("agro skill", () => {
     expect(description.length).toBeLessThanOrEqual(1024);
     expect(description).toContain("TRIGGER when:");
     expect(description).toContain("offload work to a node");
-    for (const verb of NODE_VERBS) expect(flatDescription, verb).toMatch(new RegExp(`\\b${verb}\\b`));
+    for (const verb of NODE_VERBS) expect(flatDescription, verb).toMatch(new RegExp(`(?<![\\w-])${verb}(?![\\w-])`));
     for (const route of ["/validate-agro", "/herdr", "/worktrees"]) expect(flatDescription).toContain(route);
     expect(flatDescription).toMatch(/AGRO validation[^.]*\/validate-agro/);
     expect(flatDescription).toMatch(/interactive process[^.]*\/herdr/);

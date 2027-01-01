@@ -203,7 +203,7 @@ function toHandColdPauseRequest(node: ConsoleNode, body: unknown): HandColdPause
 
 function noPauseIdLine(ref: string, status: string): string {
   return status === "paused"
-    ? `hand ${ref} cannot move to cold storage: its disk is already cold, its move already started, or this pause does not allow a move`
+    ? `hand ${ref} has no pause that can move to cold storage now: the pause may not be complete yet, the disk may already be cold or moving, or the console may not allow a move; rerun with --status later`
     : `hand ${ref} is ${status}: cold-pause needs a paused hand`;
 }
 

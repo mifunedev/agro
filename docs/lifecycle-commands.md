@@ -1068,8 +1068,11 @@ agro node update web --json   # one JSON line
   `index`, `alias`, `moveToCold`, `pauseId`, and `requestedAt`.
 - `cold-pause` exits 0 on success. A console refusal, a request for a hand that
   is not paused, or a bad argument exits 1. Missing console credentials exit 2.
-  For a console refusal such as HTTP 409 `COLD_PAUSE_CHANGED` or HTTP 503
-  `COLD_PAUSE_INACTIVE`, the command prints the console line.
+  For a console refusal such as HTTP 409 `COLD_PAUSE_CHANGED` or HTTP 409
+  `NODE_OPERATION_CONFLICT`, the command prints the console line.
+- If the console gives no pause id, `cold-pause <hand>` sends no request to
+  move, prints its own line, and exits 1. A new pause can have no pause id until
+  the console records the pause as complete.
 - If the console returns HTTP 403 to `destroy` without an error code, the
   command prints `destroy needs the admin role in agro-console`. For other
   HTTP 403 responses, the command prints the console message and exits 1.

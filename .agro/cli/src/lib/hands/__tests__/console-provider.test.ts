@@ -218,7 +218,7 @@ describe("console provider cold pause", () => {
     [
       "a paused hand",
       PAUSED_NODE,
-      "hand otter cannot move to cold storage: its disk is already cold, its move already started, or this pause does not allow a move",
+      "hand otter has no pause that can move to cold storage now: the pause may not be complete yet, the disk may already be cold or moving, or the console may not allow a move; rerun with --status later",
     ],
   ])("sends no POST without a pause id for %s", async (_name, node, error) => {
     const { provider, requests } = fakeConsole([node, UNAVAILABLE]);
