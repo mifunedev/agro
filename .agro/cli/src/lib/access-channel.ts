@@ -1,33 +1,33 @@
+import { once } from "node:events";
 import { chmodSync, lstatSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import {
+  createServer as createHttpServer,
+  request as httpRequest,
+  type IncomingMessage,
+  type Server as HttpServer,
+  type ServerResponse,
+} from "node:http";
 import { createConnection, createServer, type ListenOptions, type Server, type Socket } from "node:net";
 import { dirname, join } from "node:path";
-import { isDeepStrictEqual } from "node:util";
-import {
-  hasExactFields,
-  issueReadRequest,
-  NoAccessChannelError,
-  parseIssueNumber,
-  parseIssueReadAnswer,
-  parseIssueReadRequest,
-  type AccessChannel,
-  type IssueReadAnswer,
-  type IssueReadRequest,
-} from "./access-schema.js";
+import { json } from "node:stream/consumers";
+import { connectorLink, type Refuse } from "./access-link.js";
 import { resolveUserStateHome } from "./layout.js";
 
 export const ACCESS_PORT = 17893;
+export const GIT_PORT = 17894;
 const ACCESS_USER = "agroaccess";
-const MAX_WAITING_REQUESTS = 16;
 
-const MAX_REQUEST_LINE_BYTES = 512;
-const MAX_ANSWER_LINE_BYTES = 8192;
 const MAX_LOCAL_CLIENTS = 64;
-const MAX_REQUEST_ID = 2_147_483_647;
-const ANSWER_WAIT_MS = 15_000;
-const COMMAND_WAIT_MS = 20_000;
-const NEWLINE = 0x0a;
-const UNAVAILABLE: IssueReadAnswer = { ok: false, error: "unavailable" };
-const NO_CONNECTOR = { connected: false };
+const HEADERS_WAIT_MS = 60_000;
+const IDLE_MS = 90_000;
+const SETTINGS_WAIT_MS = 15_000;
+const STATUS_WAIT_MS = 5_000;
+
+const STATUS_HOST = "agro.invalid";
+const STATUS_PATH = "/status";
+const GIT_TARGET = /^http:\/\/github\.com(?::80)?(\/.*)$/i;
+const GIT_REFUSAL = "This proxy accepts only requests for http://github.com/.";
+const ESTABLISHED = "01";
 
 export class AccessHelperError extends Error {}
 
@@ -39,57 +39,24 @@ export interface AccessHelperOptions {
   log: (line: string) => void;
   socketPath?: string;
   port?: number;
-  waitMs?: number;
+  gitPort?: number;
+  idleMs?: number;
+  settingsMs?: number;
   acceptsPeer?: (socket: Socket) => boolean;
+  acceptsGitPeer?: (socket: Socket) => boolean;
 }
 
 type ConnectionEnds = Pick<Socket, "remoteAddress" | "remotePort" | "localAddress" | "localPort">;
+type ReadText = (path: string) => string;
 
-interface WaitingRead {
-  number: number;
-  settle: (answer: IssueReadAnswer) => void;
-}
+const readSystemFile: ReadText = (path) => readFileSync(path, "utf8");
 
-interface Connector {
-  socket: Socket;
-  waiting: Map<number, WaitingRead>;
-}
-
-function accessSocketPath(): string {
-  return join(resolveUserStateHome(), "run", "access.sock");
+export function accessSocketPath(env?: NodeJS.ProcessEnv, home?: string): string {
+  return join(resolveUserStateHome(env, home), "run", "access.sock");
 }
 
 function errorCode(error: unknown): string {
   return (error as NodeJS.ErrnoException).code ?? "unknown error";
-}
-
-function encodeLine(value: unknown): string {
-  return `${JSON.stringify(value)}\n`;
-}
-
-function parseJsonLine(line: Buffer): unknown {
-  try {
-    return JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(line));
-  } catch {
-    return undefined;
-  }
-}
-
-function readJsonLines(socket: Socket, maxBytes: number, onLine: (value: unknown) => void): void {
-  let buffered: Buffer = Buffer.alloc(0);
-  socket.on("data", (chunk: Buffer) => {
-    buffered = Buffer.concat([buffered, chunk]);
-    while (!socket.destroyed && buffered.length > 0) {
-      const end = buffered.subarray(0, maxBytes).indexOf(NEWLINE);
-      if (end === -1) {
-        if (buffered.length >= maxBytes) socket.destroy();
-        return;
-      }
-      const line = buffered.subarray(0, end);
-      buffered = buffered.subarray(end + 1);
-      onLine(parseJsonLine(line));
-    }
-  });
 }
 
 function procAddress(address: string, port: number): string {
@@ -99,21 +66,20 @@ function procAddress(address: string, port: number): string {
 
 function socketOwner(tcpTable: string, local: string, remote: string): string | undefined {
   const rows = tcpTable.split("\n").slice(1).map((line) => line.trim().split(/\s+/));
-  return rows.find((fields) => fields[1] === local && fields[2] === remote)?.[7];
+  return rows.find((fields) => fields[1] === local && fields[2] === remote && fields[3] === ESTABLISHED)?.[7];
 }
 
 function accountUid(passwd: string, name: string): string | undefined {
   return passwd.split("\n").map((line) => line.split(":")).find((fields) => fields[0] === name)?.[2];
 }
 
-export function isConsoleConnector(
+export function isPeerOfUser(
   { remoteAddress, remotePort, localAddress, localPort }: ConnectionEnds,
-  readText: (path: string) => string = (path) => readFileSync(path, "utf8"),
+  uid: string | undefined,
+  readText: ReadText = readSystemFile,
 ): boolean {
-  if (!remoteAddress || !remotePort || !localAddress || !localPort) return false;
+  if (uid === undefined || !remoteAddress || !remotePort || !localAddress || !localPort) return false;
   try {
-    const uid = accountUid(readText("/etc/passwd"), ACCESS_USER);
-    if (uid === undefined || !/^[1-9]\d*$/.test(uid)) return false;
     const peer = procAddress(remoteAddress, remotePort);
     const listener = procAddress(localAddress, localPort);
     return socketOwner(readText("/proc/net/tcp"), peer, listener) === uid;
@@ -122,84 +88,13 @@ export function isConsoleConnector(
   }
 }
 
-function isRequestId(value: unknown): value is number {
-  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= MAX_REQUEST_ID;
-}
-
-function answeredNumber(answer: unknown): number {
-  if (!hasExactFields(answer, ["ok", "issue"]) || !hasExactFields(answer.issue, ["number", "title", "state"])) return NaN;
-  const { number } = answer.issue;
-  return typeof number === "number" ? (parseIssueNumber(String(number)) ?? NaN) : NaN;
-}
-
-function connectorLink(log: (line: string) => void, waitMs: number, acceptsPeer: (socket: Socket) => boolean) {
-  let current: Connector | undefined;
-  let lastId = 0;
-
-  const release = (connector: Connector): boolean => {
-    const wasCurrent = current === connector;
-    if (wasCurrent) current = undefined;
-    connector.socket.destroy();
-    for (const read of [...connector.waiting.values()]) read.settle(UNAVAILABLE);
-    return wasCurrent;
-  };
-
-  const receive = (connector: Connector, message: unknown): void => {
-    if (!hasExactFields(message, ["id", "answer"]) || !isRequestId(message.id)) {
-      connector.socket.destroy();
-      return;
-    }
-    const read = connector.waiting.get(message.id);
-    const answer = parseIssueReadAnswer(message.answer, read?.number ?? answeredNumber(message.answer));
-    if (isDeepStrictEqual(answer, message.answer)) read?.settle(answer);
-    else connector.socket.destroy();
-  };
-
-  return {
-    accept(socket: Socket): void {
-      socket.on("error", () => socket.destroy());
-      if (!acceptsPeer(socket)) {
-        socket.destroy();
-        log("connection refused");
-        return;
-      }
-      const replaced = current !== undefined && release(current);
-      const connector: Connector = { socket, waiting: new Map() };
-      current = connector;
-      log(replaced ? "connector replaced" : "connector connected");
-      socket.on("close", () => {
-        if (release(connector)) log("connector disconnected");
-      });
-      readJsonLines(socket, MAX_ANSWER_LINE_BYTES, (message) => receive(connector, message));
-    },
-
-    read(request: IssueReadRequest, respond: (reply: unknown) => void): void {
-      const connector = current;
-      if (connector === undefined) {
-        respond(NO_CONNECTOR);
-        return;
-      }
-      if (connector.waiting.size >= MAX_WAITING_REQUESTS) {
-        respond({ answer: UNAVAILABLE });
-        return;
-      }
-      do lastId = (lastId % MAX_REQUEST_ID) + 1;
-      while (connector.waiting.has(lastId));
-      const id = lastId;
-      const settle = (answer: IssueReadAnswer): void => {
-        clearTimeout(timer);
-        connector.waiting.delete(id);
-        respond({ answer });
-      };
-      const timer = setTimeout(() => settle(UNAVAILABLE), waitMs);
-      connector.waiting.set(id, { number: request.number, settle });
-      connector.socket.write(encodeLine({ id, request }));
-    },
-
-    close(): void {
-      if (current !== undefined) release(current);
-    },
-  };
+export function isConsoleConnector(ends: ConnectionEnds, readText: ReadText = readSystemFile): boolean {
+  try {
+    const uid = accountUid(readText("/etc/passwd"), ACCESS_USER);
+    return uid !== undefined && /^[1-9]\d*$/.test(uid) && isPeerOfUser(ends, uid, readText);
+  } catch {
+    return false;
+  }
 }
 
 function listen(server: Server, options: ListenOptions, onAcceptError: () => void): Promise<void> {
@@ -211,6 +106,27 @@ function listen(server: Server, options: ListenOptions, onAcceptError: () => voi
       resolve();
     });
   });
+}
+
+async function listenOnPort(server: Server, port: number, onAcceptError: () => void): Promise<void> {
+  try {
+    await listen(server, { host: "127.0.0.1", port }, onAcceptError);
+  } catch (error) {
+    const code = errorCode(error);
+    throw new AccessHelperError(
+      code === "EADDRINUSE" ? `port ${port} on 127.0.0.1 is in use` : `cannot listen on 127.0.0.1:${port}: ${code}`,
+    );
+  }
+}
+
+async function listenOnSocket(server: Server, socketPath: string, onAcceptError: () => void): Promise<void> {
+  try {
+    rmSync(socketPath, { force: true });
+    await listen(server, { path: socketPath }, onAcceptError);
+    chmodSync(socketPath, 0o600);
+  } catch (error) {
+    throw new AccessHelperError(`cannot listen on ${socketPath}: ${errorCode(error)}`);
+  }
 }
 
 function closeServer(server: Server): Promise<void> {
@@ -247,96 +163,106 @@ function prepareSocketFolder(socketPath: string): void {
   }
 }
 
+function sendText(response: ServerResponse, status: number, type: string, text: string): void {
+  response.writeHead(status, { "content-type": type, "content-length": Buffer.byteLength(text) }).end(text);
+}
+
+function sendJson(response: ServerResponse, status: number, value: unknown): void {
+  sendText(response, status, "application/json", JSON.stringify(value));
+}
+
+const refuseGh: Refuse = (response, status, message) => sendJson(response, status, { message });
+const refuseGit: Refuse = (response, status, message) => sendText(response, status, "text/plain", `${message}\n`);
+
+function refuseTunnel(_request: IncomingMessage, socket: Socket): void {
+  socket.on("error", () => socket.destroy());
+  socket.write("HTTP/1.1 403 Forbidden\r\nconnection: close\r\ncontent-length: 0\r\n\r\n");
+  socket.destroySoon();
+}
+
+function createLocalServer(handle: (request: IncomingMessage, response: ServerResponse) => void): HttpServer {
+  const server = createHttpServer({ requestTimeout: 0, headersTimeout: HEADERS_WAIT_MS }, handle);
+  server.maxConnections = MAX_LOCAL_CLIENTS;
+  server.on("connect", refuseTunnel);
+  return server;
+}
+
 export async function startAccessHelper(options: AccessHelperOptions): Promise<AccessHelper> {
   const {
     log,
     socketPath = accessSocketPath(),
     port = ACCESS_PORT,
-    waitMs = ANSWER_WAIT_MS,
+    gitPort = GIT_PORT,
+    idleMs = IDLE_MS,
+    settingsMs = SETTINGS_WAIT_MS,
     acceptsPeer = isConsoleConnector,
+    acceptsGitPeer = (socket) => isPeerOfUser(socket, process.getuid?.().toString()),
   } = options;
-  const link = connectorLink(log, waitMs, acceptsPeer);
-  const clients = new Set<Socket>();
+  const link = connectorLink({ log, idleMs, settingsMs, acceptsPeer });
 
   const connectorServer = createServer((socket) => link.accept(socket));
-  const localServer = createServer((socket) => {
-    clients.add(socket);
-    const deadline = setTimeout(() => socket.destroy(), waitMs);
-    let requested = false;
-    socket.on("error", () => socket.destroy());
-    socket.on("close", () => {
-      clearTimeout(deadline);
-      clients.delete(socket);
-    });
-    readJsonLines(socket, MAX_REQUEST_LINE_BYTES, (message) => {
-      const request = parseIssueReadRequest(message);
-      if (requested || request === undefined) {
-        socket.destroy();
-        return;
-      }
-      requested = true;
-      clearTimeout(deadline);
-      link.read(request, (reply) => {
-        if (!socket.destroyed) socket.end(encodeLine(reply), () => socket.destroy());
-      });
-    });
+  const ghServer = createLocalServer((request, response) => {
+    const { url: path = "", headers: { host: authority } } = request;
+    if (!authority || !path.startsWith("/")) {
+      refuseGh(response, 400, "The request needs a Host header and a path.");
+    } else if (authority.toLowerCase() === STATUS_HOST) {
+      if (path === STATUS_PATH) sendJson(response, 200, { connected: link.isConnected() });
+      else refuseGh(response, 404, "The helper has no such path.");
+    } else {
+      link.forward(request, response, { authority, path }, refuseGh);
+    }
   });
-  localServer.maxConnections = MAX_LOCAL_CLIENTS;
+  const gitServer = createLocalServer((request, response) => {
+    const path = GIT_TARGET.exec(request.url ?? "")?.[1];
+    if (path === undefined || request.headers.upgrade !== undefined) refuseGit(response, 403, GIT_REFUSAL);
+    else link.forward(request, response, { authority: "github.com", path }, refuseGit);
+  });
+  gitServer.on("connection", (socket) => {
+    if (!acceptsGitPeer(socket)) socket.destroy();
+  });
+
+  const close = async (): Promise<void> => {
+    const closed = [connectorServer, gitServer, ghServer].filter((server) => server.listening).map(closeServer);
+    link.close();
+    gitServer.closeAllConnections();
+    ghServer.closeAllConnections();
+    await Promise.all(closed);
+  };
 
   prepareSocketFolder(socketPath);
   if (await hasLiveHelper(socketPath)) throw new AccessHelperError(`another helper uses ${socketPath}`);
+  const onLocalError = (): void => log("cannot accept a local connection");
   try {
-    await listen(connectorServer, { host: "127.0.0.1", port }, () => log("cannot accept a connection from Console"));
+    await listenOnPort(connectorServer, port, () => log("cannot accept a connection from Console"));
+    await listenOnPort(gitServer, gitPort, onLocalError);
+    await listenOnSocket(ghServer, socketPath, onLocalError);
   } catch (error) {
-    const code = errorCode(error);
-    throw new AccessHelperError(
-      code === "EADDRINUSE" ? `port ${port} on 127.0.0.1 is in use` : `cannot listen on 127.0.0.1:${port}: ${code}`,
-    );
+    await close();
+    throw error;
   }
-  try {
-    rmSync(socketPath, { force: true });
-    await listen(localServer, { path: socketPath }, () => log("cannot accept a local connection"));
-    chmodSync(socketPath, 0o600);
-  } catch (error) {
-    link.close();
-    if (localServer.listening) await closeServer(localServer);
-    await closeServer(connectorServer);
-    throw new AccessHelperError(`cannot listen on ${socketPath}: ${errorCode(error)}`);
-  }
-  log(`listening on 127.0.0.1:${port} and ${socketPath}`);
-
-  return {
-    async close() {
-      const localClosed = closeServer(localServer);
-      const connectorClosed = closeServer(connectorServer);
-      link.close();
-      for (const client of clients) if (!client.writableEnded) client.destroy();
-      await Promise.all([localClosed, connectorClosed]);
-    },
-  };
+  log(`listening on 127.0.0.1:${port}, 127.0.0.1:${gitPort} and ${socketPath}`);
+  return { close };
 }
 
-export function localAccessChannel(options: { socketPath?: string; waitMs?: number } = {}): AccessChannel {
-  return (request) =>
-    new Promise((resolve, reject) => {
-      const socket = createConnection(options.socketPath ?? accessSocketPath());
-      const finish = (complete: () => void): void => {
-        clearTimeout(timer);
-        complete();
-        socket.destroy();
-      };
-      const fail = (error: Error): void => finish(() => reject(error));
-      const timer = setTimeout(() => fail(new Error("the helper did not answer")), options.waitMs ?? COMMAND_WAIT_MS);
-      socket.on("error", (error) => {
-        const absent = ["ENOENT", "ECONNREFUSED"].includes(errorCode(error));
-        fail(absent ? new NoAccessChannelError() : error);
-      });
-      socket.on("close", () => fail(new Error("the helper closed the connection")));
-      readJsonLines(socket, MAX_ANSWER_LINE_BYTES, (reply) => {
-        if (hasExactFields(reply, ["answer"])) finish(() => resolve(reply.answer));
-        else if (isDeepStrictEqual(reply, NO_CONNECTOR)) fail(new NoAccessChannelError());
-        else fail(new Error("the helper sent an invalid reply"));
-      });
-      socket.write(encodeLine(issueReadRequest(request.number)));
-    });
+export async function readHelperStatus(
+  socketPath: string,
+  waitMs = STATUS_WAIT_MS,
+): Promise<{ helper: boolean; connector: boolean }> {
+  const request = httpRequest({
+    socketPath,
+    path: STATUS_PATH,
+    headers: { host: STATUS_HOST },
+    agent: false,
+    signal: AbortSignal.timeout(waitMs),
+  });
+  request.on("error", () => {});
+  try {
+    const answered = once(request, "response") as Promise<[IncomingMessage]>;
+    request.end();
+    const [answer] = await answered;
+    const { connected } = (await json(answer)) as { connected?: unknown };
+    return { helper: typeof connected === "boolean", connector: connected === true };
+  } catch {
+    return { helper: false, connector: false };
+  }
 }

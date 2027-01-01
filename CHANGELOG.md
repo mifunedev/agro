@@ -13,8 +13,9 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 - Accept an absolute host path in `agro node create --provider docker --volume` to use an existing host folder as the home of the node ([#1893](https://github.com/mifunedev/agro/pull/1893)).
 - Add `--allow-host-home` to `agro node create --provider docker` to permit a whole host home in `--volume` ([#1893](https://github.com/mifunedev/agro/pull/1893)).
 - Add `docs/node-migration.md`, a procedure that moves a legacy sandbox to an agro node with a backup and a checksum comparison ([#1895](https://github.com/mifunedev/agro/pull/1895)).
-- Add `agro access issue <number>` to read the number, state, and title of one issue without an access token ([#1901](https://github.com/mifunedev/agro/pull/1901)).
-- Add `agro access listen` to run the access helper that connects `agro access issue` to Console; without a connection, each valid read exits 4 ([#1905](https://github.com/mifunedev/agro/pull/1905)).
+- Add `agro access setup` to set up `git` and `gh` for the access service without a GitHub token on the node ([#1911](https://github.com/mifunedev/agro/pull/1911)).
+- Add `agro access status` to check the access helper, the connection from Console, and the settings of `git` and `gh` ([#1911](https://github.com/mifunedev/agro/pull/1911)).
+- Add `agro access listen` to run the access helper that Console starts on a node ([#1905](https://github.com/mifunedev/agro/pull/1905)).
 - Add `pnpm run eval:routing` to check the routing replay record against the current instruction files on request; `pnpm test` now skips only that check ([#1903](https://github.com/mifunedev/agro/pull/1903)).
 
 ### Changed
@@ -30,9 +31,12 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 - Run `/state-machines` before `/delegate` in the default advisor workflow when a plan changes a risky lifecycle ([#1891](https://github.com/mifunedev/agro/pull/1891)).
 - Read the operator statement for a dedicated VM from `/etc/agro/dedicated-vm` in `/supervisor`, so the operator records it one time per machine; on an existing dedicated VM, create the file before the next supervised launch or restart of an advisor ([#1896](https://github.com/mifunedev/agro/issues/1896)).
 - Keep advisors and coding workers on the brain, and limit a hand to dev servers, builds, tests, and browser checks ([#1899](https://github.com/mifunedev/agro/pull/1899)).
+- Carry the requests of `git` and `gh` in `agro access listen`, through port 17894 and the socket `access.sock` ([#1911](https://github.com/mifunedev/agro/pull/1911)).
+- Show `connected through Console` in the login banner for a node that `agro access setup` set up ([#1911](https://github.com/mifunedev/agro/pull/1911)).
 
 ### Removed
 
+- Remove `agro access issue`, which no release contains; use `gh issue view` after `agro access setup` ([#1911](https://github.com/mifunedev/agro/pull/1911)).
 - Remove the `command` and `rule` types from `/skill-builder`, which now takes `<name-or-request>` and makes only skills ([#1878](https://github.com/mifunedev/agro/pull/1878)).
 - **BREAKING:** Remove `/audit`; use `/code-review` for a code verdict, and the PR queue, harness, context, skill, and drift audits have no replacement ([#1889](https://github.com/mifunedev/agro/pull/1889)).
 - **BREAKING:** Remove `/behavioral-training`; the analysis of recorded Langfuse sessions has no replacement, and `agro config langfuse` tracing stays ([#1889](https://github.com/mifunedev/agro/pull/1889)).
@@ -46,6 +50,8 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ### Fixed
 
+- Find the owner in `/spec` from the current repository when `gh api user` gives no login ([#1911](https://github.com/mifunedev/agro/pull/1911)).
+- Print the error lines of each failed job in `/ci-status`, with a warning when the details are incomplete ([#1911](https://github.com/mifunedev/agro/pull/1911)).
 - Leave the worker view with `Down` and `Enter` in `/supervisor`, because `Left` can open a dialog that puts the session in the background ([#1885](https://github.com/mifunedev/agro/pull/1885)).
 - Stop the leaked log watcher processes of the Slack gateway, and restart the bridge on the first stale extension context error ([#1884](https://github.com/mifunedev/agro/pull/1884)).
 - Allow env templates such as `.example.env` by exact name in the secret guard, and deny each other env file, such as `broker.env` and `.env.example.local` ([#1907](https://github.com/mifunedev/agro/pull/1907)).

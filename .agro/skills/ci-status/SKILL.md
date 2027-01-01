@@ -94,14 +94,23 @@ code reports FAIL.
 5. **On FAIL, get the failure details:**
 
 ```bash
-# Get the failed job ID
-JOB_ID=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs" \
-  --jq '.jobs[] | select(.conclusion == "failure") | .id')
+JOB_IDS=$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/jobs" \
+  --jq '.jobs[] | select(.conclusion == "failure") | .id') || JOB_IDS=""
+[ -n "$JOB_IDS" ] || echo "WARNING: found no failed job in run $RUN_ID"
 
-# Get the failure context (15 lines before the error)
-gh api "repos/$REPO/actions/jobs/$JOB_ID/logs" 2>&1 \
-  | grep -B 15 "Process completed with exit code" | head -25
+printf '%s\n' "$JOB_IDS" | while read -r JOB_ID; do
+  [ -n "$JOB_ID" ] || continue
+  echo "== failed job $JOB_ID"
+  LOG=$(gh run view --job "$JOB_ID" --repo "$REPO" --log-failed) \
+    || echo "WARNING: could not read the log of job $JOB_ID"
+  DETAILS=$(printf '%s\n' "$LOG" | grep -B 15 '##\[error\]' | tail -40 | cut -f3- | cut -c1-300)
+  [ -n "$DETAILS" ] || DETAILS="WARNING: found no error line in the log of job $JOB_ID. Read the run page."
+  printf '%s\n' "$DETAILS"
+done
 ```
+
+A WARNING line means that the details are incomplete. Report the warning with the
+run URL.
 
 6. **Report exactly one result:**
 
