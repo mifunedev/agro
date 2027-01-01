@@ -40,11 +40,11 @@ Status: APPROVED
 
 **Acceptance Criteria:**
 
-- [ ] `docs/deployment-prebuilt-image.md`, `docs/configuration.md`, `docs/runtimes/overview.md`, and `docs/README.md` link `docs/node-migration.md`.
-- [ ] `docs/lifecycle-commands.md` § Removed verbs links the procedure in place of its four-step move.
-- [ ] No other file holds a copy of the steps.
-- [ ] `CHANGELOG.md` has one entry under `## [Unreleased]`.
-- [ ] `ste-check.sh` reports no new finding in the changed lines.
+- [x] `docs/deployment-prebuilt-image.md`, `docs/configuration.md`, `docs/runtimes/overview.md`, and `docs/README.md` link `docs/node-migration.md`.
+- [x] `docs/lifecycle-commands.md` § Removed verbs links the procedure in place of its four-step move.
+- [x] No other file holds a copy of the steps.
+- [x] `CHANGELOG.md` has one entry under `## [Unreleased]`.
+- [x] `ste-check.sh` reports no new finding in the changed lines.
 
 ## Summary
 
