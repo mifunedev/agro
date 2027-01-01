@@ -73,8 +73,8 @@
         "`pnpm exec vitest run .agro/scripts/__tests__/agro-skill.test.ts` exits 0."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed by the advisor: vitest run agro-skill.test.ts exit 0; ste-check finding counts unchanged on all changed Markdown files; CHANGELOG entry is under 250 characters. Reasoned: the docs bullets hold the synopsis, output, authority, exit status, and wait.",
       "dependsOn": [
         "US-002"
       ],
@@ -84,7 +84,8 @@
         ".agro/scripts/__tests__/agro-skill.test.ts",
         "CHANGELOG.md",
         ".agro/skills/agro/SKILL.md"
-      ]
+      ],
+      "commit": "ce3d4b4a"
     },
     {
       "id": "US-004",
@@ -97,15 +98,16 @@
         "The run starts with a new temporary home, uses no real credential, and stops the stub."
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Inspected by the advisor: the transcript holds the request, --status, --json, and 4 CLI failure paths with exit statuses, and the request log shows the UUID on each CLI /cold-pause request. The worker executed the stub run; the advisor did not rerun it. Executed by the advisor: no stub process remains; pnpm test exit 0, 5922 passed and 9 skipped; typecheck, build, and lint exit 0.",
       "dependsOn": [
         "US-002",
         "US-003"
       ],
       "files": [
         ".agro/tasks/agro-node-cold-pause/evidence/manual-review.md"
-      ]
+      ],
+      "commit": "c7bbf52e"
     }
   ],
   "pr": 1916
