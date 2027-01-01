@@ -10,16 +10,16 @@ Status: APPROVED
 
 **Acceptance Criteria:**
 
-- [ ] `docs/node-migration.md` covers three legacy shapes: a home in a named volume, a home in a host folder, and a checkout at `$HOME/harness`.
-- [ ] The procedure covers two targets: the kept named volume, and a host folder through `--volume <path>`.
-- [ ] Each step that changes state names its command, its check, and its rollback.
-- [ ] The first step that changes state stops the sandbox. The next steps make a backup of the home, the checkout, and the registry entry, and verify the backup by checksum.
-- [ ] No step deletes the source home, the source checkout, or the backup. The procedure leaves each deletion to the operator.
-- [ ] The last step compares the checksum of each file, and the target of each symbolic link, before and after the move. The step lists each permitted difference.
-- [ ] The procedure states the stop conditions of § Data-loss traps.
-- [ ] The procedure states what changes for the user `sandbox`: the home path, the symlink `/home/sandbox`, the uid, and the git remotes.
-- [ ] No command prints a secret.
-- [ ] `ste-check.sh` exits 0 on the file.
+- [x] `docs/node-migration.md` covers three legacy shapes: a home in a named volume, a home in a host folder, and a checkout at `$HOME/harness`.
+- [x] The procedure covers two targets: the kept named volume, and a host folder through `--volume <path>`.
+- [x] Each step that changes state names its command, its check, and its rollback.
+- [x] The first step that changes state stops the sandbox. The next steps make a backup of the home, the checkout, and the registry entry, and verify the backup by checksum.
+- [x] No step deletes the source home, the source checkout, or the backup. The procedure leaves each deletion to the operator.
+- [x] The last step compares the checksum of each file, and the target of each symbolic link, before and after the move. The step lists each permitted difference.
+- [x] The procedure states the stop conditions of § Data-loss traps.
+- [x] The procedure states what changes for the user `sandbox`: the home path, the symlink `/home/sandbox`, the uid, and the git remotes.
+- [x] No command prints a secret.
+- [x] `ste-check.sh` exits 0 on the file.
 
 ### US-002: Run the procedure on each legacy shape
 
