@@ -45,6 +45,7 @@ interface WaitingRequest {
 }
 
 interface Connector {
+  socket: Socket;
   session: ClientHttp2Session;
   openStreams: number;
   waiting: WaitingRequest[];
@@ -90,6 +91,7 @@ export function connectorLink({ log, idleMs, settingsMs, acceptsPeer }: Connecto
     if (current === connector) current = undefined;
     if (pending === connector) pending = undefined;
     connector.session.destroy(new Error("the connector is gone"), constants.NGHTTP2_CANCEL);
+    connector.socket.destroy();
     failWaiting(connector);
   };
 
@@ -105,7 +107,7 @@ export function connectorLink({ log, idleMs, settingsMs, acceptsPeer }: Connecto
         createConnection: () => socket,
         settings: { enablePush: false, initialWindowSize: STREAM_WINDOW_BYTES },
       });
-      const connector: Connector = { session, openStreams: 0, waiting: [] };
+      const connector: Connector = { socket, session, openStreams: 0, waiting: [] };
       release(pending);
       pending = connector;
       const deadline = setTimeout(() => session.destroy(), settingsMs);

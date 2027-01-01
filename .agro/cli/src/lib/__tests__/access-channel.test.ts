@@ -414,6 +414,20 @@ describe("access helper connections", () => {
     expect(connector.calls).toHaveLength(1);
   });
 
+  it("stops while a connector that sent GOAWAY keeps its end open", async () => {
+    const helper = await startHelper();
+    const stalled = createConnection({ host: "127.0.0.1", port: helper.port, allowHalfOpen: true });
+    closers.push(() => stalled.destroy());
+    stalled.on("error", () => {});
+    stalled.resume();
+    stalled.write(Buffer.from("000000040000000000", "hex"));
+    await until(() => logs.at(-1) === "connector connected");
+    stalled.write(Buffer.from("0000080700000000000000000000000000", "hex"));
+    await once(stalled, "end");
+    await helper.close();
+    expect(stalled.writable).toBe(true);
+  });
+
   it("answers 503 on both endpoints without a connector", async () => {
     const { gitPort } = await startHelper();
     const gh = await read();
