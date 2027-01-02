@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/auth-login-code-url",
+  "description": "Open the console sign-in page with the code from `agro auth login`",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Open the sign-in page with the code in the URL",
+      "description": "As an operator, I want `agro auth login` to open the sign-in page with the code in the URL so that I do not copy the code.",
+      "acceptanceCriteria": [
+        "The link that `agro auth login` prints is `verification_uri` with the query parameter `code` set to `user_code`, and it keeps each existing query parameter.",
+        "When stdout is a desktop terminal, the CLI opens that link one time through the injected opener before the first poll.",
+        "The CLI opens no browser when stdout is not a terminal, when `SSH_CONNECTION` or `SSH_TTY` exists, or on Linux without `DISPLAY` and `WAYLAND_DISPLAY`.",
+        "When the opener is missing or fails, the CLI prints no error, continues to poll, and exits 0 after the approval.",
+        "The CLI starts the opener as a program with an argument list and with no shell.",
+        "When `verification_uri` is not a valid `http:` or `https:` URL, the CLI opens nothing, prints `unexpected device authorization response`, and exits 1.",
+        "The output also shows the plain `verification_uri` and `user_code` for manual entry. One line tells the operator to compare the codes in the browser and the terminal.",
+        "Stdout, stderr, and the opener arguments never hold `device_code` or the token.",
+        "`agro auth --help` and `docs/lifecycle-commands.md` describe the link, the browser, and the manual entry.",
+        "`CHANGELOG.md` has one entry of at most 250 characters with the pull request link under `## [Unreleased]`.",
+        "`pnpm run typecheck`, `pnpm run build`, and `pnpm test` exit 0, except for a failure that `evidence/baseline.md` records."
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Executed by the advisor: typecheck, build, and the full test run exit 0. Executed by tests: link, opener order, no-open cases, opener failure, no shell, invalid URL, manual entry, no secret in output, help. Reasoned from the diff: docs, changelog, unref of the opener. Repairs after simplify and review: 0dcff256 (browser launch in one module), 792b56e4 (control characters refused, auto-open only on the same console). The advisor ran typecheck, build, and the full test run again at 4334fe2f: exit 0.",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/commands/auth.ts",
+        ".agro/cli/src/lib/browser.ts",
+        ".agro/cli/src/__tests__/auth.test.ts",
+        ".agro/cli/src/lib/__tests__/browser.test.ts",
+        "docs/lifecycle-commands.md",
+        "CHANGELOG.md"
+      ],
+      "commit": "de34385a"
+    },
+    {
+      "id": "US-002",
+      "title": "Capture the manual review evidence",
+      "description": "As a reviewer, I want a transcript of the real CLI so that I can see the sign-in output without a console account.",
+      "acceptanceCriteria": [
+        "`evidence/manual-review.md` holds a transcript of the built `agro auth login` against a local fake console. The run uses a new temporary `XDG_CONFIG_HOME`.",
+        "The transcript shows that a fake opener on `PATH` receives the link with the code as its only argument.",
+        "The transcript holds no `device_code` value and no token value."
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Executed by the worker with the built CLI, two times: desktop, pipe, SSH_CONNECTION, SSH_TTY, missing opener, and unsafe URL. The opener got the link as its only argument. A search found no device code and no token. Reasoned by the advisor: read of the transcript. Repair after review: 4334fe2f reruns all transcripts at 792b56e4 and adds scenarios E2 and E3.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/tasks/auth-login-code-url/evidence/manual-review.md"
+      ],
+      "commit": "76d5b8a8"
+    }
+  ],
+  "pr": 1917,
+  "reviewed": "4334fe2fc5a9af7f302e05af0b6e5fd7c9e4f0fc"
+}

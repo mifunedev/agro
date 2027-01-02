@@ -10,6 +10,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ### Added
 
+- Open the sign-in page with the code in the URL from `agro auth login` on a desktop terminal when the link is on the same console ([#1917](https://github.com/mifunedev/agro/pull/1917)).
 - Add `agro node cold-pause <hand>` to request the move of a paused console node to cold storage, and `--status` to read its state ([#1916](https://github.com/mifunedev/agro/pull/1916)).
 - Accept an absolute host path in `agro node create --provider docker --volume` to use an existing host folder as the home of the node ([#1893](https://github.com/mifunedev/agro/pull/1893)).
 - Add `--allow-host-home` to `agro node create --provider docker` to permit a whole host home in `--volume` ([#1893](https://github.com/mifunedev/agro/pull/1893)).
