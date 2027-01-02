@@ -28,7 +28,6 @@ Status: DRAFT
 
 **Acceptance Criteria:**
 
-- [ ] `evidence/manual-review.md` holds a transcript of the built `agro auth login` against a local fake console, with a new temporary `XDG_CONFIG_HOME`.
 - [ ] `evidence/manual-review.md` holds a transcript of the built `agro auth login` against a local fake console. The run uses a new temporary `XDG_CONFIG_HOME`.
 - [ ] The transcript shows that a fake opener on `PATH` receives the link with the code as its only argument.
 - [ ] The transcript holds no `device_code` value and no token value.
