@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AGRO_COMMANDS, AUTH_VERBS } from "../command-table.js";
 import { runAuth, type AuthDeps } from "../commands/auth.js";
-import { openBrowser as startProgram, type BrowserCommand } from "../lib/browser.js";
 import {
   consoleCredentialsPath,
   deleteConsoleCredentials,
@@ -52,15 +51,13 @@ function harness(env: Record<string, string | undefined>, fetchFn: typeof fetch)
   const out: string[] = [];
   const err: string[] = [];
   const sleeps: number[] = [];
-  const opened: BrowserCommand[] = [];
+  const opened: string[] = [];
   let clock = 0;
   const deps: Partial<AuthDeps> = {
     fetch: fetchFn,
     env,
-    platform: "linux",
-    stdoutIsTTY: () => false,
-    openBrowser: (command) => {
-      opened.push(command);
+    openUrl: (url) => {
+      opened.push(url);
     },
     hostname: () => "build-host",
     sleep: async (ms) => {
@@ -214,7 +211,6 @@ describe("agro auth login", () => {
 });
 
 const LINK = "https://console.example/device?code=BCDF-GHJK";
-const DESKTOP = { DISPLAY: ":0" };
 
 describe("agro auth login browser", () => {
   it("prints the link, the manual entry, and the compare line", async () => {
@@ -228,52 +224,27 @@ describe("agro auth login browser", () => {
 
   it("keeps each existing query parameter and replaces an existing code", async () => {
     const device = { ...DEVICE, verification_uri: "https://console.example/device?org=a%26b&code=OLD&lang=en" };
-    const h = harness(DESKTOP, deviceFlow([{ status: 200, body: APPROVED }], device).fetch);
-    expect(await runAuth(["login"], h.io, { ...h.deps, stdoutIsTTY: () => true })).toBe(0);
-    const link = new URL(h.opened[0].args[0]);
+    const h = harness({}, deviceFlow([{ status: 200, body: APPROVED }], device).fetch);
+    expect(await runAuth(["login"], h.io, h.deps)).toBe(0);
+    const link = new URL(h.opened[0]);
     expect([...link.searchParams]).toEqual([["org", "a&b"], ["code", DEVICE.user_code], ["lang", "en"]]);
     expect(h.stdout()).toContain(`Open ${link.href}\n`);
   });
 
   it("opens the printed link one time before the first poll", async () => {
     const api = deviceFlow([pending("authorization_pending"), { status: 200, body: APPROVED }]);
-    const h = harness(DESKTOP, api.fetch);
+    const h = harness({}, api.fetch);
     const callsAtOpen: number[] = [];
     const sleepsAtOpen: number[] = [];
-    const openBrowser = (command: BrowserCommand) => {
-      h.opened.push(command);
+    const openUrl = (url: string) => {
+      h.opened.push(url);
       callsAtOpen.push(api.calls.length);
       sleepsAtOpen.push(h.sleeps.length);
     };
-    expect(await runAuth(["login"], h.io, { ...h.deps, stdoutIsTTY: () => true, openBrowser })).toBe(0);
-    expect(h.opened).toEqual([{ program: "xdg-open", args: [LINK] }]);
+    expect(await runAuth(["login"], h.io, { ...h.deps, openUrl })).toBe(0);
+    expect(h.opened).toEqual([LINK]);
     expect(callsAtOpen).toEqual([1]);
     expect(sleepsAtOpen).toEqual([0]);
-  });
-
-  it.each([
-    ["stdout is not a terminal", DESKTOP, false],
-    ["SSH_CONNECTION exists", { ...DESKTOP, SSH_CONNECTION: "a 1 b 22" }, true],
-    ["SSH_TTY exists", { ...DESKTOP, SSH_TTY: "/dev/pts/1" }, true],
-    ["Linux has no display", {}, true],
-  ])("opens nothing when %s", async (_name, env, tty) => {
-    const h = harness(env, deviceFlow([{ status: 200, body: APPROVED }]).fetch);
-    expect(await runAuth(["login"], h.io, { ...h.deps, stdoutIsTTY: () => tty })).toBe(0);
-    expect(h.opened).toEqual([]);
-    expect(h.stdout()).toContain(`Open ${LINK}\n`);
-  });
-
-  it.each<[string, AuthDeps["openBrowser"]]>([
-    ["fails", () => { throw new Error("no opener"); }],
-    ["is missing", ({ args }) => startProgram({ program: "/nonexistent/agro-opener", args })],
-  ])("polls until approval without an error when the opener %s", async (_name, openBrowser) => {
-    const api = deviceFlow([pending("authorization_pending"), { status: 200, body: APPROVED }]);
-    const h = harness(DESKTOP, api.fetch);
-    const sleep = async (ms: number) => {
-      await new Promise((done) => setTimeout(done, 20));
-      await h.deps.sleep!(ms);
-    };
-    expect(await runAuth(["login"], h.io, { ...h.deps, stdoutIsTTY: () => true, openBrowser, sleep })).toBe(0);
     expect(h.sleeps).toHaveLength(2);
     expect(h.stderr()).toBe("");
   });
@@ -282,8 +253,8 @@ describe("agro auth login browser", () => {
     "rejects the verification_uri %s",
     async (verification_uri) => {
       const api = deviceFlow([{ status: 200, body: APPROVED }], { ...DEVICE, verification_uri });
-      const h = harness(DESKTOP, api.fetch);
-      expect(await runAuth(["login"], h.io, { ...h.deps, stdoutIsTTY: () => true })).toBe(1);
+      const h = harness({}, api.fetch);
+      expect(await runAuth(["login"], h.io, h.deps)).toBe(1);
       expect(h.stderr()).toBe("agro auth login: unexpected device authorization response\n");
       expect(h.stdout()).toBe("");
       expect(h.opened).toEqual([]);
@@ -296,8 +267,8 @@ describe("agro auth login browser", () => {
     ["denial", pending("access_denied"), 1],
     ["incomplete token response", { status: 200, body: { token: TOKEN } }, 1],
   ])("keeps the device code and the token out of each output after %s", async (_name, reply, exit) => {
-    const h = harness(DESKTOP, deviceFlow([reply]).fetch);
-    expect(await runAuth(["login"], h.io, { ...h.deps, stdoutIsTTY: () => true })).toBe(exit);
+    const h = harness({}, deviceFlow([reply]).fetch);
+    expect(await runAuth(["login"], h.io, h.deps)).toBe(exit);
     expect(h.opened).toHaveLength(1);
     const visible = h.stdout() + h.stderr() + JSON.stringify(h.opened);
     expect(visible).not.toContain(DEVICE.device_code);

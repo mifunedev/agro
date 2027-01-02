@@ -1,7 +1,7 @@
 import { messageOf } from "../lib/execution/runner.js";
 import { hostname } from "node:os";
 import { AUTH_VERBS, isOneOf } from "../command-table.js";
-import { browserCommand, openBrowser, type BrowserCommand } from "../lib/browser.js";
+import { openInBrowser } from "../lib/browser.js";
 import {
   deleteConsoleCredentials,
   readConsoleCredentials,
@@ -25,9 +25,7 @@ const SLOW_DOWN_STEP_S = 5;
 export interface AuthDeps {
   fetch: typeof fetch;
   env: Record<string, string | undefined>;
-  platform: NodeJS.Platform;
-  stdoutIsTTY: () => boolean;
-  openBrowser: (command: BrowserCommand) => void;
+  openUrl: (url: string) => void;
   hostname: () => string;
   sleep: (ms: number) => Promise<void>;
   now: () => number;
@@ -44,9 +42,7 @@ function defaultDeps(): AuthDeps {
   return {
     fetch: (input, init) => globalThis.fetch(input, init),
     env: process.env,
-    platform: process.platform,
-    stdoutIsTTY: () => process.stdout.isTTY === true,
-    openBrowser,
+    openUrl: openInBrowser,
     hostname: () => hostname(),
     sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
     now: () => Date.now(),
@@ -161,16 +157,6 @@ function signInLink(verificationUri: string, userCode: string): string | undefin
   return link.href;
 }
 
-function tryOpenBrowser(link: string, deps: AuthDeps): void {
-  const command = browserCommand(link, { platform: deps.platform, env: deps.env, stdoutIsTTY: deps.stdoutIsTTY() });
-  if (command === undefined) return;
-  try {
-    deps.openBrowser(command);
-  } catch {
-    return;
-  }
-}
-
 async function runLogin(tokens: string[], io: ConsoleIO, deps: AuthDeps, bin: string): Promise<number> {
   const prefix = `${bin} auth login`;
   const parsed = parseLogin(tokens);
@@ -202,7 +188,7 @@ async function runLogin(tokens: string[], io: ConsoleIO, deps: AuthDeps, bin: st
       "Before you approve, compare the code in the browser with the code in this terminal.\n" +
       "Waiting for approval...\n",
   );
-  tryOpenBrowser(link, deps);
+  deps.openUrl(link);
   while (deps.now() + intervalS * 1000 <= deadline) {
     await deps.sleep(intervalS * 1000);
     const polled = await callApi(deps, url, "POST", "/api/cli/device/token", { payload: { device_code: deviceCode } });

@@ -19,8 +19,18 @@ export function browserCommand(url: string, context: BrowserContext): BrowserCom
   return env.DISPLAY || env.WAYLAND_DISPLAY ? { program: "xdg-open", args: [url] } : undefined;
 }
 
-export function openBrowser({ program, args }: BrowserCommand): void {
-  const child = spawn(program, args, { detached: true, shell: false, stdio: "ignore" });
-  child.on("error", () => {});
-  child.unref();
+function processContext(): BrowserContext {
+  return { platform: process.platform, env: process.env, stdoutIsTTY: process.stdout.isTTY === true };
+}
+
+export function openInBrowser(url: string, context: BrowserContext = processContext()): void {
+  const command = browserCommand(url, context);
+  if (command === undefined) return;
+  try {
+    const child = spawn(command.program, command.args, { detached: true, shell: false, stdio: "ignore" });
+    child.on("error", () => {});
+    child.unref();
+  } catch {
+    return;
+  }
 }
