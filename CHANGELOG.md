@@ -8,6 +8,8 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+## [0.59.0] - 2027-01-02
+
 ### Added
 
 - Open the sign-in page with the code in the URL from `agro auth login` on a desktop terminal when the link is on the same console ([#1917](https://github.com/mifunedev/agro/pull/1917)).
