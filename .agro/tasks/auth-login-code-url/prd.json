@@ -23,8 +23,8 @@
         "`pnpm run typecheck`, `pnpm run build`, and `pnpm test` exit 0, except for a failure that `evidence/baseline.md` records."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed by the advisor: typecheck, build, and the full test run exit 0. Executed by tests: link, opener order, no-open cases, opener failure, no shell, invalid URL, manual entry, no secret in output, help. Reasoned from the diff: docs, changelog, unref of the opener.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/commands/auth.ts",
@@ -33,7 +33,8 @@
         ".agro/cli/src/lib/__tests__/browser.test.ts",
         "docs/lifecycle-commands.md",
         "CHANGELOG.md"
-      ]
+      ],
+      "commit": "de34385a"
     },
     {
       "id": "US-002",
