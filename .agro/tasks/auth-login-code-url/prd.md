@@ -10,17 +10,17 @@ Status: DRAFT
 
 **Acceptance Criteria:**
 
-- [ ] The link that `agro auth login` prints is `verification_uri` with the query parameter `code` set to `user_code`, and it keeps each existing query parameter.
-- [ ] When stdout is a desktop terminal, the CLI opens that link one time through the injected opener before the first poll.
-- [ ] The CLI opens no browser when stdout is not a terminal, when `SSH_CONNECTION` or `SSH_TTY` exists, or on Linux without `DISPLAY` and `WAYLAND_DISPLAY`.
-- [ ] When the opener is missing or fails, the CLI prints no error, continues to poll, and exits 0 after the approval.
-- [ ] The CLI starts the opener as a program with an argument list and with no shell.
-- [ ] When `verification_uri` is not a valid `http:` or `https:` URL, the CLI opens nothing, prints `unexpected device authorization response`, and exits 1.
-- [ ] The output also shows the plain `verification_uri` and `user_code` for manual entry. One line tells the operator to compare the codes in the browser and the terminal.
-- [ ] Stdout, stderr, and the opener arguments never hold `device_code` or the token.
-- [ ] `agro auth --help` and `docs/lifecycle-commands.md` describe the link, the browser, and the manual entry.
-- [ ] `CHANGELOG.md` has one entry of at most 250 characters with the pull request link under `## [Unreleased]`.
-- [ ] `pnpm run typecheck`, `pnpm run build`, and `pnpm test` exit 0, except for a failure that `evidence/baseline.md` records.
+- [x] The link that `agro auth login` prints is `verification_uri` with the query parameter `code` set to `user_code`, and it keeps each existing query parameter.
+- [x] When stdout is a desktop terminal, the CLI opens that link one time through the injected opener before the first poll. Amended after review: the CLI opens the link only when the link is on the same console.
+- [x] The CLI opens no browser when stdout is not a terminal, when `SSH_CONNECTION` or `SSH_TTY` exists, or on Linux without `DISPLAY` and `WAYLAND_DISPLAY`.
+- [x] When the opener is missing or fails, the CLI prints no error, continues to poll, and exits 0 after the approval.
+- [x] The CLI starts the opener as a program with an argument list and with no shell.
+- [x] When `verification_uri` is not a valid `http:` or `https:` URL, the CLI opens nothing, prints `unexpected device authorization response`, and exits 1.
+- [x] The output also shows the plain `verification_uri` and `user_code` for manual entry. One line tells the operator to compare the codes in the browser and the terminal.
+- [x] Stdout, stderr, and the opener arguments never hold `device_code` or the token.
+- [x] `agro auth --help` and `docs/lifecycle-commands.md` describe the link, the browser, and the manual entry.
+- [x] `CHANGELOG.md` has one entry of at most 250 characters with the pull request link under `## [Unreleased]`.
+- [x] `pnpm run typecheck`, `pnpm run build`, and `pnpm test` exit 0, except for a failure that `evidence/baseline.md` records.
 
 ### US-002: Capture the manual review evidence
 
@@ -28,9 +28,9 @@ Status: DRAFT
 
 **Acceptance Criteria:**
 
-- [ ] `evidence/manual-review.md` holds a transcript of the built `agro auth login` against a local fake console. The run uses a new temporary `XDG_CONFIG_HOME`.
-- [ ] The transcript shows that a fake opener on `PATH` receives the link with the code as its only argument.
-- [ ] The transcript holds no `device_code` value and no token value.
+- [x] `evidence/manual-review.md` holds a transcript of the built `agro auth login` against a local fake console. The run uses a new temporary `XDG_CONFIG_HOME`.
+- [x] The transcript shows that a fake opener on `PATH` receives the link with the code as its only argument.
+- [x] The transcript holds no `device_code` value and no token value.
 
 ## Summary
 
@@ -104,9 +104,22 @@ None.
 
 ## Acceptance Criteria
 
-- [ ] `agro auth login` prints a link that holds the code, and a desktop terminal opens that link.
-- [ ] The manual entry works without the link.
-- [ ] No CLI path approves a code.
-- [ ] The pull request links the pull request of `mifunedev/agro-console`.
+- [x] `agro auth login` prints a link that holds the code, and a desktop terminal opens that link. Amended after review: the CLI opens the link only when the link is on the same console.
+- [x] The manual entry works without the link.
+- [x] No CLI path approves a code.
+- [x] The pull request links the pull request of `mifunedev/agro-console`.
 
 ## Lessons
+
+The scopes `review 1` and `review 2` name the two independent `/code-review` passes.
+
+- Review 1 and review 2: the CLI printed raw control characters from the console response. Evidence: scenario E3 of `evidence/manual-review.md`. Outcome: fixed in this PR (`792b56e4`).
+- Review 2: the CLI opened a link on another console. Evidence: scenario E2 of `evidence/manual-review.md`. Outcome: fixed in this PR (`792b56e4`).
+- Review 2: the transcripts were older than the browser refactor. Evidence: `evidence/manual-review.md` now names the tested revision `792b56e4`. Outcome: fixed in this PR (`4334fe2f`).
+- Simplify: two modules shared the browser launch. Evidence: `openInBrowser` in `.agro/cli/src/lib/browser.ts` now owns selection, spawn, and failure. Outcome: fixed in this PR (`0dcff256`).
+- Review 2: the CLI prints no reason when the link is on another console. Evidence: scenario E2. Outcome: dropped, because the link and the compare line still print.
+- Review 2: `callApi` and `runLogin` print the `code` and `login` values of the server raw. Evidence: read of `.agro/cli/src/commands/auth.ts`. Outcome: dropped from this PR, because the behavior is older than this change. The advisor proposes it to the operator.
+- Simplify: the console can return `verification_uri_complete`. Evidence: RFC 8628 defines the field. Outcome: dropped, because the plan mirrors the SSH sign-in page.
+- Process: parallel full test runs reach the process limit of the container. Evidence: the first two baselines peaked at 1034 of 1024 processes and probably contributed to a Herdr restart. A later run beside a browser worker peaked at 828, and one Slack lock test timed out. The suite alone peaked at 513 and passed. Outcome: dropped, because it is a process observation. Each later run was alone.
+- Process: a hook blocked a variable script path of a worker. Evidence: the worker used the remedy that the hook named. No guard bypass is known. Outcome: dropped, because it is tooling friction.
+- Process: the task has no issue, no `Closes` line, and no `next.sh --claim`. Acceptance ran in the task worktree and not in the main checkout. Evidence: agents never open issues, and the supervisor accepted the first deviation. Outcome: dropped, because it is a process observation.

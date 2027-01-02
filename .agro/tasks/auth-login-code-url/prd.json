@@ -24,7 +24,7 @@
       ],
       "priority": 1,
       "passes": true,
-      "notes": "Executed by the advisor: typecheck, build, and the full test run exit 0. Executed by tests: link, opener order, no-open cases, opener failure, no shell, invalid URL, manual entry, no secret in output, help. Reasoned from the diff: docs, changelog, unref of the opener.",
+      "notes": "Executed by the advisor: typecheck, build, and the full test run exit 0. Executed by tests: link, opener order, no-open cases, opener failure, no shell, invalid URL, manual entry, no secret in output, help. Reasoned from the diff: docs, changelog, unref of the opener. Repairs after simplify and review: 0dcff256 (browser launch in one module), 792b56e4 (control characters refused, auto-open only on the same console). The advisor ran typecheck, build, and the full test run again at 4334fe2f: exit 0.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/commands/auth.ts",
@@ -47,7 +47,7 @@
       ],
       "priority": 2,
       "passes": true,
-      "notes": "Executed by the worker with the built CLI, two times: desktop, pipe, SSH_CONNECTION, SSH_TTY, missing opener, and unsafe URL. The opener got the link as its only argument. A search found no device code and no token. Reasoned by the advisor: read of the transcript.",
+      "notes": "Executed by the worker with the built CLI, two times: desktop, pipe, SSH_CONNECTION, SSH_TTY, missing opener, and unsafe URL. The opener got the link as its only argument. A search found no device code and no token. Reasoned by the advisor: read of the transcript. Repair after review: 4334fe2f reruns all transcripts at 792b56e4 and adds scenarios E2 and E3.",
       "dependsOn": [
         "US-001"
       ],
@@ -57,5 +57,6 @@
       "commit": "76d5b8a8"
     }
   ],
-  "pr": 1917
+  "pr": 1917,
+  "reviewed": "4334fe2fc5a9af7f302e05af0b6e5fd7c9e4f0fc"
 }
