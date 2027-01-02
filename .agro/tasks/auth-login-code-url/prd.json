@@ -46,14 +46,15 @@
         "The transcript holds no `device_code` value and no token value."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed by the worker with the built CLI, two times: desktop, pipe, SSH_CONNECTION, SSH_TTY, missing opener, and unsafe URL. The opener got the link as its only argument. A search found no device code and no token. Reasoned by the advisor: read of the transcript.",
       "dependsOn": [
         "US-001"
       ],
       "files": [
         ".agro/tasks/auth-login-code-url/evidence/manual-review.md"
-      ]
+      ],
+      "commit": "76d5b8a8"
     }
   ],
   "pr": 1917
