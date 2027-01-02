@@ -22,6 +22,8 @@ export const ALREADY_REVOKED = "token was already revoked; removed local credent
 
 const SLOW_DOWN_STEP_S = 5;
 
+const CONTROL_CHARACTER = /\p{Cc}/u;
+
 export interface AuthDeps {
   fetch: typeof fetch;
   env: Record<string, string | undefined>;
@@ -63,11 +65,11 @@ Usage:
 
 \`login\` starts a device authorization, prints a link that holds the
 code, and waits for approval in the browser. On a desktop terminal, it opens
-the link in the default browser. It opens no browser over SSH, without a
-display on Linux, or when stdout is not a terminal. For manual entry, it also
-prints the URL and the code. Before you approve, compare the code in the browser
-with the code in the terminal. \`login\` stores the token in the user
-credentials file.
+the link in the default browser if the link is on the same console. It opens
+no browser over SSH, without a display on Linux, or when stdout is not a
+terminal. For manual entry, it also prints the URL and the code. Before you
+approve, compare the code in the browser with the code in the terminal.
+\`login\` stores the token in the user credentials file.
 Without --url it uses AGRO_CONSOLE_URL, then ${DEFAULT_CONSOLE_URL}.
 \`status\` shows the signed-in identity. \`logout\` revokes the token and deletes
 the credentials file. \`token\` prints the token. AGRO_CONSOLE_TOKEN in the
@@ -145,7 +147,8 @@ function parseLogin(tokens: string[]): { ok: true; url?: string } | { ok: false;
   return { ok: true, url };
 }
 
-function signInLink(verificationUri: string, userCode: string): string | undefined {
+function signInLink(verificationUri: string, userCode: string): URL | undefined {
+  if (CONTROL_CHARACTER.test(verificationUri) || CONTROL_CHARACTER.test(userCode)) return undefined;
   let link: URL;
   try {
     link = new URL(verificationUri);
@@ -154,7 +157,7 @@ function signInLink(verificationUri: string, userCode: string): string | undefin
   }
   if (link.protocol !== "http:" && link.protocol !== "https:") return undefined;
   link.searchParams.set("code", userCode);
-  return link.href;
+  return link;
 }
 
 async function runLogin(tokens: string[], io: ConsoleIO, deps: AuthDeps, bin: string): Promise<number> {
@@ -183,12 +186,12 @@ async function runLogin(tokens: string[], io: ConsoleIO, deps: AuthDeps, bin: st
   const expiresInS = Number(started.body.expires_in) > 0 ? Number(started.body.expires_in) : 900;
   const deadline = deps.now() + expiresInS * 1000;
   io.stdout(
-    `Open ${link}\n` +
+    `Open ${link.href}\n` +
       `For manual entry, open ${verificationUri} and enter the code ${userCode}\n` +
       "Before you approve, compare the code in the browser with the code in this terminal.\n" +
       "Waiting for approval...\n",
   );
-  deps.openUrl(link);
+  if (link.origin === new URL(url).origin) deps.openUrl(link.href);
   while (deps.now() + intervalS * 1000 <= deadline) {
     await deps.sleep(intervalS * 1000);
     const polled = await callApi(deps, url, "POST", "/api/cli/device/token", { payload: { device_code: deviceCode } });

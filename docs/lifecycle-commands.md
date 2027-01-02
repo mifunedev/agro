@@ -704,10 +704,11 @@ agro auth token     # print the token
   `Open <link>`. The link is the sign-in URL with the code in the query
   parameter `code`. On a desktop terminal, the command also opens the link in
   the default browser.
-- The command opens no browser when stdout is not a terminal, when
-  `SSH_CONNECTION` or `SSH_TTY` exists, or on Linux without `DISPLAY` and
-  `WAYLAND_DISPLAY`. In these cases, open the link in a browser. If the browser
-  does not start, the command prints no error and continues to wait.
+- The command opens no browser when the link is not on the same console (scheme,
+  host, and port), when stdout is not a terminal, when `SSH_CONNECTION` or
+  `SSH_TTY` exists, or on Linux without `DISPLAY` and `WAYLAND_DISPLAY`. In
+  these cases, open the link in a browser. If the browser does not start, the
+  command prints no error and continues to wait.
 - For manual entry, the command also prints the URL without the code, and the
   code. Open the URL and enter the code.
 - Before you approve, compare the code in the browser with the code in the
