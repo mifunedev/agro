@@ -1,6 +1,7 @@
 import { messageOf } from "../lib/execution/runner.js";
 import { hostname } from "node:os";
 import { AUTH_VERBS, isOneOf } from "../command-table.js";
+import { browserCommand, openBrowser, type BrowserCommand } from "../lib/browser.js";
 import {
   deleteConsoleCredentials,
   readConsoleCredentials,
@@ -24,6 +25,9 @@ const SLOW_DOWN_STEP_S = 5;
 export interface AuthDeps {
   fetch: typeof fetch;
   env: Record<string, string | undefined>;
+  platform: NodeJS.Platform;
+  stdoutIsTTY: () => boolean;
+  openBrowser: (command: BrowserCommand) => void;
   hostname: () => string;
   sleep: (ms: number) => Promise<void>;
   now: () => number;
@@ -40,6 +44,9 @@ function defaultDeps(): AuthDeps {
   return {
     fetch: (input, init) => globalThis.fetch(input, init),
     env: process.env,
+    platform: process.platform,
+    stdoutIsTTY: () => process.stdout.isTTY === true,
+    openBrowser,
     hostname: () => hostname(),
     sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
     now: () => Date.now(),
@@ -58,8 +65,13 @@ Usage:
   ${bin} auth logout
   ${bin} auth token
 
-\`login\` starts a device authorization, prints a URL and a code, and waits
-for approval in the browser. It stores the token in the user credentials file.
+\`login\` starts a device authorization, prints a link that holds the
+code, and waits for approval in the browser. On a desktop terminal, it opens
+the link in the default browser. It opens no browser over SSH, without a
+display on Linux, or when stdout is not a terminal. For manual entry, it also
+prints the URL and the code. Before you approve, compare the code in the browser
+with the code in the terminal. \`login\` stores the token in the user
+credentials file.
 Without --url it uses AGRO_CONSOLE_URL, then ${DEFAULT_CONSOLE_URL}.
 \`status\` shows the signed-in identity. \`logout\` revokes the token and deletes
 the credentials file. \`token\` prints the token. AGRO_CONSOLE_TOKEN in the
@@ -137,6 +149,28 @@ function parseLogin(tokens: string[]): { ok: true; url?: string } | { ok: false;
   return { ok: true, url };
 }
 
+function signInLink(verificationUri: string, userCode: string): string | undefined {
+  let link: URL;
+  try {
+    link = new URL(verificationUri);
+  } catch {
+    return undefined;
+  }
+  if (link.protocol !== "http:" && link.protocol !== "https:") return undefined;
+  link.searchParams.set("code", userCode);
+  return link.href;
+}
+
+function tryOpenBrowser(link: string, deps: AuthDeps): void {
+  const command = browserCommand(link, { platform: deps.platform, env: deps.env, stdoutIsTTY: deps.stdoutIsTTY() });
+  if (command === undefined) return;
+  try {
+    deps.openBrowser(command);
+  } catch {
+    return;
+  }
+}
+
 async function runLogin(tokens: string[], io: ConsoleIO, deps: AuthDeps, bin: string): Promise<number> {
   const prefix = `${bin} auth login`;
   const parsed = parseLogin(tokens);
@@ -154,14 +188,21 @@ async function runLogin(tokens: string[], io: ConsoleIO, deps: AuthDeps, bin: st
   const deviceCode = asText(started.body.device_code);
   const userCode = asText(started.body.user_code);
   const verificationUri = asText(started.body.verification_uri);
-  if (deviceCode === undefined || userCode === undefined || verificationUri === undefined) {
+  const link = verificationUri === undefined || userCode === undefined ? undefined : signInLink(verificationUri, userCode);
+  if (deviceCode === undefined || link === undefined) {
     io.stderr(`${prefix}: unexpected device authorization response\n`);
     return 1;
   }
   let intervalS = Number(started.body.interval) > 0 ? Number(started.body.interval) : 5;
   const expiresInS = Number(started.body.expires_in) > 0 ? Number(started.body.expires_in) : 900;
   const deadline = deps.now() + expiresInS * 1000;
-  io.stdout(`Open ${verificationUri} and enter the code ${userCode}\nWaiting for approval...\n`);
+  io.stdout(
+    `Open ${link}\n` +
+      `For manual entry, open ${verificationUri} and enter the code ${userCode}\n` +
+      "Before you approve, compare the code in the browser with the code in this terminal.\n" +
+      "Waiting for approval...\n",
+  );
+  tryOpenBrowser(link, deps);
   while (deps.now() + intervalS * 1000 <= deadline) {
     await deps.sleep(intervalS * 1000);
     const polled = await callApi(deps, url, "POST", "/api/cli/device/token", { payload: { device_code: deviceCode } });

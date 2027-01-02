@@ -701,8 +701,18 @@ agro auth token     # print the token
 ```
 
 - `agro auth login` starts a device authorization. The command prints
-  `Open <url> and enter the code <code>`. Open the URL in a browser and approve
-  the code. After the approval, the command writes the credentials file, prints
+  `Open <link>`. The link is the sign-in URL with the code in the query
+  parameter `code`. On a desktop terminal, the command also opens the link in
+  the default browser.
+- The command opens no browser when stdout is not a terminal, when
+  `SSH_CONNECTION` or `SSH_TTY` exists, or on Linux without `DISPLAY` and
+  `WAYLAND_DISPLAY`. In these cases, open the link in a browser. If the browser
+  does not start, the command prints no error and continues to wait.
+- For manual entry, the command also prints the URL without the code, and the
+  code. Open the URL and enter the code.
+- Before you approve, compare the code in the browser with the code in the
+  terminal. If the codes are different, deny the request.
+- After the approval, the command writes the credentials file, prints
   `logged in to <url> as <login>`, and exits 0. If the operator denies the code
   or the code expires, the command writes no file and exits 1.
 - `agro auth login --url <url>` signs in to that console. Without `--url`, the
